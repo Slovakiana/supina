@@ -1,0 +1,158 @@
+# Šupina Brain – architektúra rozpoznávania rýb
+
+Cieľ: z fotky boku kapra, amura alebo jesetera povedať, **ktorá konkrétna
+ryba to je** (Matilda z Ružinova), alebo že je to **nová ryba**. Mozog sa
+učí s každým potvrdeným úlovkom.
+
+## Ako počítač chápe identitu ryby
+
+Kapor nemá meno ani čip, ale má **mapu šupín**. Ich veľkosť, poradie,
+nepravidelnosti, chýbajúce a dorastené šupiny a jazvy vytvárajú vzor, ktorý
+je pre každú rybu jedinečný a roky sa veľmi nemení. U lysca a hladkého kapra
+ide o rozloženie veľkých šupín, u šupináča o drobné nepravidelnosti
+v mriežke. Jeseter má štíty (rad kostených platničiek), amur podobnú
+mriežku ako šupináč.
+
+Mozog z toho robí **odtlačok** v dvoch vrstvách:
+
+1. **Lokálny odtlačok.** Stovky bodov na hranách a rohoch šupín, každý
+   s popisom svojho okolia. Dve fotky tej istej ryby majú veľa zhodných
+   bodov **v rovnakom geometrickom usporiadaní**. Usporiadanie je kľúčové:
+   rôzne kapre majú podobné šupiny, ale nikdy nie rovnakú mapu.
+2. **Globálny odtlačok.** Jeden vektor za celú fotku. Slúži na bleskové
+   predvybratie kandidátov z tisícov rýb, aby sa presné (pomalšie)
+   overenie robilo len na niekoľkých.
+
+**Identita ryby = množina všetkých jej potvrdených fotiek.** Každý ďalší
+úlovok pridá nový pohľad (iné svetlo, iná váha, nová jazva), takže ryba
+sa s každým chytením rozpoznáva istejšie.
+
+## Postup rozpoznania
+
+```
+fotka z appky
+   │  1. zarovnanie: rám ryby (2,4 : 1, hlava vpravo, ľavý bok zrkadlený)
+   ▼
+výrez boku bez hlavy, chvosta, chrbta a brucha, vyrovnaný jas (CLAHE)
+   │  2. odtlačok
+   ▼
+lokálne body (RootSIFT)  +  globálny vektor (VLAD zo slovníka)
+   │  3. predvýber: 25 najpodobnejších fotiek z galérie revíru/druhu
+   ▼
+geometrické overenie každého kandidáta (RANSAC, posun+otočenie+mierka)
+   │  4. skóre = počet overených bodov, najlepšia fotka každej ryby
+   ▼
+rozhodnutie: skóre ≥ prah → „To je Matilda (istota 97 %)“
+             skóre < prah → „Nová ryba – pomenuj ju“
+   │  5. rybár potvrdí alebo opraví
+   ▼
+fotka sa pridá k rybe v galérii (učenie)
+```
+
+## Ako sa mozog učí
+
+| Úroveň | Kedy | Čo sa učí |
+|---|---|---|
+| Galéria | hneď pri každom potvrdení | nová fotka k rybe; bez preučenia, okamžite |
+| Prah a istota | každý týždeň | z potvrdení a opráv: aké skóre majú skutočné zhody a aké cudzie ryby (`Brain.calibrate`, cieľ najviac 2 % zámen) |
+| Slovník (VLAD) | každý mesiac | vizuálne slová z fotiek rýb v databáze (`Brain.retrain_vocab`) |
+| Neurónová sieť | keď bude ~500+ potvrdených rýb | jemné doladenie na našich rybách (fáza 2) |
+
+Každé rozhodnutie rybára je **označený príklad**:
+
+- „To je ona“ = pozitívny pár.
+- Výber inej ryby = pozitívny pár plus tvrdý negatív (zámena, ktorú treba
+  naučiť).
+- „Nová ryba“ = negatív pre všetkých kandidátov.
+
+Preto appka ukladá nielen výsledok, ale aj čo mozog navrhol a čo rybár
+zvolil.
+
+## Výsledky v0 na verejnom datasete kaprov
+
+Dataset Zenodo 7214419 (CC BY 4.0): 31 kaprov odfotených v 4 sedeniach
+počas viac ako roka, zóny ROI1 (bok pod chrbtovou plutvou) a ROI2.
+Simulácia appky: ryby sa zapíšu v 1. sedení, ďalej sa rozpoznávajú
+a každý potvrdený úlovok sa pridá do galérie. Spustenie:
+`cd brain && python3 -m supina_brain eval <dataset>`.
+
+| | ROI1 top-1 | ROI2 top-1 |
+|---|---|---|
+| 01→02 | 100 % | 100 % |
+| 01→03 (galéria už rástla) | 96,8 % | 93,5 % |
+| 01→04 (po roku) | **96,8 %** | **100 %** |
+
+Pre porovnanie: bez učenia (len prvá fotka v galérii) bolo 01→04 len
+80,6 %. **Rastúca galéria je to, čo robí mozog lepším.**
+
+Rozpoznanie novej ryby (otvorená množina): 6 rýb, ktoré mozog nikdy
+nevidel, + kalibrácia prahu na inej šestici.
+
+| | ROI1 | ROI2 |
+|---|---|---|
+| prah (overené body) | 18 | 24 |
+| známe ryby správne | 100 % (48/48) | 93,8 % (45/48) |
+| zámena s inou rybou | 0 | 1 |
+| nová ryba správne „nová“ | 100 % (12/12) | 91,7 % (11/12) |
+
+Beh: ~45–65 s na 4 CPU, bez GPU. Jedno rozpoznanie v galérii revíru trvá
+okolo 0,5 s.
+
+**Pozor:** dataset sú štúdiové fotky už vyrezaných zón. Fotky z brehu
+(odlesky, mokrá ryba, ruka, podložka, rôzny uhol) budú ťažšie, preto
+fáza 1 rieši zarovnanie a fáza 2 neurónové siete.
+
+## Plán
+
+### Fáza 0 – hotovo (`brain/`)
+
+- `features.py`: výrez boku z rámu appky, CLAHE, RootSIFT.
+- `vocab.py`: slovník vizuálnych slov (k-means) a VLAD.
+- `verify.py`: párovanie FLANN + geometrické overenie RANSAC.
+- `brain.py`: galéria, predvýber, overenie, istota, prah, učenie,
+  uloženie.
+- `evaluate.py`: chronologická skúška a skúška nových rýb.
+- CLI: `eval`, `enroll`, `identify`.
+
+### Fáza 1 – mozog v appke (1–2 týždne)
+
+1. **Služba mozgu**: Python (FastAPI) kontajner. Appka nahrá fotku do
+   Supabase Storage, zavolá `POST /identify {catch_id}` a dostane
+   kandidátov. Hosting: Fly.io, Railway alebo Hetzner (~5 €/mes.).
+   Supabase Edge Functions na OpenCV nestačia. Cloudflare nepoužijeme
+   (cotoleti ostáva nedotknuté).
+2. **Databáza** (migrácie v `supina`):
+   - `fish_prints` (photo_id, fish_id, model_version, features v Storage,
+     embedding `vector` cez pgvector);
+   - `match_feedback` (catch_id, navrhnutí kandidáti a skóre, voľba
+     rybára, čas).
+3. Galéria sa delí podľa **revíru a druhu**. Ryba z iného revíru sa hľadá
+   až druhým krokom (ryby sa presúvajú, kradnú, vysádzajú).
+4. Appka: `SupinaRepository.findMatches` volá službu namiesto náhodnej
+   zhody. Pri istote ≥ 90 % ukáže jednu rybu, inak 3 kandidátov
+   s porovnaním fotiek vedľa seba.
+5. Návod pri fotení: ryba na podložke, bok kolmo k foťáku, bez blesku,
+   celá v rámčeku. Kontrola ostrosti a odleskov ešte pred odoslaním.
+
+### Fáza 2 – neurónový mozog (keď budú dáta)
+
+- **Detekcia a segmentácia ryby** (YOLO-seg / SAM): automatický výrez
+  a zarovnanie aj bez rámčeka, odstránenie ruky a podložky.
+- **Globálny embedding**: predtrénovaný model (DINOv2, MegaDescriptor
+  alebo MiewID pre zvieratá) doladený metric learningom (ArcFace,
+  triplet) na našich potvrdených pároch. Nahradí VLAD, zvládne aj
+  horšie fotky.
+- **Učené lokálne body**: ALIKED/DISK + LightGlue namiesto SIFT,
+  robustnejšie na odlesky a mokrú rybu. Dá sa spustiť v ONNX na CPU.
+- Verzionovanie modelov (`model_version`), každá nová verzia sa najprv
+  vyhodnotí na odloženej sade a nasadí len ak je lepšia.
+- Neskôr rozpoznanie priamo v telefóne (ONNX/TFLite) aj offline pri vode.
+
+### Čo treba od teba
+
+- **Hosting služby mozgu**: vybrať jednu z možností vyššie.
+- **Povoliť `huggingface.co`** v prostredí (a prípadne
+  `download.pytorch.org`), aby sa dali stiahnuť predtrénované siete na
+  fázu 2.
+- **Fotky z brehu so známou identitou** (ideálne tá istá ryba viackrát).
+  To sú najcennejšie dáta: na nich sa nastaví prah pre reálne podmienky.

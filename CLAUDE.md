@@ -17,4 +17,6 @@ Na nič na Cloudflare nesiahaj bez výslovného súhlasu používateľa.
 ## Appka
 - Flutter v `app/`. Pred commitom spusti `flutter analyze` a `flutter test`.
 - `flutter run --dart-define=DEMO=true` spustí appku s ukážkovými dátami bez servera.
-- Rozpoznávanie rýb je zatiaľ demo (náhodná zhoda) v `SupinaRepository.findMatches`.
+- Rozpoznávanie rýb je v appke zatiaľ demo (náhodná zhoda) v `SupinaRepository.findMatches`.
+  Skutočný mozog je v `brain/` (Python, OpenCV), architektúra v `docs/mozog-architektura.md`.
+  Zmeny mozgu over cez `cd brain && python3 -m supina_brain eval <dataset>`.
