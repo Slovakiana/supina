@@ -31,9 +31,12 @@ const fishSpecies = <String>[
 ];
 
 class Angler {
-  const Angler({required this.id, required this.name});
+  const Angler({required this.id, required this.name, this.avatarUrl});
   final String id;
   final String name;
+
+  /// URL profilovej fotky (alebo lokálna cesta v demo režime).
+  final String? avatarUrl;
 }
 
 class Water {
@@ -90,6 +93,21 @@ class Catch {
   /// Lokálna cesta k fotke alebo jej URL na serveri.
   final String? photoPath;
   final String? note;
+}
+
+class Comment {
+  const Comment({
+    required this.id,
+    required this.catchId,
+    required this.authorId,
+    required this.body,
+    required this.createdAt,
+  });
+  final String id;
+  final String catchId;
+  final String authorId;
+  final String body;
+  final DateTime createdAt;
 }
 
 /// Kandidát zhody vrátený rozpoznávaním.

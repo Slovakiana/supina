@@ -1,0 +1,341 @@
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../app_scope.dart';
+import '../models.dart';
+import '../widgets/catch_tile.dart';
+import 'angler_screen.dart';
+import 'fish_screen.dart';
+
+final _timeFmt = DateFormat('d. M. yyyy HH:mm', 'sk');
+
+/// Detail úlovku: veľká fotka, údaje, „páči sa mi“ a komentáre.
+class CatchScreen extends StatefulWidget {
+  const CatchScreen({super.key, required this.catchId});
+  final String catchId;
+
+  @override
+  State<CatchScreen> createState() => _CatchScreenState();
+}
+
+class _CatchScreenState extends State<CatchScreen> {
+  final _commentCtrl = TextEditingController();
+  List<Comment>? _comments;
+  String? _commentsError;
+  bool _sending = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_comments == null && _commentsError == null) _loadComments();
+  }
+
+  @override
+  void dispose() {
+    _commentCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadComments() async {
+    try {
+      final list = await AppScope.of(context).loadComments(widget.catchId);
+      if (mounted) setState(() => _comments = list);
+    } catch (e) {
+      if (mounted) setState(() => _commentsError = '$e');
+    }
+  }
+
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _send() async {
+    final body = _commentCtrl.text.trim();
+    if (body.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      final c = await AppScope.of(context).addComment(widget.catchId, body);
+      _commentCtrl.clear();
+      if (mounted) setState(() => _comments = [...?_comments, c]);
+    } catch (e) {
+      if (mounted) _snack('Komentár sa nepodarilo odoslať: $e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _deleteComment(Comment c) async {
+    try {
+      await AppScope.of(context).deleteComment(c);
+      if (mounted) {
+        setState(() => _comments = [...?_comments]..remove(c));
+      }
+    } catch (e) {
+      if (mounted) _snack('Komentár sa nepodarilo zmazať: $e');
+    }
+  }
+
+  Future<void> _toggleLike() async {
+    try {
+      await AppScope.of(context).toggleLike(widget.catchId);
+    } catch (e) {
+      if (mounted) _snack('Nepodarilo sa: $e');
+    }
+  }
+
+  Future<void> _deleteCatch() async {
+    final repo = AppScope.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Zmazať úlovok?'),
+        content: const Text(
+          'Úlovok, jeho fotka aj komentáre sa natrvalo zmažú. Ak je to '
+          'jediný úlovok tejto ryby, zmizne aj ryba.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Zrušiť'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Zmazať'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final nav = Navigator.of(context);
+    try {
+      await repo.deleteCatch(widget.catchId);
+      nav.pop();
+    } catch (e) {
+      if (mounted) _snack('Úlovok sa nepodarilo zmazať: $e');
+    }
+  }
+
+  void _openPhoto(String path) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+        ),
+        body: InteractiveViewer(
+          maxScale: 6,
+          child: Center(child: photoImage(path, fit: BoxFit.contain)),
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = AppScope.of(context);
+    final c = repo.catchById(widget.catchId);
+    final fish = c == null ? null : repo.maybeFish(c.fishId);
+    if (c == null || fish == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('Úlovok už neexistuje.')),
+      );
+    }
+    final me = repo.currentAngler;
+    final angler = repo.anglerById(c.anglerId);
+    final water = repo.waterById(fish.waterId);
+    final isMine = me?.id == c.anglerId;
+    final liked = repo.isLikedByMe(c.id);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(fish.name),
+        actions: [
+          if (isMine)
+            IconButton(
+              tooltip: 'Zmazať úlovok',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _deleteCatch,
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              children: [
+                if (c.photoPath != null)
+                  GestureDetector(
+                    onTap: () => _openPhoto(c.photoPath!),
+                    child: AspectRatio(
+                      aspectRatio: 4 / 3,
+                      child: photoImage(c.photoPath!),
+                    ),
+                  ),
+                ListTile(
+                  leading: AnglerAvatar(angler: angler),
+                  title: Text(angler.name),
+                  subtitle: Text(
+                    '${_timeFmt.format(c.caughtAt)} · ${water.name}',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AnglerScreen(anglerId: angler.id),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.set_meal, size: 18),
+                        label: Text('${fish.name} · ${fish.species}'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FishScreen(fishId: fish.id),
+                          ),
+                        ),
+                      ),
+                      if (c.weightKg != null)
+                        Chip(
+                          label: Text('${c.weightKg!.toStringAsFixed(1)} kg'),
+                        ),
+                      if (c.lengthCm != null)
+                        Chip(
+                          label: Text('${c.lengthCm!.toStringAsFixed(0)} cm'),
+                        ),
+                      Chip(label: Text(c.side.label)),
+                    ],
+                  ),
+                ),
+                if (c.note != null && c.note!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Text(c.note!),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: liked ? 'Už sa mi nepáči' : 'Páči sa mi',
+                        icon: Icon(
+                          liked ? Icons.favorite : Icons.favorite_border,
+                          color: liked ? Colors.red : null,
+                        ),
+                        onPressed: _toggleLike,
+                      ),
+                      Text('${repo.likeCount(c.id)}'),
+                      const SizedBox(width: 16),
+                      const Icon(Icons.chat_bubble_outline, size: 20),
+                      const SizedBox(width: 8),
+                      Text('${repo.commentCount(c.id)}'),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                if (_commentsError != null)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Komentáre sa nepodarilo načítať: $_commentsError',
+                    ),
+                  )
+                else if (_comments == null)
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (_comments!.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      'Zatiaľ bez komentárov. Napíš prvý!',
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  )
+                else
+                  for (final k in _comments!)
+                    _CommentTile(
+                      comment: k,
+                      canDelete: me != null && (k.authorId == me.id || isMine),
+                      onDelete: () => _deleteComment(k),
+                    ),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _commentCtrl,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 500,
+                      textCapitalization: TextCapitalization.sentences,
+                      decoration: const InputDecoration(
+                        hintText: 'Napíš komentár…',
+                        counterText: '',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Odoslať',
+                    icon: _sending
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send),
+                    onPressed: _sending ? null : _send,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CommentTile extends StatelessWidget {
+  const _CommentTile({
+    required this.comment,
+    required this.canDelete,
+    required this.onDelete,
+  });
+  final Comment comment;
+  final bool canDelete;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final author = AppScope.of(context).anglerById(comment.authorId);
+    return ListTile(
+      leading: AnglerAvatar(angler: author, radius: 16),
+      title: Text(author.name, style: Theme.of(context).textTheme.labelLarge),
+      subtitle: Text(comment.body),
+      trailing: canDelete
+          ? IconButton(
+              tooltip: 'Zmazať komentár',
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: onDelete,
+            )
+          : null,
+    );
+  }
+}

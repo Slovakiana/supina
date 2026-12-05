@@ -14,6 +14,9 @@ Kto ju chytí ako prvý, môže ju pomenovať. Funguje pre súkromné revíry aj
 - [x] Kostra appky: prihlásenie menom, feed úlovkov, revíry, profil ryby,
       pridanie úlovku s fotkou, potvrdenie zhody a pomenovanie novej ryby
 - [x] Backend v Supabase: registrácia e-mailom, zdieľané revíry, ryby a úlovky, fotky
+- [x] Foťák s obrysom ryby (bok podľa smeru hlavy)
+- [x] Detail úlovku, „páči sa mi“, komentáre, mazanie vlastného úlovku
+- [x] Rebríčky revíru, graf váhy a galéria ryby, profily rybárov so štatistikami
 - [ ] Skutočné rozpoznávanie podľa šupín. Teraz ide o **demo s náhodnou zhodou**.
 - [ ] Prihlásenie cez Google / Apple
 

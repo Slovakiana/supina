@@ -21,6 +21,10 @@ class SupabaseRepository extends SupinaRepository {
   }
 
   static const photoBucket = 'catch-photos';
+  static const avatarBucket = 'avatars';
+
+  /// Úlovok → cesta fotky v úložisku (na zmazanie fotky so úlovkom).
+  final _photoKeys = <String, String>{};
 
   final SupabaseClient _sb;
   late final StreamSubscription<AuthState> _authSub;
@@ -64,8 +68,24 @@ class SupabaseRepository extends SupinaRepository {
   Future<void> signOut() => _sb.auth.signOut();
 
   // ---------- mapovanie riadkov ----------
-  Angler _angler(Map<String, dynamic> r) =>
-      Angler(id: r['id'] as String, name: r['display_name'] as String);
+  Angler _angler(Map<String, dynamic> r) {
+    final avatar = r['avatar_path'] as String?;
+    return Angler(
+      id: r['id'] as String,
+      name: r['display_name'] as String,
+      avatarUrl: avatar == null
+          ? null
+          : _sb.storage.from(avatarBucket).getPublicUrl(avatar),
+    );
+  }
+
+  Comment _comment(Map<String, dynamic> r) => Comment(
+    id: r['id'] as String,
+    catchId: r['catch_id'] as String,
+    authorId: r['author_id'] as String,
+    body: r['body'] as String,
+    createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+  );
 
   Water _water(Map<String, dynamic> r) => Water(
     id: r['id'] as String,
@@ -84,6 +104,7 @@ class SupabaseRepository extends SupinaRepository {
 
   Catch _catch(Map<String, dynamic> r) {
     final path = r['photo_path'] as String?;
+    if (path != null) _photoKeys[r['id'] as String] = path;
     return Catch(
       id: r['id'] as String,
       fishId: r['fish_id'] as String,
@@ -110,6 +131,8 @@ class SupabaseRepository extends SupinaRepository {
           .select()
           .order('caught_at', ascending: false)
           .limit(1000),
+      _sb.from('catch_likes').select('catch_id, user_id'),
+      _sb.from('catch_comments').select('catch_id'),
     ]);
     clearCache();
     for (final r in results[0]) {
@@ -128,6 +151,17 @@ class SupabaseRepository extends SupinaRepository {
       final c = _catch(r);
       catchCache[c.id] = c;
     }
+    for (final r in results[4]) {
+      likeCache
+          .putIfAbsent(r['catch_id'] as String, () => <String>{})
+          .add(r['user_id'] as String);
+    }
+    for (final r in results[5]) {
+      final id = r['catch_id'] as String;
+      commentCountCache[id] = commentCount(id) + 1;
+    }
+    final me = anglerCache[_sb.auth.currentUser?.id];
+    if (me != null) _current = me;
     notifyListeners();
   }
 
@@ -153,7 +187,10 @@ class SupabaseRepository extends SupinaRepository {
   }
 
   /// Nahrá fotku do `<user_id>/<náhodné meno>.<prípona>` a vráti cestu.
-  Future<String> _uploadPhoto(String localPath) async {
+  Future<String> _uploadPhoto(
+    String localPath, {
+    String bucket = photoBucket,
+  }) async {
     final ext = localPath.contains('.')
         ? localPath.split('.').last.toLowerCase()
         : 'jpg';
@@ -163,7 +200,7 @@ class SupabaseRepository extends SupinaRepository {
     ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
     final path = '$_uid/${DateTime.now().millisecondsSinceEpoch}_$rand.$ext';
     await _sb.storage
-        .from(photoBucket)
+        .from(bucket)
         .upload(
           path,
           File(localPath),
@@ -237,6 +274,103 @@ class SupabaseRepository extends SupinaRepository {
     fishCache[f.id] = f;
     await refresh(); // načíta aj nový úlovok
     return f;
+  }
+
+  @override
+  Future<void> deleteCatch(String catchId) async {
+    await _sb.from('catches').delete().eq('id', catchId);
+    final key = _photoKeys.remove(catchId);
+    if (key != null) {
+      try {
+        await _sb.storage.from(photoBucket).remove([key]);
+      } catch (_) {
+        // Fotka navyše v úložisku neprekáža; úlovok je už zmazaný.
+      }
+    }
+    removeCatchFromCache(catchId);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> toggleLike(String catchId) async {
+    final likes = likeCache.putIfAbsent(catchId, () => <String>{});
+    if (likes.contains(_uid)) {
+      likes.remove(_uid);
+      notifyListeners();
+      try {
+        await _sb
+            .from('catch_likes')
+            .delete()
+            .eq('catch_id', catchId)
+            .eq('user_id', _uid);
+      } catch (_) {
+        likes.add(_uid);
+        notifyListeners();
+        rethrow;
+      }
+    } else {
+      likes.add(_uid);
+      notifyListeners();
+      try {
+        await _sb.from('catch_likes').insert({'catch_id': catchId});
+      } catch (_) {
+        likes.remove(_uid);
+        notifyListeners();
+        rethrow;
+      }
+    }
+  }
+
+  @override
+  Future<List<Comment>> loadComments(String catchId) async {
+    final rows = await _sb
+        .from('catch_comments')
+        .select()
+        .eq('catch_id', catchId)
+        .order('created_at');
+    final list = rows.map(_comment).toList();
+    commentCountCache[catchId] = list.length;
+    return list;
+  }
+
+  @override
+  Future<Comment> addComment(String catchId, String body) async {
+    final row = await _sb
+        .from('catch_comments')
+        .insert({'catch_id': catchId, 'body': body})
+        .select()
+        .single();
+    commentCountCache[catchId] = commentCount(catchId) + 1;
+    notifyListeners();
+    return _comment(row);
+  }
+
+  @override
+  Future<void> deleteComment(Comment comment) async {
+    await _sb.from('catch_comments').delete().eq('id', comment.id);
+    commentCountCache[comment.catchId] = commentCount(comment.catchId) - 1;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> updateProfile({String? name, String? avatarLocalPath}) async {
+    final update = <String, dynamic>{};
+    if (name != null) update['display_name'] = name;
+    if (avatarLocalPath != null) {
+      update['avatar_path'] = await _uploadPhoto(
+        avatarLocalPath,
+        bucket: avatarBucket,
+      );
+    }
+    if (update.isEmpty) return;
+    final row = await _sb
+        .from('profiles')
+        .update(update)
+        .eq('id', _uid)
+        .select()
+        .single();
+    _current = anglerCache[_uid] = _angler(row);
+    notifyListeners();
   }
 
   @override

@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
-import '../screens/fish_screen.dart';
+import '../screens/catch_screen.dart';
 
 final dateFmt = DateFormat('d. M. yyyy', 'sk');
 
@@ -13,6 +13,23 @@ String measures(Catch c) => [
   if (c.weightKg != null) '${c.weightKg!.toStringAsFixed(1)} kg',
   if (c.lengthCm != null) '${c.lengthCm!.toStringAsFixed(0)} cm',
 ].join(' · ');
+
+/// Obrázok zo siete (URL) alebo zo súboru v telefóne.
+Widget photoImage(String path, {BoxFit fit = BoxFit.cover}) =>
+    path.startsWith('http')
+    ? Image.network(
+        path,
+        fit: fit,
+        errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+        loadingBuilder: (_, child, progress) => progress == null
+            ? child
+            : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      )
+    : Image.file(File(path), fit: fit);
+
+ImageProvider imageProvider(String path) => path.startsWith('http')
+    ? NetworkImage(path)
+    : FileImage(File(path)) as ImageProvider;
 
 class CatchPhoto extends StatelessWidget {
   const CatchPhoto({super.key, required this.path, this.size = 56});
@@ -27,13 +44,7 @@ class CatchPhoto extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: p != null
-            ? (p.startsWith('http')
-                  ? Image.network(
-                      p,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
-                    )
-                  : Image.file(File(p), fit: BoxFit.cover))
+            ? photoImage(p)
             : ColoredBox(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 child: const Icon(Icons.set_meal),
@@ -43,7 +54,29 @@ class CatchPhoto extends StatelessWidget {
   }
 }
 
-/// Riadok úlovku vo feede a v histórii ryby.
+/// Kruhová profilová fotka rybára (alebo jeho iniciála).
+class AnglerAvatar extends StatelessWidget {
+  const AnglerAvatar({super.key, required this.angler, this.radius = 20});
+  final Angler angler;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = angler.avatarUrl;
+    return CircleAvatar(
+      radius: radius,
+      backgroundImage: url != null ? imageProvider(url) : null,
+      child: url == null
+          ? Text(
+              angler.name.isEmpty ? '?' : angler.name[0].toUpperCase(),
+              style: TextStyle(fontSize: radius * 0.8),
+            )
+          : null,
+    );
+  }
+}
+
+/// Riadok úlovku vo feede, v histórii ryby a v profile.
 class CatchTile extends StatelessWidget {
   const CatchTile({super.key, required this.c, this.showFish = true});
   final Catch c;
@@ -52,9 +85,13 @@ class CatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = AppScope.of(context);
-    final fish = repo.fishById(c.fishId);
+    final fish = repo.maybeFish(c.fishId);
+    if (fish == null) return const SizedBox.shrink();
     final angler = repo.anglerById(c.anglerId);
     final water = repo.waterById(fish.waterId);
+    final likes = repo.likeCount(c.id);
+    final comments = repo.commentCount(c.id);
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return ListTile(
       leading: CatchPhoto(path: c.photoPath),
       title: Text(showFish ? '${fish.name} · ${fish.species}' : angler.name),
@@ -66,13 +103,33 @@ class CatchTile extends StatelessWidget {
           measures(c),
         ].where((s) => s.isNotEmpty).join(' · '),
       ),
-      onTap: showFish
-          ? () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => FishScreen(fishId: fish.id),
-              ),
+      trailing: (likes > 0 || comments > 0)
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (likes > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.favorite, size: 14, color: muted),
+                      Text(' $likes', style: TextStyle(color: muted)),
+                    ],
+                  ),
+                if (comments > 0)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.chat_bubble, size: 14, color: muted),
+                      Text(' $comments', style: TextStyle(color: muted)),
+                    ],
+                  ),
+              ],
             )
           : null,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => CatchScreen(catchId: c.id)),
+      ),
     );
   }
 }

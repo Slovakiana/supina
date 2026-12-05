@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
+import '../data/stats.dart';
+import '../widgets/catch_tile.dart';
+import 'angler_screen.dart';
+import 'catch_screen.dart';
 import 'fish_screen.dart';
 
 class WatersScreen extends StatelessWidget {
@@ -62,7 +66,7 @@ class WatersScreen extends StatelessWidget {
   }
 }
 
-/// Zoznam známych rýb v revíri.
+/// Revír: zoznam známych rýb a rebríčky.
 class WaterScreen extends StatelessWidget {
   const WaterScreen({super.key, required this.waterId});
   final String waterId;
@@ -72,37 +76,154 @@ class WaterScreen extends StatelessWidget {
     final repo = AppScope.of(context);
     final water = repo.waterById(waterId);
     final fish = repo.fishInWater(waterId);
-    return Scaffold(
-      appBar: AppBar(title: Text(water.name)),
-      body: fish.isEmpty
-          ? const Center(
-              child: Text('V tomto revíri zatiaľ nikto nič nechytil.'),
-            )
-          : ListView(
-              children: [
-                for (final f in fish)
-                  Builder(
-                    builder: (context) {
-                      final catches = repo.catchesOfFish(f.id);
-                      return ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.set_meal),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(water.name),
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.set_meal), text: 'Ryby'),
+              Tab(icon: Icon(Icons.emoji_events), text: 'Rebríček'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            fish.isEmpty
+                ? const Center(
+                    child: Text('V tomto revíri zatiaľ nikto nič nechytil.'),
+                  )
+                : ListView(
+                    children: [
+                      for (final f in fish)
+                        Builder(
+                          builder: (context) {
+                            final catches = repo.catchesOfFish(f.id);
+                            final withPhoto = catches.where(
+                              (c) => c.photoPath != null,
+                            );
+                            final record = heaviest(catches);
+                            return ListTile(
+                              leading: CatchPhoto(
+                                path: withPhoto.isEmpty
+                                    ? null
+                                    : withPhoto.first.photoPath,
+                                size: 48,
+                              ),
+                              title: Text(f.name),
+                              subtitle: Text(
+                                [
+                                  f.species,
+                                  'chytená ${catches.length}×',
+                                  if (record != null)
+                                    '${record.weightKg!.toStringAsFixed(1)} kg',
+                                ].join(' · '),
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => FishScreen(fishId: f.id),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                        title: Text(f.name),
-                        subtitle: Text(
-                          '${f.species} · chytená ${catches.length}×',
-                        ),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => FishScreen(fishId: f.id),
-                          ),
-                        ),
-                      );
-                    },
+                    ],
                   ),
-              ],
+            _Leaderboard(waterId: waterId),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Leaderboard extends StatelessWidget {
+  const _Leaderboard({required this.waterId});
+  final String waterId;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = AppScope.of(context);
+    final board = waterLeaderboard(repo, waterId);
+    final theme = Theme.of(context);
+    if (board.totalCatches == 0) {
+      return const Center(child: Text('Rebríček sa naplní prvými úlovkami.'));
+    }
+    Widget heading(String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+      child: Text(t, style: theme.textTheme.titleMedium),
+    );
+    Widget rank(int i) => CircleAvatar(
+      radius: 14,
+      backgroundColor: switch (i) {
+        0 => Colors.amber,
+        1 => Colors.grey.shade400,
+        2 => Colors.brown.shade300,
+        _ => theme.colorScheme.surfaceContainerHighest,
+      },
+      child: Text('${i + 1}', style: const TextStyle(fontSize: 13)),
+    );
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 32),
+      children: [
+        if (board.heaviest.isNotEmpty) ...[
+          heading('Najťažšie ryby'),
+          for (final (i, c) in board.heaviest.indexed)
+            ListTile(
+              leading: rank(i),
+              title: Text(
+                '${repo.fishById(c.fishId).name} · '
+                '${c.weightKg!.toStringAsFixed(1)} kg',
+              ),
+              subtitle: Text(
+                '${repo.anglerById(c.anglerId).name} · '
+                '${dateFmt.format(c.caughtAt)}',
+              ),
+              trailing: CatchPhoto(path: c.photoPath, size: 44),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => CatchScreen(catchId: c.id),
+                ),
+              ),
             ),
+        ],
+        heading('Najaktívnejší rybári'),
+        for (final (i, a) in board.topAnglers.indexed)
+          ListTile(
+            leading: rank(i),
+            title: Text(a.angler.name),
+            trailing: Text(
+              '${a.count} ${a.count == 1
+                  ? 'úlovok'
+                  : a.count < 5
+                  ? 'úlovky'
+                  : 'úlovkov'}',
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => AnglerScreen(anglerId: a.angler.id),
+              ),
+            ),
+          ),
+        if (board.mostCaught.isNotEmpty) ...[
+          heading('Najčastejšie chytené ryby'),
+          for (final (i, f) in board.mostCaught.indexed)
+            ListTile(
+              leading: rank(i),
+              title: Text(f.fish.name),
+              subtitle: Text(f.fish.species),
+              trailing: Text('${f.count}×'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => FishScreen(fishId: f.fish.id),
+                ),
+              ),
+            ),
+        ],
+      ],
     );
   }
 }

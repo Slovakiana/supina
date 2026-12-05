@@ -108,7 +108,9 @@ class MockRepository extends SupinaRepository {
   Angler? get currentAngler => _current;
 
   void _signInAs(String name) {
-    final existing = anglerCache.values.where((a) => a.name == name);
+    final existing = anglerCache.values.where(
+      (a) => a.name.toLowerCase() == name.toLowerCase(),
+    );
     if (existing.isNotEmpty) {
       _current = existing.first;
     } else {
@@ -213,5 +215,64 @@ class MockRepository extends SupinaRepository {
       note: note,
     );
     return f;
+  }
+
+  final _comments = <Comment>[];
+
+  @override
+  Future<void> deleteCatch(String catchId) async {
+    final c = catchCache[catchId];
+    if (c == null || c.anglerId != _current?.id) {
+      throw StateError('Môžeš zmazať len svoj úlovok.');
+    }
+    _comments.removeWhere((x) => x.catchId == catchId);
+    removeCatchFromCache(catchId);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> toggleLike(String catchId) async {
+    final likes = likeCache.putIfAbsent(catchId, () => <String>{});
+    final me = _current!.id;
+    if (!likes.remove(me)) likes.add(me);
+    notifyListeners();
+  }
+
+  @override
+  Future<List<Comment>> loadComments(String catchId) async =>
+      _comments.where((c) => c.catchId == catchId).toList()
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+
+  @override
+  Future<Comment> addComment(String catchId, String body) async {
+    final c = Comment(
+      id: _id('k'),
+      catchId: catchId,
+      authorId: _current!.id,
+      body: body,
+      createdAt: DateTime.now(),
+    );
+    _comments.add(c);
+    commentCountCache[catchId] = commentCount(catchId) + 1;
+    notifyListeners();
+    return c;
+  }
+
+  @override
+  Future<void> deleteComment(Comment comment) async {
+    _comments.removeWhere((c) => c.id == comment.id);
+    commentCountCache[comment.catchId] = commentCount(comment.catchId) - 1;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> updateProfile({String? name, String? avatarLocalPath}) async {
+    final me = _current!;
+    _current = anglerCache[me.id] = Angler(
+      id: me.id,
+      name: name ?? me.name,
+      avatarUrl: avatarLocalPath ?? me.avatarUrl,
+    );
+    notifyListeners();
   }
 }

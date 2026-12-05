@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import '../app_scope.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
+import 'camera_screen.dart';
 import 'fish_screen.dart';
 import 'waters_screen.dart';
 
@@ -52,13 +53,25 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   double? _num(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
-  Future<void> _pick(ImageSource source) async {
+  Future<void> _pickFromGallery() async {
     final file = await _picker.pickImage(
-      source: source,
+      source: ImageSource.gallery,
       maxWidth: 2400,
       imageQuality: 90,
     );
     if (file != null) setState(() => _photoPath = file.path);
+  }
+
+  Future<void> _shoot() async {
+    final shot = await Navigator.of(context).push<CapturedPhoto>(
+      MaterialPageRoute(builder: (_) => CameraScreen(initialSide: _side)),
+    );
+    if (shot != null) {
+      setState(() {
+        _photoPath = shot.path;
+        _side = shot.side;
+      });
+    }
   }
 
   Future<void> _recognize() async {
@@ -106,7 +119,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => _pick(ImageSource.camera),
+                  onPressed: _shoot,
                   icon: const Icon(Icons.photo_camera),
                   label: const Text('Odfotiť'),
                 ),
@@ -114,7 +127,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _pick(ImageSource.gallery),
+                  onPressed: _pickFromGallery,
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Z galérie'),
                 ),

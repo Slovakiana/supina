@@ -10,6 +10,8 @@
 	<string>Šupina</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Fotoaparát potrebujeme na odfotenie úlovku a rozpoznanie ryby.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Appka nenahráva zvuk; fotoaparát vyžaduje toto povolenie formálne.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Prístup ku galérii potrebujeme na výber fotky úlovku.</string>
 	<key>CFBundleExecutable</key>

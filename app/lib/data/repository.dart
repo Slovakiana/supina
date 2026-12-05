@@ -57,9 +57,34 @@ abstract class SupinaRepository extends ChangeNotifier {
     String? note,
   });
 
+  /// Zmaže vlastný úlovok (aj jeho fotku). Ak to bol posledný úlovok
+  /// ryby, zmizne aj ryba.
+  Future<void> deleteCatch(String catchId);
+
+  /// Pridá alebo odoberie „páči sa mi“ prihláseného rybára.
+  Future<void> toggleLike(String catchId);
+
+  /// Načíta komentáre k úlovku (od najstaršieho).
+  Future<List<Comment>> loadComments(String catchId);
+
+  Future<Comment> addComment(String catchId, String body);
+
+  Future<void> deleteComment(Comment comment);
+
+  /// Zmení meno a/alebo profilovú fotku prihláseného rybára.
+  Future<void> updateProfile({String? name, String? avatarLocalPath});
+
   // ---------- cache a čítanie ----------
   @protected
   final anglerCache = <String, Angler>{};
+
+  /// Úlovok → rybári, ktorým sa páči.
+  @protected
+  final likeCache = <String, Set<String>>{};
+
+  /// Úlovok → počet komentárov.
+  @protected
+  final commentCountCache = <String, int>{};
   @protected
   final waterCache = <String, Water>{};
   @protected
@@ -73,7 +98,36 @@ abstract class SupinaRepository extends ChangeNotifier {
     waterCache.clear();
     fishCache.clear();
     catchCache.clear();
+    likeCache.clear();
+    commentCountCache.clear();
   }
+
+  /// Odstráni úlovok z cache; ak ryba ostala bez úlovkov, aj rybu.
+  @protected
+  void removeCatchFromCache(String catchId) {
+    final c = catchCache.remove(catchId);
+    likeCache.remove(catchId);
+    commentCountCache.remove(catchId);
+    if (c != null && !catchCache.values.any((x) => x.fishId == c.fishId)) {
+      fishCache.remove(c.fishId);
+    }
+  }
+
+  Catch? catchById(String id) => catchCache[id];
+
+  Fish? maybeFish(String id) => fishCache[id];
+
+  int likeCount(String catchId) => likeCache[catchId]?.length ?? 0;
+
+  bool isLikedByMe(String catchId) =>
+      likeCache[catchId]?.contains(currentAngler?.id) ?? false;
+
+  int commentCount(String catchId) => commentCountCache[catchId] ?? 0;
+
+  List<Angler> get anglers => anglerCache.values.toList();
+
+  int fishCountNamedBy(String anglerId) =>
+      fishCache.values.where((f) => f.namedById == anglerId).length;
 
   List<Water> get waters =>
       waterCache.values.toList()..sort((a, b) => a.name.compareTo(b.name));

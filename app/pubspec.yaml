@@ -7,6 +7,7 @@ environment:
   sdk: ^3.14.2
 
 dependencies:
+  camera: ^0.12.2
   flutter:
     sdk: flutter
   image_picker: ^1.2.4
