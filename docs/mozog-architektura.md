@@ -102,6 +102,48 @@ okolo 0,5 s.
 (odlesky, mokrá ryba, ruka, podložka, rôzny uhol) budú ťažšie, preto
 fáza 1 rieši zarovnanie a fáza 2 neurónové siete.
 
+## Hotové mozgy z Hugging Face (test 5. 12. 2026)
+
+Rovnaký test ako v0 (ROI1, galéria rastie s potvrdeniami), top-1 / top-5:
+
+| Model | licencia | 01→02 | 01→03 | 01→04 | čas/fotka (CPU) |
+|---|---|---|---|---|---|
+| **Šupina Brain v0** (RootSIFT + overenie) | naša | **100 %** | **96,8 %** | **96,8 %** | ~0,2 s |
+| MegaDescriptor-L-384 (BVRA) | CC BY-NC 4.0 – **nie na predaj** | 73,3 / 93,3 % | 67,7 / 82,3 % | 80,6 / 98,4 % | 0,8 s |
+| DINOv2-base (Meta) | Apache 2.0 | 41,7 / 73,3 % | 58,1 / 80,6 % | 58,1 / 85,5 % | 0,4 s |
+| MiewID-msv3 (Conservation X Labs) | neuvedená | nespustené* | | | |
+
+\* MiewID pri načítaní spúšťa vlastný kód z Hugging Face. Kód je čistý
+(len PyTorch a timm), ale spustenie zatiaľ nebolo schválené.
+
+**Záver:** hotové siete bez doladenia rozoznávajú konkrétneho kapra horšie
+ako naše geometrické overenie šupín. Sú trénované na zebry, žirafy či
+veľryby, nie na mriežku šupín. Hodia sa ako **predvýber** (MegaDescriptor
+má top-5 98 %) a ako **základ na doladenie** (fáza 2). Na doladenie
+a komerčné použitie je vhodný DINOv2 (Apache 2.0).
+
+Ďalšie použiteľné modely:
+
+- `facebook/sam2.1-hiera-small` (Apache 2.0): vyrezanie ryby z pozadia.
+- Detekcia ryby: OWLv2 (Apache 2.0, „fish“ podľa textu), prípadne
+  vlastný malý detektor. Modely YOLO od Ultralytics majú licenciu AGPL,
+  tie do appky nedáme.
+
+### Prvý test na skutočných fotkách z brehu
+
+4 fotky toho istého lysca (jeden úlovok, rôzne zábery a natočenie) proti
+6 iným kaprom z tvojich fotiek. Rybu som vyrezal ručne, ako to urobí
+rámček v appke. Fotky nie sú v gite.
+
+| | overené body |
+|---|---|
+| tá istá ryba (6 párov) | 233, 80, 56, 56, 23, 12 |
+| iná ryba (najvyššie skóre z 12 pokusov) | 8 |
+
+Aj na fotkách z brehu sú body jasne oddelené. Najslabší pár (12)
+mal rybu výrazne natočenú. Pozor: všetky 4 fotky sú z jedného dňa.
+Skutočný test bude ten istý kapor chytený o mesiace neskôr.
+
 ## Plán
 
 ### Fáza 0 – hotovo (`brain/`)
