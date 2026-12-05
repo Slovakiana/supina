@@ -17,6 +17,8 @@ Kto ju chytí ako prvý, môže ju pomenovať. Funguje pre súkromné revíry aj
 - [x] Foťák s obrysom ryby (bok podľa smeru hlavy)
 - [x] Detail úlovku, „páči sa mi“, komentáre, mazanie vlastného úlovku
 - [x] Rebríčky revíru, graf váhy a galéria ryby, profily rybárov so štatistikami
+- [x] Nový dizajn (Material 3, tmavý režim, karty vo feede, onboarding, porovnanie zhody vedľa seba)
+- [x] Prehľad výskumu rozpoznávania rýb: [docs/rozpoznavanie-ryb.md](docs/rozpoznavanie-ryb.md)
 - [ ] Skutočné rozpoznávanie podľa šupín. Teraz ide o **demo s náhodnou zhodou**.
 - [ ] Prihlásenie cez Google / Apple
 

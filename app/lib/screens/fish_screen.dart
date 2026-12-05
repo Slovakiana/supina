@@ -1,14 +1,16 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/stats.dart';
+import '../theme.dart';
 import '../widgets/catch_tile.dart';
+import '../widgets/ui.dart';
 import '../widgets/weight_chart.dart';
 import 'angler_screen.dart';
 import 'catch_screen.dart';
 
-/// Profil konkrétnej ryby: meno, kto ju pomenoval, galéria, graf váhy
-/// a história úlovkov.
+/// Profil konkrétnej ryby: fotka v hlavičke, kto ju pomenoval, štatistiky,
+/// galéria, graf váhy a história úlovkov.
 class FishScreen extends StatelessWidget {
   const FishScreen({super.key, required this.fishId});
   final String fishId;
@@ -20,7 +22,12 @@ class FishScreen extends StatelessWidget {
     if (fish == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Táto ryba už v appke nie je.')),
+        body: const Center(
+          child: EmptyState(
+            icon: Icons.set_meal,
+            title: 'Táto ryba už v appke nie je',
+          ),
+        ),
       );
     }
     final water = repo.waterById(fish.waterId);
@@ -34,97 +41,208 @@ class FishScreen extends StatelessWidget {
     ];
     final anglers = catches.map((c) => c.anglerId).toSet().length;
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cover = withPhoto.firstOrNull?.photoPath;
 
     return Scaffold(
-      appBar: AppBar(title: Text(fish.name)),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CatchPhoto(
-                  path: withPhoto.isEmpty ? null : withPhoto.first.photoPath,
-                  size: 96,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(fish.name, style: theme.textTheme.headlineSmall),
-                      Text('${fish.species} · ${water.name}'),
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AnglerScreen(anglerId: namedBy.id),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: cover == null ? null : 300,
+            foregroundColor: cover == null ? null : Colors.white,
+            iconTheme: cover == null
+                ? null
+                : const IconThemeData(
+                    color: Colors.white,
+                    shadows: [Shadow(blurRadius: 8)],
+                  ),
+            title: cover == null ? Text(fish.name) : null,
+            flexibleSpace: cover == null
+                ? null
+                : FlexibleSpaceBar(
+                    title: Text(
+                      fish.name,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        shadows: [Shadow(blurRadius: 12)],
+                      ),
+                    ),
+                    background: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        photoImage(cover),
+                        const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black26,
+                                Colors.transparent,
+                                Colors.black54,
+                              ],
+                              stops: [0, 0.4, 1],
+                            ),
                           ),
                         ),
-                        child: Text(
-                          'Pomenoval: ${namedBy.name}',
-                          style: TextStyle(color: theme.colorScheme.primary),
-                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${fish.species} · ${water.name}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AnglerScreen(anglerId: namedBy.id),
                       ),
-                      Text(
-                        'Chytená ${catches.length}× · $anglers '
-                        '${anglers == 1 ? 'rybárom' : 'rybármi'}',
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          AnglerAvatar(angler: namedBy, radius: 16),
+                          const SizedBox(width: 8),
+                          Text.rich(
+                            TextSpan(
+                              text: 'Pomenoval ',
+                              children: [
+                                TextSpan(
+                                  text: namedBy.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      if (record != null)
-                        Text(
-                          'Rekord ${record.weightKg!.toStringAsFixed(1)} kg '
-                          '(${dateFmt.format(record.caughtAt)})',
-                        ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _StatCard(
+                        icon: Icons.repeat,
+                        value: '${catches.length}×',
+                        label: 'chytená',
+                      ),
+                      const SizedBox(width: 8),
+                      _StatCard(
+                        icon: Icons.groups_outlined,
+                        value: '$anglers',
+                        label: anglers == 1 ? 'rybár' : 'rybári',
+                      ),
+                      const SizedBox(width: 8),
+                      _StatCard(
+                        icon: Icons.emoji_events,
+                        iconColor: Brand.amber,
+                        value: record == null
+                            ? '–'
+                            : '${record.weightKg!.toStringAsFixed(1)} kg',
+                        label: 'rekord',
+                      ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (withPhoto.length > 1) ...[
-            _Heading('Fotky (${withPhoto.length})'),
-            SizedBox(
-              height: 110,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: withPhoto.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (_, i) => GestureDetector(
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => CatchScreen(catchId: withPhoto[i].id),
+            SliverToBoxAdapter(
+              child: SectionHeader('Fotky (${withPhoto.length})'),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 120,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: withPhoto.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => GestureDetector(
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CatchScreen(catchId: withPhoto[i].id),
+                      ),
                     ),
+                    child: CatchPhoto(path: withPhoto[i].photoPath, size: 120),
                   ),
-                  child: CatchPhoto(path: withPhoto[i].photoPath, size: 110),
                 ),
               ),
             ),
           ],
           if (weighed.length >= 2) ...[
-            const _Heading('Váha v čase'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 16, 0),
-              child: WeightChart(points: weighed),
+            const SliverToBoxAdapter(child: SectionHeader('Váha v čase')),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
+                    child: WeightChart(points: weighed),
+                  ),
+                ),
+              ),
             ),
           ],
-          const Divider(height: 32),
-          const _Heading('História úlovkov'),
-          for (final c in catches) CatchTile(c: c, showFish: false),
+          const SliverToBoxAdapter(child: SectionHeader('História úlovkov')),
+          SliverList.list(
+            children: [
+              for (final c in catches) CatchTile(c: c, showFish: false),
+            ],
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 32)),
         ],
       ),
     );
   }
 }
 
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-  final String text;
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.iconColor,
+  });
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color? iconColor;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              Icon(icon, color: iconColor ?? theme.colorScheme.primary),
+              const SizedBox(height: 6),
+              FittedBox(child: Text(value, style: theme.textTheme.titleLarge)),
+              Text(label, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_scope.dart';
@@ -9,10 +10,15 @@ import 'data/repository.dart';
 import 'data/supabase_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'theme.dart';
+
+const _onboardingKey = 'onboarding_done_v1';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('sk');
+  final prefs = await SharedPreferences.getInstance();
   final SupinaRepository repo;
   if (demoMode) {
     repo = MockRepository();
@@ -23,28 +29,60 @@ Future<void> main() async {
     );
     repo = SupabaseRepository(Supabase.instance.client);
   }
-  runApp(SupinaApp(repo: repo));
+  runApp(
+    SupinaApp(
+      repo: repo,
+      showOnboarding: !(prefs.getBool(_onboardingKey) ?? false),
+      onOnboardingDone: () => prefs.setBool(_onboardingKey, true),
+    ),
+  );
 }
 
-class SupinaApp extends StatelessWidget {
-  const SupinaApp({super.key, required this.repo});
+class SupinaApp extends StatefulWidget {
+  const SupinaApp({
+    super.key,
+    required this.repo,
+    this.showOnboarding = false,
+    this.onOnboardingDone,
+  });
   final SupinaRepository repo;
+  final bool showOnboarding;
+  final VoidCallback? onOnboardingDone;
+
+  @override
+  State<SupinaApp> createState() => _SupinaAppState();
+}
+
+class _SupinaAppState extends State<SupinaApp> {
+  late bool _onboarding = widget.showOnboarding;
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
-      repo: repo,
+      repo: widget.repo,
       child: MaterialApp(
         title: 'Šupina',
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E6B4F)),
-          useMaterial3: true,
-        ),
+        theme: buildTheme(Brightness.light),
+        darkTheme: buildTheme(Brightness.dark),
+        themeMode: ThemeMode.system,
         home: Builder(
-          builder: (context) => AppScope.of(context).currentAngler == null
-              ? const LoginScreen()
-              : const HomeScreen(),
+          builder: (context) {
+            if (_onboarding) {
+              return OnboardingScreen(
+                onDone: () {
+                  widget.onOnboardingDone?.call();
+                  setState(() => _onboarding = false);
+                },
+              );
+            }
+            return AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              child: AppScope.of(context).currentAngler == null
+                  ? const LoginScreen()
+                  : const HomeScreen(),
+            );
+          },
         ),
       ),
     );

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../app_scope.dart';
@@ -18,6 +18,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   bool _register = false;
   bool _busy = false;
+  bool _hidePassword = true;
   String? _info;
   String? _error;
 
@@ -82,101 +83,181 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _form,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.set_meal,
-                    size: 72,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Šupina', style: theme.textTheme.displaySmall),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Odfoť úlovok a zisti, kto už túto rybu chytil.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 24),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Prihlásenie')),
-                      ButtonSegment(value: true, label: Text('Registrácia')),
-                    ],
-                    selected: {_register},
-                    onSelectionChanged: (v) =>
-                        setState(() => _register = v.first),
-                  ),
-                  const SizedBox(height: 16),
-                  if (_register) ...[
-                    TextFormField(
-                      controller: _name,
-                      decoration: const InputDecoration(
-                        labelText: 'Meno alebo prezývka',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: (v) =>
-                          (v ?? '').trim().isEmpty ? 'Zadaj meno' : null,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [scheme.primaryContainer, scheme.surface],
+            stops: const [0, 0.55],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Form(
+                  key: _form,
+                  child: AutofillGroup(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            color: scheme.primary,
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          child: Icon(
+                            Icons.set_meal,
+                            size: 56,
+                            color: scheme.onPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text('Šupina', style: theme.textTheme.displaySmall),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Odfoť úlovok a zisti, kto už túto rybu chytil.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 32),
+                        SizedBox(
+                          width: double.infinity,
+                          child: SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(
+                                value: false,
+                                label: Text('Prihlásenie'),
+                              ),
+                              ButtonSegment(
+                                value: true,
+                                label: Text('Registrácia'),
+                              ),
+                            ],
+                            selected: {_register},
+                            onSelectionChanged: (v) => setState(() {
+                              _register = v.first;
+                              _error = null;
+                            }),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          child: _register
+                              ? Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: TextFormField(
+                                    controller: _name,
+                                    textCapitalization:
+                                        TextCapitalization.words,
+                                    autofillHints: const [
+                                      AutofillHints.nickname,
+                                    ],
+                                    decoration: const InputDecoration(
+                                      labelText: 'Meno alebo prezývka',
+                                      prefixIcon: Icon(Icons.person_outline),
+                                    ),
+                                    validator: (v) => (v ?? '').trim().isEmpty
+                                        ? 'Zadaj meno'
+                                        : null,
+                                  ),
+                                )
+                              : const SizedBox(width: double.infinity),
+                        ),
+                        TextFormField(
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: const InputDecoration(
+                            labelText: 'E-mail',
+                            prefixIcon: Icon(Icons.mail_outline),
+                          ),
+                          validator: (v) => (v ?? '').contains('@')
+                              ? null
+                              : 'Zadaj platný e-mail',
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: _hidePassword,
+                          autofillHints: [
+                            _register
+                                ? AutofillHints.newPassword
+                                : AutofillHints.password,
+                          ],
+                          decoration: InputDecoration(
+                            labelText: 'Heslo',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _hidePassword
+                                  ? 'Zobraziť heslo'
+                                  : 'Skryť heslo',
+                              icon: Icon(
+                                _hidePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => setState(
+                                () => _hidePassword = !_hidePassword,
+                              ),
+                            ),
+                          ),
+                          validator: (v) => (v ?? '').length < 6
+                              ? 'Heslo musí mať aspoň 6 znakov'
+                              : null,
+                          onFieldSubmitted: (_) => _submit(),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 12),
+                          _Banner(
+                            text: _error!,
+                            icon: Icons.error_outline,
+                            color: scheme.errorContainer,
+                            onColor: scheme.onErrorContainer,
+                          ),
+                        ],
+                        if (_info != null) ...[
+                          const SizedBox(height: 12),
+                          _Banner(
+                            text: _info!,
+                            icon: Icons.mark_email_read_outlined,
+                            color: scheme.secondaryContainer,
+                            onColor: scheme.onSecondaryContainer,
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _busy ? null : _submit,
+                            child: _busy
+                                ? const SizedBox.square(
+                                    dimension: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Text(
+                                    _register
+                                        ? 'Zaregistrovať sa'
+                                        : 'Prihlásiť',
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                  TextFormField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
-                      labelText: 'E-mail',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) =>
-                        (v ?? '').contains('@') ? null : 'Zadaj platný e-mail',
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _password,
-                    obscureText: true,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: const InputDecoration(
-                      labelText: 'Heslo',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (v) => (v ?? '').length < 6
-                        ? 'Heslo musí mať aspoň 6 znakov'
-                        : null,
-                    onFieldSubmitted: (_) => _submit(),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      _error!,
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
-                  ],
-                  if (_info != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_info!, textAlign: TextAlign.center),
-                  ],
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _busy ? null : _submit,
-                      child: _busy
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(_register ? 'Zaregistrovať sa' : 'Prihlásiť'),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -184,4 +265,36 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.text,
+    required this.icon,
+    required this.color,
+    required this.onColor,
+  });
+  final String text;
+  final IconData icon;
+  final Color color;
+  final Color onColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      children: [
+        Icon(icon, color: onColor),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(text, style: TextStyle(color: onColor)),
+        ),
+      ],
+    ),
+  );
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
@@ -170,7 +170,10 @@ class _CatchScreenState extends State<CatchScreen> {
                     onTap: () => _openPhoto(c.photoPath!),
                     child: AspectRatio(
                       aspectRatio: 4 / 3,
-                      child: photoImage(c.photoPath!),
+                      child: Hero(
+                        tag: 'photo-${c.id}',
+                        child: photoImage(c.photoPath!),
+                      ),
                     ),
                   ),
                 ListTile(

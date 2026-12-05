@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
 import '../data/stats.dart';
 import '../widgets/catch_tile.dart';
+import '../theme.dart';
+import '../widgets/ui.dart';
 import 'angler_screen.dart';
 import 'catch_screen.dart';
 import 'fish_screen.dart';
@@ -15,49 +17,110 @@ class WatersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context);
     final waters = repo.waters;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Revíry'),
-        actions: [
-          IconButton(
-            tooltip: 'Pridať revír',
-            icon: const Icon(Icons.add_location_alt),
-            onPressed: () => showAddWaterDialog(context),
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar.large(
+            title: const Text('Revíry'),
+            actions: [
+              IconButton(
+                tooltip: 'Pridať revír',
+                icon: const Icon(Icons.add_location_alt_outlined),
+                onPressed: () => showAddWaterDialog(context),
+              ),
+            ],
           ),
-        ],
-      ),
-      body: ListView(
-        children: [
           if (waters.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  const Text(
-                    'Zatiaľ tu nie je žiadny revír.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: EmptyState(
+                  icon: Icons.water,
+                  title: 'Zatiaľ žiadny revír',
+                  message:
+                      'Pridaj jazero, štrkovisko alebo rieku, '
+                      'kde chytáš.',
+                  action: FilledButton.icon(
                     onPressed: () => showAddWaterDialog(context),
                     icon: const Icon(Icons.add_location_alt),
                     label: const Text('Pridať revír'),
                   ),
-                ],
-              ),
-            ),
-          for (final w in waters)
-            ListTile(
-              leading: Icon(
-                w.type == WaterType.private ? Icons.lock : Icons.groups,
-              ),
-              title: Text(w.name),
-              subtitle: Text('${w.type.label} · ${w.location}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => WaterScreen(waterId: w.id),
                 ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 112),
+              sliver: SliverList.separated(
+                itemCount: waters.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, i) {
+                  final w = waters[i];
+                  final fishCount = repo.fishInWater(w.id).length;
+                  final private = w.type == WaterType.private;
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => WaterScreen(waterId: w.id),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: private
+                                    ? scheme.tertiaryContainer
+                                    : scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                private ? Icons.lock_outline : Icons.groups,
+                                color: private
+                                    ? scheme.onTertiaryContainer
+                                    : scheme.onPrimaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    w.name,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    [
+                                      w.type.label,
+                                      if (w.location.isNotEmpty) w.location,
+                                      plural(fishCount, 'ryba', 'ryby', 'rýb'),
+                                    ].join(' · '),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
         ],
@@ -76,25 +139,66 @@ class WaterScreen extends StatelessWidget {
     final repo = AppScope.of(context);
     final water = repo.waterById(waterId);
     final fish = repo.fishInWater(waterId);
+    final catches = fish.fold<int>(
+      0,
+      (n, f) => n + repo.catchesOfFish(f.id).length,
+    );
     return DefaultTabController(
       length: 2,
       child: Scaffold(
         appBar: AppBar(
           title: Text(water.name),
-          bottom: const TabBar(
-            tabs: [
-              Tab(icon: Icon(Icons.set_meal), text: 'Ryby'),
-              Tab(icon: Icon(Icons.emoji_events), text: 'Rebríček'),
-            ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(104),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    children: [
+                      InfoPill(
+                        label: water.type.label,
+                        icon: water.type == WaterType.private
+                            ? Icons.lock_outline
+                            : Icons.groups,
+                      ),
+                      const SizedBox(width: 6),
+                      InfoPill(
+                        label: plural(fish.length, 'ryba', 'ryby', 'rýb'),
+                        icon: Icons.set_meal,
+                      ),
+                      const SizedBox(width: 6),
+                      InfoPill(
+                        label: plural(catches, 'úlovok', 'úlovky', 'úlovkov'),
+                        icon: Icons.photo_camera_outlined,
+                      ),
+                    ],
+                  ),
+                ),
+                const TabBar(
+                  tabs: [
+                    Tab(text: 'Ryby'),
+                    Tab(text: 'Rebríček'),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         body: TabBarView(
           children: [
             fish.isEmpty
                 ? const Center(
-                    child: Text('V tomto revíri zatiaľ nikto nič nechytil.'),
+                    child: EmptyState(
+                      icon: Icons.set_meal,
+                      title: 'Zatiaľ tu nikto nič nechytil',
+                      message:
+                          'Prvý úlovok z tohto revíru si môžeš '
+                          'pomenovať ty.',
+                    ),
                   )
                 : ListView(
+                    padding: const EdgeInsets.only(top: 8, bottom: 32),
                     children: [
                       for (final f in fish)
                         Builder(
@@ -109,7 +213,7 @@ class WaterScreen extends StatelessWidget {
                                 path: withPhoto.isEmpty
                                     ? null
                                     : withPhoto.first.photoPath,
-                                size: 48,
+                                size: 56,
                               ),
                               title: Text(f.name),
                               subtitle: Text(
@@ -149,16 +253,19 @@ class _Leaderboard extends StatelessWidget {
     final board = waterLeaderboard(repo, waterId);
     final theme = Theme.of(context);
     if (board.totalCatches == 0) {
-      return const Center(child: Text('Rebríček sa naplní prvými úlovkami.'));
+      return const Center(
+        child: EmptyState(
+          icon: Icons.emoji_events_outlined,
+          title: 'Rebríček je zatiaľ prázdny',
+          message: 'Naplní sa prvými úlovkami.',
+        ),
+      );
     }
-    Widget heading(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-      child: Text(t, style: theme.textTheme.titleMedium),
-    );
+    Widget heading(String t) => SectionHeader(t);
     Widget rank(int i) => CircleAvatar(
       radius: 14,
       backgroundColor: switch (i) {
-        0 => Colors.amber,
+        0 => Brand.amber,
         1 => Colors.grey.shade400,
         2 => Colors.brown.shade300,
         _ => theme.colorScheme.surfaceContainerHighest,

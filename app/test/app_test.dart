@@ -1,10 +1,33 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supina/data/mock_repository.dart';
 import 'package:supina/data/stats.dart';
 import 'package:supina/main.dart';
 import 'package:supina/models.dart';
+import 'package:supina/widgets/feed_card.dart';
+
+/// Zvislý posúvač aktuálnej obrazovky (nie vodorovný rad čipov).
+final vertical = find.byWidgetPredicate(
+  (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+);
+
+/// Posúva viditeľnú obrazovku, kým sa [f] neobjaví (zoznamy sa stavajú
+/// lenivo, takže položka mimo obrazovky ešte neexistuje).
+Future<void> scrollTo(WidgetTester t, Finder f) async {
+  for (var i = 0; i < 30 && f.evaluate().isEmpty; i++) {
+    await t.drag(vertical.hitTestable().first, const Offset(0, -300));
+    await t.pumpAndSettle();
+  }
+  await t.ensureVisible(f.first);
+  await t.pumpAndSettle();
+}
+
+/// Tlačidlo „Komentáre“ na karte vo feede, ktorá patrí rybe [fishName].
+Finder commentsOf(String fishName) => find.descendant(
+  of: find.ancestor(of: find.text(fishName), matching: find.byType(FeedCard)),
+  matching: find.byTooltip('Komentáre'),
+);
 
 void main() {
   setUpAll(() => initializeDateFormatting('sk'));
@@ -18,14 +41,14 @@ void main() {
     await tester.enterText(fields.at(1), 'tajneheslo');
     await tester.tap(find.text('Prihlásiť'));
     await tester.pumpAndSettle();
-    expect(find.text('Najnovšie úlovky'), findsOneWidget);
+    expect(find.byType(FeedCard), findsWidgets);
 
-    // Feed → detail úlovku → profil ryby.
-    await tester.tap(find.textContaining('Matilda').first);
+    // Feed → profil ryby (ťuk na meno ryby na karte).
+    await scrollTo(tester, find.text('Matilda'));
+    await tester.tap(find.text('Matilda').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Matilda · Kapor lysec'));
-    await tester.pumpAndSettle();
-    expect(find.text('Pomenoval: Jozef'), findsOneWidget);
+    expect(find.text('Pomenoval Jozef'), findsOneWidget);
+    await scrollTo(tester, find.text('História úlovkov'));
     expect(find.text('História úlovkov'), findsOneWidget);
   });
 
@@ -112,9 +135,10 @@ void main() {
     await tester.pumpWidget(SupinaApp(repo: repo));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.textContaining('Zelený blesk').first);
+    await scrollTo(tester, commentsOf('Zelený blesk'));
+    await tester.tap(commentsOf('Zelený blesk').first);
     await tester.pumpAndSettle();
-    expect(find.text('Zatiaľ bez komentárov. Napíš prvý!'), findsOneWidget);
+    await scrollTo(tester, find.text('Zatiaľ bez komentárov. Napíš prvý!'));
 
     await tester.tap(find.byIcon(Icons.favorite_border));
     await tester.pumpAndSettle();
@@ -162,11 +186,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await open(find.textContaining('Matilda').first); // detail úlovku
-    await open(find.textContaining('Matilda · Kapor lysec')); // ryba + graf
-    expect(find.text('Váha v čase'), findsOneWidget);
+    await scrollTo(tester, commentsOf('Matilda'));
+    await open(commentsOf('Matilda').first); // detail úlovku
     await tester.pageBack();
     await tester.pumpAndSettle();
+    await scrollTo(tester, find.text('Matilda'));
+    await open(find.text('Matilda').first); // ryba + graf
+    await scrollTo(tester, find.text('Váha v čase'));
     await tester.pageBack();
     await tester.pumpAndSettle();
     await open(find.text('Profil'));
