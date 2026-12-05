@@ -5,6 +5,8 @@ import 'package:supina/data/mock_repository.dart';
 import 'package:supina/data/stats.dart';
 import 'package:supina/main.dart';
 import 'package:supina/models.dart';
+import 'package:supina/app_scope.dart';
+import 'package:supina/screens/add_catch_screen.dart';
 import 'package:supina/widgets/feed_card.dart';
 
 /// Zvislý posúvač aktuálnej obrazovky (nie vodorovný rad čipov).
@@ -79,7 +81,8 @@ void main() {
       species: 'Amur',
       side: FishSide.left,
     );
-    expect(matches.map((m) => m.fish.id), contains(fish.id));
+    expect(matches.model, 'demo');
+    expect(matches.candidates.map((m) => m.fish.id), contains(fish.id));
 
     await repo.addCatch(
       fishId: fish.id,
@@ -228,5 +231,61 @@ void main() {
     await tester.tap(find.text('Na tmavé tričko'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mozog: nová ryba, najbližšie ryby a výpadok', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final ref = repo.feed.first;
+    final fish = repo.fishById(ref.fishId);
+    final draft = CatchDraft(
+      photoPath: '/tmp/novy_ulovok.jpg',
+      waterId: fish.waterId,
+      species: fish.species,
+      side: ref.side,
+    );
+    Widget screen(MatchResult r) => AppScope(
+      repo: repo,
+      child: MaterialApp(
+        home: MatchScreen(draft: draft, result: r),
+      ),
+    );
+
+    // Mozog: nová ryba, ale rybár si môže pozrieť najbližšie.
+    await tester.pumpWidget(
+      screen(
+        MatchResult(
+          candidates: [
+            MatchCandidate(fish: fish, score: 0.2, points: 4, catchId: ref.id),
+          ],
+          brainSaidNew: true,
+          model: 'supina-brain-0.2.0',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Túto rybu tu ešte nikto nechytil'), findsOneWidget);
+    await tester.tap(find.text('Ukáž najbližšie ryby'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('4 bodov šupín'), findsOneWidget);
+    expect(find.text('To je ona'), findsOneWidget);
+
+    // Výpadok mozgu: ručný výber zo všetkých rýb revíru.
+    await tester.pumpWidget(
+      screen(
+        MatchResult(
+          candidates: repo.manualCandidates(fish.waterId, fish.species),
+          brainSaidNew: false,
+          model: 'offline',
+          problem: 'Mozog Šupiny je nedostupný.',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Mozog Šupiny je nedostupný.'), findsOneWidget);
+    expect(find.textContaining('vyber ručne'), findsWidgets);
   });
 }

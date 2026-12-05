@@ -156,7 +156,23 @@ Skutočný test bude ten istý kapor chytený o mesiace neskôr.
 - `evaluate.py`: chronologická skúška a skúška nových rýb.
 - CLI: `eval`, `enroll`, `identify`.
 
-### Fáza 1 – mozog v appke (1–2 týždne)
+### Fáza 1 – mozog v appke (rozpracované 5. 12. 2026)
+
+Hotovo:
+
+- `segment.py`: OWLv2 nájde rybu, SAM 2.1 vyreže obrys (bez rúk
+  a pozadia), os sa otočí vodorovne, hlava doprava podľa boku z appky
+  (inak podľa detektora; pri neistote sa porovnajú oba smery).
+  Na fotkách z brehu: tá istá ryba 23–140 bodov, cudzie kapre max. 4.
+- `service/app.py`: `POST /identify`, `POST /enroll`, cache odtlačkov,
+  Dockerfile. Bez tajných kľúčov (token rybára + RLS).
+- Tabuľka `match_feedback` a appka: volá mozog (`BRAIN_URL`), ukáže
+  istotu a počet bodov, porovná s najpodobnejšou fotkou ryby, pri
+  „nová ryba“ ponúkne najbližšie ryby, pri výpadku ručný výber.
+
+Zostáva: nasadiť službu (hosting) a zostaviť appku s `BRAIN_URL`.
+
+Pôvodný plán:
 
 1. **Služba mozgu**: Python (FastAPI) kontajner. Appka nahrá fotku do
    Supabase Storage, zavolá `POST /identify {catch_id}` a dostane

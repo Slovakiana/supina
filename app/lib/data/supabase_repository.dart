@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config.dart';
 import '../models.dart';
 import 'repository.dart';
 
@@ -377,5 +381,118 @@ class SupabaseRepository extends SupinaRepository {
   void dispose() {
     _authSub.cancel();
     super.dispose();
+  }
+
+  // ---------- mozog Šupiny ----------
+
+  Map<String, String> get _brainAuth => {
+    'Authorization': 'Bearer ${_sb.auth.currentSession?.accessToken ?? ''}',
+  };
+
+  @override
+  Future<MatchResult> findMatches({
+    required String photoPath,
+    required String waterId,
+    required String species,
+    required FishSide side,
+  }) async {
+    if (brainUrl.isEmpty) {
+      return super.findMatches(
+        photoPath: photoPath,
+        waterId: waterId,
+        species: species,
+        side: side,
+      );
+    }
+    MatchResult manual(String problem) => MatchResult(
+      candidates: manualCandidates(waterId, species),
+      brainSaidNew: false,
+      model: 'offline',
+      problem: problem,
+    );
+    try {
+      final req = http.MultipartRequest('POST', Uri.parse('$brainUrl/identify'))
+        ..headers.addAll(_brainAuth)
+        ..fields['water_id'] = waterId
+        ..fields['species'] = species
+        ..fields['side'] = side.name
+        ..files.add(await http.MultipartFile.fromPath('photo', photoPath));
+      final res = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 60)),
+      );
+      if (res.statusCode == 422) {
+        return manual(
+          'Na fotke som nenašiel rybu. Vyber rybu ručne alebo odfoť '
+          'celý bok ryby v rámčeku.',
+        );
+      }
+      if (res.statusCode != 200) {
+        return manual('Mozog Šupiny teraz neodpovedá (${res.statusCode}).');
+      }
+      final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      final candidates = <MatchCandidate>[];
+      for (final c in (body['candidates'] as List).cast<Map>()) {
+        final fish = fishCache[c['fish_id'] as String];
+        if (fish == null) continue;
+        candidates.add(
+          MatchCandidate(
+            fish: fish,
+            score: (c['confidence'] as num).toDouble(),
+            points: c['score'] as int?,
+            catchId: c['catch_id'] as String?,
+          ),
+        );
+      }
+      return MatchResult(
+        candidates: candidates,
+        brainSaidNew: body['is_new'] as bool,
+        model: body['model'] as String,
+        tookMs: body['took_ms'] as int?,
+      );
+    } on Exception catch (e) {
+      debugPrint('mozog: $e');
+      return manual('Mozog Šupiny je nedostupný, skontroluj pripojenie.');
+    }
+  }
+
+  /// Povie mozgu, nech si predpočíta odtlačok nového úlovku.
+  void _enroll(String catchId) {
+    if (brainUrl.isEmpty) return;
+    unawaited(
+      http
+          .post(
+            Uri.parse('$brainUrl/enroll'),
+            headers: {..._brainAuth, 'Content-Type': 'application/json'},
+            body: jsonEncode({'catch_id': catchId}),
+          )
+          .then<void>((_) {}, onError: (Object e) => debugPrint('enroll: $e')),
+    );
+  }
+
+  @override
+  Future<void> recordMatchFeedback({
+    required MatchResult result,
+    required String? catchId,
+    required String? chosenFishId,
+    required bool choseNew,
+  }) async {
+    if (result.isDemo) return;
+    try {
+      await _sb.from('match_feedback').insert({
+        'catch_id': catchId,
+        'model': result.model,
+        'suggested': [
+          for (final c in result.candidates)
+            {'fish_id': c.fish.id, 'score': c.points, 'confidence': c.score},
+        ],
+        'brain_said_new': result.brainSaidNew,
+        'chosen_fish_id': chosenFishId,
+        'chose_new': choseNew,
+        'took_ms': result.tookMs,
+      });
+      if (catchId != null) _enroll(catchId);
+    } on Exception catch (e) {
+      debugPrint('feedback: $e');
+    }
   }
 }

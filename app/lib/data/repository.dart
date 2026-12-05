@@ -160,7 +160,9 @@ abstract class SupinaRepository extends ChangeNotifier {
   ///
   /// DEMO: skutočné rozpoznávanie podľa šupín zatiaľ nie je. Vraciame ryby
   /// z rovnakého revíru a druhu s náhodnou podobnosťou.
-  Future<List<MatchCandidate>> findMatches({
+  /// Rozpozná rybu z fotky. Základná verzia je demo (náhodná podobnosť);
+  /// `SupabaseRepository` volá mozog Šupiny, ak je nastavený `BRAIN_URL`.
+  Future<MatchResult> findMatches({
     required String photoPath,
     required String waterId,
     required String species,
@@ -178,6 +180,27 @@ abstract class SupinaRepository extends ChangeNotifier {
             )
             .toList()
           ..sort((a, b) => b.score.compareTo(a.score));
-    return candidates.take(3).toList();
+    final top = candidates.take(3).toList();
+    return MatchResult(
+      candidates: top,
+      brainSaidNew: top.isEmpty,
+      model: 'demo',
+    );
   }
+
+  /// Všetky ryby druhu v revíri ako kandidáti na ručný výber (keď mozog
+  /// nie je dostupný).
+  List<MatchCandidate> manualCandidates(String waterId, String species) =>
+      fishInWater(waterId)
+          .where((f) => f.species == species)
+          .map((f) => MatchCandidate(fish: f, score: 0))
+          .toList();
+
+  /// Uloží, čo mozog navrhol a čo rybár zvolil (učenie mozgu).
+  Future<void> recordMatchFeedback({
+    required MatchResult result,
+    required String? catchId,
+    required String? chosenFishId,
+    required bool choseNew,
+  }) async {}
 }

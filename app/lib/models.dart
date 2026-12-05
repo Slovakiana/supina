@@ -112,9 +112,48 @@ class Comment {
 
 /// Kandidát zhody vrátený rozpoznávaním.
 class MatchCandidate {
-  const MatchCandidate({required this.fish, required this.score});
+  const MatchCandidate({
+    required this.fish,
+    required this.score,
+    this.points,
+    this.catchId,
+  });
   final Fish fish;
 
-  /// Podobnosť 0–1.
+  /// Istota zhody 0–1.
   final double score;
+
+  /// Počet geometricky overených bodov šupín (mozog), `null` v deme.
+  final int? points;
+
+  /// Úlovok, s ktorého fotkou sa zhodla najlepšie.
+  final String? catchId;
+}
+
+/// Výsledok rozpoznania z mozgu Šupiny.
+class MatchResult {
+  const MatchResult({
+    required this.candidates,
+    required this.brainSaidNew,
+    required this.model,
+    this.tookMs,
+    this.problem,
+  });
+
+  /// Kandidáti od najistejšieho. Pri [brainSaidNew] sú to len najbližšie
+  /// ryby, ktoré prah nepresiahli.
+  final List<MatchCandidate> candidates;
+
+  /// Mozog si myslí, že je to nová ryba.
+  final bool brainSaidNew;
+
+  /// Verzia mozgu (`supina-brain-0.2.0`, `demo`, `offline`).
+  final String model;
+  final int? tookMs;
+
+  /// Ak sa rozpoznanie nepodarilo (bez signálu, ryba nenájdená), text
+  /// pre rybára; kandidáti sú potom všetky ryby revíru na ručný výber.
+  final String? problem;
+
+  bool get isDemo => model == 'demo';
 }

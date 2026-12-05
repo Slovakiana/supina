@@ -164,7 +164,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     );
     setState(() => _busy = true);
     try {
-      final matches = await repo.findMatches(
+      final result = await repo.findMatches(
         photoPath: draft.photoPath,
         waterId: draft.waterId,
         species: draft.species,
@@ -173,7 +173,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => MatchScreen(draft: draft, matches: matches),
+          builder: (_) => MatchScreen(draft: draft, result: result),
         ),
       );
     } finally {
@@ -426,9 +426,9 @@ class _PhotoPicker extends StatelessWidget {
 
 /// Výsledok rozpoznania: porovnanie fotiek a potvrdenie zhody alebo nová ryba.
 class MatchScreen extends StatefulWidget {
-  const MatchScreen({super.key, required this.draft, required this.matches});
+  const MatchScreen({super.key, required this.draft, required this.result});
   final CatchDraft draft;
-  final List<MatchCandidate> matches;
+  final MatchResult result;
 
   @override
   State<MatchScreen> createState() => _MatchScreenState();
@@ -438,6 +438,9 @@ class _MatchScreenState extends State<MatchScreen> {
   final _pages = PageController(viewportFraction: 0.92);
   bool _saving = false;
   int _page = 0;
+
+  /// Mozog povedal „nová ryba“, ale rybár si chce pozrieť najbližšie ryby.
+  bool _showNearest = false;
 
   @override
   void dispose() {
@@ -478,13 +481,19 @@ class _MatchScreenState extends State<MatchScreen> {
     final d = widget.draft;
     final repo = AppScope.of(context);
     return _save(() async {
-      await repo.addCatch(
+      final c = await repo.addCatch(
         fishId: fish.id,
         side: d.side,
         photoPath: d.photoPath,
         weightKg: d.weightKg,
         lengthCm: d.lengthCm,
         note: d.note,
+      );
+      await repo.recordMatchFeedback(
+        result: widget.result,
+        catchId: c.id,
+        chosenFishId: fish.id,
+        choseNew: false,
       );
       return fish.id;
     }, 'Úlovok zapísaný k rybe ${fish.name}');
@@ -509,6 +518,12 @@ class _MatchScreenState extends State<MatchScreen> {
         lengthCm: d.lengthCm,
         note: d.note,
       );
+      await repo.recordMatchFeedback(
+        result: widget.result,
+        catchId: repo.catchesOfFish(fish.id).firstOrNull?.id,
+        chosenFishId: fish.id,
+        choseNew: true,
+      );
       return fish.id;
     }, 'Gratulujeme! $name je tvoja ryba.');
   }
@@ -517,27 +532,60 @@ class _MatchScreenState extends State<MatchScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final matches = widget.matches;
+    final result = widget.result;
+    final matches = result.candidates;
+    final isNew = matches.isEmpty || (result.brainSaidNew && !_showNearest);
+    final (bannerIcon, bannerText) = switch (result) {
+      MatchResult(:final problem?) => (Icons.warning_amber, problem),
+      MatchResult(isDemo: true) => (
+        Icons.science_outlined,
+        'Rozpoznávanie je zatiaľ skúšobné. Porovnaj vzor šupín na '
+            'fotkách a rozhodni sám.',
+      ),
+      _ when result.brainSaidNew => (
+        Icons.psychology_outlined,
+        'Mozog Šupiny žiadnu z týchto rýb nepotvrdil. Ak je to predsa '
+            'ona, potvrď ju – mozog sa to naučí.',
+      ),
+      _ => (
+        Icons.psychology_outlined,
+        'Mozog Šupiny porovnal vzor šupín. Skontroluj fotky a potvrď – '
+            'každé potvrdenie ho zlepší.',
+      ),
+    };
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(matches.isEmpty ? 'Nová ryba?' : 'Je to niektorá z nich?'),
+        title: Text(isNew ? 'Nová ryba?' : 'Je to niektorá z nich?'),
       ),
       body: AbsorbPointer(
         absorbing: _saving,
-        child: matches.isEmpty
+        child: isNew
             ? Center(
                 child: SingleChildScrollView(
                   child: EmptyState(
                     icon: Icons.emoji_events,
                     title: 'Túto rybu tu ešte nikto nechytil',
-                    message:
-                        'V tomto revíri sme podobnú rybu nenašli. '
-                        'Si prvý, môžeš ju pomenovať!',
-                    action: FilledButton.icon(
-                      onPressed: _newFish,
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Pomenovať rybu'),
+                    message: result.isDemo || matches.isEmpty
+                        ? 'V tomto revíri sme podobnú rybu nenašli. '
+                              'Si prvý, môžeš ju pomenovať!'
+                        : 'Mozog Šupiny porovnal vzor šupín s rybami '
+                              'v revíri a žiadna nesedí. Si prvý, môžeš '
+                              'ju pomenovať!',
+                    action: Column(
+                      children: [
+                        FilledButton.icon(
+                          onPressed: _newFish,
+                          icon: const Icon(Icons.edit),
+                          label: const Text('Pomenovať rybu'),
+                        ),
+                        if (matches.isNotEmpty)
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _showNearest = true),
+                            child: const Text('Ukáž najbližšie ryby'),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -553,15 +601,11 @@ class _MatchScreenState extends State<MatchScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.science_outlined,
-                          color: scheme.onTertiaryContainer,
-                        ),
+                        Icon(bannerIcon, color: scheme.onTertiaryContainer),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            'Rozpoznávanie je zatiaľ skúšobné. Porovnaj '
-                            'vzor šupín na fotkách a rozhodni sám.',
+                            bannerText,
                             style: TextStyle(color: scheme.onTertiaryContainer),
                           ),
                         ),
@@ -595,7 +639,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 ],
               ),
       ),
-      bottomNavigationBar: matches.isEmpty
+      bottomNavigationBar: isNew
           ? null
           : SafeArea(
               child: Padding(
@@ -630,10 +674,18 @@ class _CompareCard extends StatelessWidget {
     final sameSide = catches.where(
       (c) => c.side == draft.side && c.photoPath != null,
     );
+    final best = catches.where((c) => c.id == match.catchId).firstOrNull;
     final ref =
+        best ??
         sameSide.firstOrNull ??
         catches.where((c) => c.photoPath != null).firstOrNull;
     final pct = (match.score * 100).round();
+    final manual = match.points == null && match.score == 0;
+    final detail = switch (match.points) {
+      final p? => 'istota $pct % · $p bodov šupín',
+      null when manual => 'vyber ručne',
+      null => 'podobnosť $pct %',
+    };
 
     Widget photo(String? path, String label) => Expanded(
       child: Stack(
@@ -679,17 +731,19 @@ class _CompareCard extends StatelessWidget {
                     children: [
                       Text(match.fish.name, style: theme.textTheme.titleLarge),
                       Text(
-                        'Chytená ${catches.length}× · podobnosť $pct %',
+                        'Chytená ${catches.length}× · $detail',
                         style: theme.textTheme.bodySmall,
                       ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: match.score,
-                          minHeight: 6,
+                      if (!manual) ...[
+                        const SizedBox(height: 6),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: match.score,
+                            minHeight: 6,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
