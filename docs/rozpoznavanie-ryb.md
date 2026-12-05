@@ -104,3 +104,31 @@ Appka ─ fotka ─▶ Supabase Storage
 **Trh**
 - CarpChip (mikročipy pre revíry) – [carpchip.com](https://carpchip.com/)
 - CarpMarks – [carpmarks.com](https://carpmarks.com/), CastLog – [castlog.co.uk](https://castlog.co.uk/)
+
+## Prvý test na verejnom datasete kaprov (december 2026)
+
+Dáta: [Zenodo 7214419](https://zenodo.org/record/7214419) (CC BY 4.0),
+31 kaprov, 4 termíny focovania, výrezy šupín z bokov (ROI1, ROI2).
+Metóda: SIFT body + overenie geometrie (RANSAC), skript
+`research/match_test.py`. Galéria = 1 fotka každej ryby z termínu A,
+otázky = 2 fotky každej ryby z termínu B.
+
+| Porovnanie | Správna ryba na 1. mieste | V top 3 |
+|---|---|---|
+| ten istý termín (01 → 01) | 100 % | 100 % |
+| susedné termíny (01 → 02) | 98,3 % | 100 % |
+| susedné termíny (02 → 03) | 95,0 % | 100 % |
+| susedné termíny (03 → 04) | 98,4 % | 100 % |
+| ob termín (01 → 03) | 96,8 % | 100 % |
+| prvý → posledný (01 → 04) | 80,6 % | 88,7 % |
+| posledný → prvý (04 → 01) | 90,3 % | 95,2 % |
+| prvý → posledný, iná časť tela (ROI2) | 79,0 % | 88,7 % |
+
+Záver: vzor šupín kapra je spoľahlivý odtlačok. Keď sa ryba porovnáva
+s fotkou z posledného úlovku (tak to appka robí, každý úlovok pridá
+fotku), správna ryba je v top 3 v 100 % prípadov. Pri veľkom odstupe
+presnosť klesá na ~80–90 %, preto appka ukazuje 3 kandidátov.
+
+Pozor: sú to štúdiové fotky výrezu šupín. Fotky od vody (rôzne svetlo,
+uhol, ruky, odlesky) budú ťažšie; ďalší krok je automatický výrez ryby
+z fotky a test na reálnych úlovkoch.

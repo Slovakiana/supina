@@ -6,7 +6,7 @@ v termíne B. Pre každú otázku zoradíme ryby podľa počtu geometricky
 overených zhodných bodov a meriame, či je správna ryba na 1. alebo
 v top 3 miestach.
 
-Použitie: python3 -I match_test.py <koreň_dát> <termín_A> <termín_B> [ROI1]
+Použitie: python3 -I match_test.py <koreň_dát> <termín_A> <termín_B> [ROI1] [fotiek_na_rybu]
 """
 
 import os
@@ -17,10 +17,11 @@ import numpy as np
 
 root, ses_a, ses_b = sys.argv[1:4]
 roi = sys.argv[4] if len(sys.argv) > 4 else "ROI1"
+per_fish = int(sys.argv[5]) if len(sys.argv) > 5 else 2
 
-sift = cv2.SIFT_create(nfeatures=1500)
+sift = cv2.SIFT_create(nfeatures=800)
 clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-matcher = cv2.BFMatcher(cv2.NORM_L2)
+matcher = cv2.FlannBasedMatcher(dict(algorithm=1, trees=4), dict(checks=32))
 
 
 def fish_id(dirname: str) -> str:
@@ -33,12 +34,13 @@ def features(path: str):
     return sift.detectAndCompute(img, None)
 
 
-def load(session: str, first_only: bool):
+def load(session: str, first_only: bool, skip_first: bool = False):
     out = []
     base = os.path.join(root, session, roi)
     for d in sorted(os.listdir(base)):
         files = sorted(os.listdir(os.path.join(base, d)))
-        for f in files[:1] if first_only else files:
+        pick = files[:1] if first_only else files[int(skip_first):][:per_fish]
+        for f in pick:
             kp, des = features(os.path.join(base, d, f))
             if des is not None:
                 out.append((fish_id(d), kp, des))
@@ -60,7 +62,8 @@ def score(q, g) -> int:
 
 
 gallery = load(ses_a, first_only=True)
-queries = load(ses_b, first_only=False)
+# Pri rovnakom termíne sa galériová fotka nepoužije ako otázka.
+queries = load(ses_b, first_only=False, skip_first=ses_a == ses_b)
 known = {g[0] for g in gallery}
 queries = [q for q in queries if q[0] in known]
 
