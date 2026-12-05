@@ -89,23 +89,33 @@ class Brain:
 
     # --- rozpoznávanie ----------------------------------------------------
 
-    def _shortlist(self, feats: Features) -> list[Record]:
-        if self.vocab is None or len(self.records) <= self.shortlist:
-            return self.records
+    def _shortlist(self, feats: Features,
+                   allowed: set[str] | None = None) -> list[Record]:
+        recs = [r for r in self.records
+                if allowed is None or r.fish_id in allowed]
+        if self.vocab is None or len(recs) <= self.shortlist:
+            return recs
         q = self.vocab.vlad(feats.des)
-        sims = np.array([r.vlad @ q for r in self.records])
+        sims = np.array([r.vlad @ q for r in recs])
         top = np.argsort(-sims)[: self.shortlist]
-        return [self.records[i] for i in top]
+        return [recs[i] for i in top]
 
     def confidence(self, score: float) -> float:
         return 1.0 / (1.0 + math.exp(-self.slope * (score - self.threshold)))
 
-    def identify(self, feats: Features, top: int = 3) -> Decision:
+    def identify(self, feats: Features | list[Features], top: int = 3,
+                 allowed: set[str] | None = None) -> Decision:
+        """feats: odtlačok fotky (alebo viac variantov, napr. oba smery).
+
+        allowed: obmedzenie na tieto ryby (revír, druh, bok).
+        """
+        variants = feats if isinstance(feats, list) else [feats]
         best: dict[str, tuple[int, str]] = {}
-        for r in self._shortlist(feats):
-            s = inliers(feats, r.feats)
-            if s > best.get(r.fish_id, (-1, ""))[0]:
-                best[r.fish_id] = (s, r.photo_id)
+        for f in variants:
+            for r in self._shortlist(f, allowed):
+                s = inliers(f, r.feats)
+                if s > best.get(r.fish_id, (-1, ""))[0]:
+                    best[r.fish_id] = (s, r.photo_id)
         ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:top]
         cands = [Candidate(f, s, p, self.confidence(s)) for f, (s, p) in ranked]
         is_new = not cands or cands[0].score < self.threshold
