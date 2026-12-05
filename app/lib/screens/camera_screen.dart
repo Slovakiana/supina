@@ -1,6 +1,8 @@
 import 'package:camera/camera.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/fish_shape.dart';
+
 import '../models.dart';
 
 /// Výsledok fotenia: cesta k fotke a bok ryby.
@@ -251,20 +253,6 @@ class _FishFramePainter extends CustomPainter {
   _FishFramePainter(this.headLeft);
   final bool headLeft;
 
-  /// Obrys ryby s hlavou vpravo v jednotkovom štvorci (0–1).
-  static Path _unitFish() => Path()
-    ..moveTo(0.97, 0.52)
-    ..cubicTo(0.92, 0.30, 0.82, 0.12, 0.70, 0.10)
-    ..cubicTo(0.58, 0.06, 0.45, 0.05, 0.35, 0.12)
-    ..cubicTo(0.26, 0.18, 0.20, 0.32, 0.16, 0.40)
-    ..lineTo(0.02, 0.12)
-    ..quadraticBezierTo(0.06, 0.35, 0.08, 0.50)
-    ..quadraticBezierTo(0.06, 0.65, 0.02, 0.88)
-    ..lineTo(0.16, 0.60)
-    ..cubicTo(0.24, 0.75, 0.42, 0.92, 0.60, 0.90)
-    ..cubicTo(0.80, 0.88, 0.93, 0.70, 0.97, 0.52)
-    ..close();
-
   @override
   void paint(Canvas canvas, Size size) {
     // Rám s pomerom strán 2.4 : 1, najviac 92 % šírky a 70 % výšky.
@@ -287,7 +275,7 @@ class _FishFramePainter extends CustomPainter {
         ..translateByDouble(left, top, 0, 1)
         ..scaleByDouble(w, h, 1, 1);
     }
-    final fish = _unitFish().transform(m.storage);
+    final fish = unitFishPath().transform(m.storage);
 
     final mask = Path.combine(
       PathOperation.difference,

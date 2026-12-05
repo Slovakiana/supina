@@ -19,6 +19,8 @@ Kto ju chytí ako prvý, môže ju pomenovať. Funguje pre súkromné revíry aj
 - [x] Rebríčky revíru, graf váhy a galéria ryby, profily rybárov so štatistikami
 - [x] Nový dizajn (Material 3, tmavý režim, karty vo feede, onboarding, porovnanie zhody vedľa seba)
 - [x] Prehľad výskumu rozpoznávania rýb: [docs/rozpoznavanie-ryb.md](docs/rozpoznavanie-ryb.md)
+- [x] Šupina Art: obraz z fotky ryby na potlač (3 štýly, 4 pozadia, PNG 4500 × 5400)
+- [ ] Objednávanie potlače u dodávateľa
 - [ ] Skutočné rozpoznávanie podľa šupín. Teraz ide o **demo s náhodnou zhodou**.
 - [ ] Prihlásenie cez Google / Apple
 

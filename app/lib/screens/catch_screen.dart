@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
 import 'angler_screen.dart';
+import 'art_screen.dart';
 import 'fish_screen.dart';
 
 final _timeFmt = DateFormat('d. M. yyyy HH:mm', 'sk');
@@ -152,6 +153,13 @@ class _CatchScreenState extends State<CatchScreen> {
       appBar: AppBar(
         title: Text(fish.name),
         actions: [
+          IconButton(
+            tooltip: 'Šupina Art',
+            icon: const Icon(Icons.palette_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => ArtScreen(catchId: c.id)),
+            ),
+          ),
           if (isMine)
             IconButton(
               tooltip: 'Zmazať úlovok',

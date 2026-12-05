@@ -7,6 +7,7 @@ import '../widgets/catch_tile.dart';
 import '../widgets/ui.dart';
 import '../widgets/weight_chart.dart';
 import 'angler_screen.dart';
+import 'art_screen.dart';
 import 'catch_screen.dart';
 
 /// Profil konkrétnej ryby: fotka v hlavičke, kto ju pomenoval, štatistiky,
@@ -158,6 +159,20 @@ class FishScreen extends StatelessWidget {
                         label: 'rekord',
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: catches.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => ArtScreen(
+                                catchId: (record ?? catches.first).id,
+                              ),
+                            ),
+                          ),
+                    icon: const Icon(Icons.palette_outlined),
+                    label: const Text('Šupina Art – obraz na tričko'),
                   ),
                 ],
               ),

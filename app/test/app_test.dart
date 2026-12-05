@@ -203,4 +203,30 @@ void main() {
     await open(find.text('Úlovok')); // nový úlovok
     expect(find.text('Rozpoznať rybu'), findsOneWidget);
   });
+
+  testWidgets('Šupina Art: náhľad, štýly a pozadia', (tester) async {
+    tester.view.physicalSize = const Size(800, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    await repo.signIn(email: 'jozef@example.com', password: 'x');
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+
+    await scrollTo(tester, find.text('Matilda'));
+    await tester.tap(find.text('Matilda').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Šupina Art – obraz na tričko'));
+    await tester.pumpAndSettle();
+    expect(find.text('Šupina Art'), findsOneWidget);
+    expect(find.text('Exportovať na potlač'), findsOneWidget);
+
+    for (final style in ['Raster', 'Rytina', 'Šupiny']) {
+      await tester.tap(find.text(style));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Na tmavé tričko'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }
