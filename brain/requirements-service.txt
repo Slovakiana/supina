@@ -1,0 +1,10 @@
+-r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.5
+transformers>=4.56
+safetensors
+pillow
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart
+httpx

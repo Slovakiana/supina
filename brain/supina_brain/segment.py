@@ -44,7 +44,6 @@ def _load():
         import torch
         from transformers import (Owlv2ForObjectDetection, Owlv2Processor,
                                   Sam2Model, Sam2Processor)
-        torch.set_grad_enabled(False)
         _models["dp"] = Owlv2Processor.from_pretrained(DETECTOR)
         _models["dm"] = Owlv2ForObjectDetection.from_pretrained(DETECTOR).eval()
         _models["sp"] = Sam2Processor.from_pretrained(SEGMENTER)
@@ -134,6 +133,12 @@ def align(bgr: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, fl
 
 
 def cut(bgr: np.ndarray, head_right: bool | None = None) -> FishCut:
+    import torch
+    with torch.inference_mode():  # platí len pre aktuálne vlákno
+        return _cut(bgr, head_right)
+
+
+def _cut(bgr: np.ndarray, head_right: bool | None) -> FishCut:
     """Celá fotka (BGR) → zarovnaný výrez ryby s maskou, hlava vpravo.
 
     head_right: kde je hlava na fotke. Appka to vie z boku ryby (pravý bok
