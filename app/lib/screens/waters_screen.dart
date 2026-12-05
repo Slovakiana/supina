@@ -9,11 +9,39 @@ class WatersScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final waters = AppScope.of(context).waters;
+    final repo = AppScope.of(context);
+    final waters = repo.waters;
     return Scaffold(
-      appBar: AppBar(title: const Text('Revíry')),
+      appBar: AppBar(
+        title: const Text('Revíry'),
+        actions: [
+          IconButton(
+            tooltip: 'Pridať revír',
+            icon: const Icon(Icons.add_location_alt),
+            onPressed: () => showAddWaterDialog(context),
+          ),
+        ],
+      ),
       body: ListView(
         children: [
+          if (waters.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Text(
+                    'Zatiaľ tu nie je žiadny revír.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => showAddWaterDialog(context),
+                    icon: const Icon(Icons.add_location_alt),
+                    label: const Text('Pridať revír'),
+                  ),
+                ],
+              ),
+            ),
           for (final w in waters)
             ListTile(
               leading: Icon(
@@ -75,6 +103,110 @@ class WaterScreen extends StatelessWidget {
                   ),
               ],
             ),
+    );
+  }
+}
+
+/// Dialóg na pridanie revíru. Vráti nový revír alebo `null`.
+Future<Water?> showAddWaterDialog(BuildContext context) => showDialog<Water>(
+  context: context,
+  builder: (_) => const _AddWaterDialog(),
+);
+
+class _AddWaterDialog extends StatefulWidget {
+  const _AddWaterDialog();
+
+  @override
+  State<_AddWaterDialog> createState() => _AddWaterDialogState();
+}
+
+class _AddWaterDialogState extends State<_AddWaterDialog> {
+  final _name = TextEditingController();
+  final _location = TextEditingController();
+  WaterType _type = WaterType.private;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _location.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _error = 'Zadaj názov revíru');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final w = await AppScope.of(context)
+          .addWater(name: name, type: _type, location: _location.text.trim());
+      if (mounted) Navigator.pop(context, w);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = 'Nepodarilo sa uložiť: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nový revír'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Názov'),
+            ),
+            TextField(
+              controller: _location,
+              decoration: const InputDecoration(labelText: 'Obec / lokalita'),
+            ),
+            const SizedBox(height: 16),
+            SegmentedButton<WaterType>(
+              segments: const [
+                ButtonSegment(
+                  value: WaterType.private,
+                  label: Text('Súkromný'),
+                ),
+                ButtonSegment(value: WaterType.union, label: Text('Zväzový')),
+              ],
+              selected: {_type},
+              onSelectionChanged: (v) => setState(() => _type = v.first),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.pop(context),
+          child: const Text('Zrušiť'),
+        ),
+        FilledButton(
+          onPressed: _busy ? null : _save,
+          child: const Text('Uložiť'),
+        ),
+      ],
     );
   }
 }

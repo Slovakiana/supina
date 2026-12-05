@@ -7,15 +7,15 @@ Kto ju chytí ako prvý, môže ju pomenovať. Funguje pre súkromné revíry aj
 ## Štruktúra
 
 - `app/`: Flutter aplikácia (Android + iOS)
-- `backend/`: Cloudflare (Workers + D1 + R2 + Vectorize), zatiaľ návrh schémy
+- `supabase/migrations/`: schéma databázy v Supabase (tabuľky, pravidlá prístupu, úložisko fotiek)
 
 ## Stav
 
 - [x] Kostra appky: prihlásenie menom, feed úlovkov, revíry, profil ryby,
       pridanie úlovku s fotkou, potvrdenie zhody a pomenovanie novej ryby
-- [ ] Backend na Cloudflare (API, databáza, fotky)
+- [x] Backend v Supabase: registrácia e-mailom, zdieľané revíry, ryby a úlovky, fotky
 - [ ] Skutočné rozpoznávanie podľa šupín. Teraz ide o **demo s náhodnou zhodou**.
-- [ ] Skutočné prihlásenie (e-mail / Google / Apple)
+- [ ] Prihlásenie cez Google / Apple
 
 ## Vývoj
 

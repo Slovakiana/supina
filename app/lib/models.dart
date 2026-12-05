@@ -72,7 +72,6 @@ class Catch {
     required this.id,
     required this.fishId,
     required this.anglerId,
-    required this.waterId,
     required this.caughtAt,
     required this.side,
     this.weightKg,
@@ -83,13 +82,12 @@ class Catch {
   final String id;
   final String fishId;
   final String anglerId;
-  final String waterId;
   final DateTime caughtAt;
   final FishSide side;
   final double? weightKg;
   final double? lengthCm;
 
-  /// Lokálna cesta k fotke (neskôr URL v úložisku R2).
+  /// Lokálna cesta k fotke alebo jej URL na serveri.
   final String? photoPath;
   final String? note;
 }

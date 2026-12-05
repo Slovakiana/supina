@@ -8,17 +8,32 @@ class FeedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final feed = AppScope.of(context).feed;
+    final repo = AppScope.of(context);
+    final feed = repo.feed;
     return Scaffold(
       appBar: AppBar(title: const Text('Najnovšie úlovky')),
-      body: feed.isEmpty
-          ? const Center(child: Text('Zatiaľ žiadne úlovky.'))
-          : ListView.separated(
-              padding: const EdgeInsets.only(bottom: 96),
-              itemCount: feed.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (_, i) => CatchTile(c: feed[i]),
-            ),
+      body: RefreshIndicator(
+        onRefresh: repo.refresh,
+        child: feed.isEmpty
+            ? ListView(
+                children: const [
+                  SizedBox(height: 160),
+                  Center(
+                    child: Text(
+                      'Zatiaľ žiadne úlovky.\n'
+                      'Pridaj prvý tlačidlom „Úlovok“.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.only(bottom: 96),
+                itemCount: feed.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (_, i) => CatchTile(c: feed[i]),
+              ),
+      ),
     );
   }
 }

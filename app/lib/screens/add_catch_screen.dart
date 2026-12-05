@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
 import 'fish_screen.dart';
+import 'waters_screen.dart';
 
 /// Údaje o úlovku zadané pred rozpoznaním.
 class CatchDraft {
@@ -121,20 +122,39 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          DropdownButtonFormField<String>(
-            initialValue: _waterId,
-            decoration: const InputDecoration(
-              labelText: 'Revír',
-              border: OutlineInputBorder(),
-            ),
-            items: [
-              for (final w in repo.waters)
-                DropdownMenuItem(
-                  value: w.id,
-                  child: Text('${w.name} (${w.type.label})'),
+          Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey(_waterId),
+                  initialValue: _waterId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Revír',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    for (final w in repo.waters)
+                      DropdownMenuItem(
+                        value: w.id,
+                        child: Text(
+                          '${w.name} (${w.type.label})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => _waterId = v),
                 ),
+              ),
+              IconButton(
+                tooltip: 'Pridať revír',
+                icon: const Icon(Icons.add_location_alt),
+                onPressed: () async {
+                  final w = await showAddWaterDialog(context);
+                  if (w != null) setState(() => _waterId = w.id);
+                },
+              ),
             ],
-            onChanged: (v) => setState(() => _waterId = v),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -255,18 +275,34 @@ class _MatchScreenState extends State<MatchScreen> {
     );
   }
 
-  Future<void> _confirm(Fish fish) async {
-    final d = widget.draft;
+  /// Spustí uloženie, pri chybe ukáže hlásenie a odomkne obrazovku.
+  Future<void> _save(Future<String> Function() action) async {
     setState(() => _saving = true);
-    await AppScope.of(context).addCatch(
-      fishId: fish.id,
-      waterId: d.waterId,
-      side: d.side,
-      photoPath: d.photoPath,
-      weightKg: d.weightKg,
-      lengthCm: d.lengthCm,
-    );
-    if (mounted) _openFish(fish.id);
+    try {
+      final fishId = await action();
+      if (mounted) _openFish(fishId);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Úlovok sa nepodarilo uložiť: $e')),
+      );
+    }
+  }
+
+  Future<void> _confirm(Fish fish) {
+    final d = widget.draft;
+    final repo = AppScope.of(context);
+    return _save(() async {
+      await repo.addCatch(
+        fishId: fish.id,
+        side: d.side,
+        photoPath: d.photoPath,
+        weightKg: d.weightKg,
+        lengthCm: d.lengthCm,
+      );
+      return fish.id;
+    });
   }
 
   Future<void> _newFish() async {
@@ -277,17 +313,18 @@ class _MatchScreenState extends State<MatchScreen> {
     );
     if (name == null || name.isEmpty || !mounted) return;
     final d = widget.draft;
-    setState(() => _saving = true);
-    final fish = await repo.addNewFish(
-      name: name,
-      species: d.species,
-      waterId: d.waterId,
-      side: d.side,
-      photoPath: d.photoPath,
-      weightKg: d.weightKg,
-      lengthCm: d.lengthCm,
-    );
-    if (mounted) _openFish(fish.id);
+    await _save(() async {
+      final fish = await repo.addNewFish(
+        name: name,
+        species: d.species,
+        waterId: d.waterId,
+        side: d.side,
+        photoPath: d.photoPath,
+        weightKg: d.weightKg,
+        lengthCm: d.lengthCm,
+      );
+      return fish.id;
+    });
   }
 
   @override

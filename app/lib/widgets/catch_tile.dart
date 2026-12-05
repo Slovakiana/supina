@@ -27,7 +27,13 @@ class CatchPhoto extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: p != null
-            ? Image.file(File(p), fit: BoxFit.cover)
+            ? (p.startsWith('http')
+                  ? Image.network(
+                      p,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+                    )
+                  : Image.file(File(p), fit: BoxFit.cover))
             : ColoredBox(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 child: const Icon(Icons.set_meal),
@@ -48,7 +54,7 @@ class CatchTile extends StatelessWidget {
     final repo = AppScope.of(context);
     final fish = repo.fishById(c.fishId);
     final angler = repo.anglerById(c.anglerId);
-    final water = repo.waterById(c.waterId);
+    final water = repo.waterById(fish.waterId);
     return ListTile(
       leading: CatchPhoto(path: c.photoPath),
       title: Text(showFish ? '${fish.name} · ${fish.species}' : angler.name),

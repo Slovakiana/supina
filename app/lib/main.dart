@@ -1,15 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_scope.dart';
+import 'config.dart';
+import 'data/mock_repository.dart';
 import 'data/repository.dart';
+import 'data/supabase_repository.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('sk');
-  runApp(SupinaApp(repo: MockRepository()));
+  final SupinaRepository repo;
+  if (demoMode) {
+    repo = MockRepository();
+  } else {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabasePublishableKey,
+    );
+    repo = SupabaseRepository(Supabase.instance.client);
+  }
+  runApp(SupinaApp(repo: repo));
 }
 
 class SupinaApp extends StatelessWidget {
