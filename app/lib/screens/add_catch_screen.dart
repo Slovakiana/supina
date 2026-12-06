@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -170,6 +173,12 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   bool _blur = true;
   Future<String>? _blurJob;
   String? _blurredPath;
+  double? _blurAspect;
+  bool _blurBusy = false;
+
+  /// Stred ostrej časti (0–1) a jej veľkosť; ťuknutím na rybu v náhľade.
+  Offset _focus = const Offset(0.5, 0.5);
+  double _focusSize = 1;
 
   @override
   void initState() {
@@ -235,11 +244,56 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   void _startBlur() {
     final path = _photoPath;
     if (!_blur || path == null || _blurJob != null) return;
-    final job = blurBackground(path);
+    final job = blurBackground(
+      path,
+      cx: _focus.dx,
+      cy: _focus.dy,
+      size: _focusSize,
+    );
     _blurJob = job;
-    job.then((p) {
-      if (mounted && _photoPath == path) setState(() => _blurredPath = p);
-    }, onError: (_) {});
+    setState(() => _blurBusy = true);
+    job.then(
+      (p) async {
+        final aspect = await _aspectOf(p);
+        if (!mounted || _photoPath != path || _blurJob != job) return;
+        setState(() {
+          _blurredPath = p;
+          _blurAspect = aspect;
+          _blurBusy = false;
+        });
+      },
+      onError: (_) {
+        if (mounted && _blurJob == job) setState(() => _blurBusy = false);
+      },
+    );
+  }
+
+  /// Ťuknutie na rybu v náhľade: ostrá časť sa presunie tam.
+  void _moveFocus(Offset at) {
+    setState(() {
+      _focus = Offset(at.dx.clamp(0.0, 1.0), at.dy.clamp(0.0, 1.0));
+      _blurJob = null;
+    });
+    _startBlur();
+  }
+
+  /// Pomer strán fotky (šírka / výška) po otočení podľa EXIF.
+  Future<double?> _aspectOf(String path) async {
+    final completer = Completer<double?>();
+    final stream = FileImage(File(path)).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        completer.complete(info.image.width / info.image.height);
+        stream.removeListener(listener);
+      },
+      onError: (_, _) {
+        completer.complete(null);
+        stream.removeListener(listener);
+      },
+    );
+    stream.addListener(listener);
+    return completer.future;
   }
 
   Future<void> _setPhoto(String path) async {
@@ -248,6 +302,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       _quality = null;
       _blurJob = null;
       _blurredPath = null;
+      _blurAspect = null;
+      _focus = const Offset(0.5, 0.5);
+      _focusSize = 1;
     });
     _startBlur();
     final q = await checkPhoto(path);
@@ -462,11 +519,46 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             // Fotka
             _PhotoPicker(
               path: _blur ? (_blurredPath ?? _photoPath) : _photoPath,
+              aspect: _blur && _blurredPath != null ? _blurAspect : null,
+              onTapPhoto: _blur && _blurredPath != null ? _moveFocus : null,
+              busy: _blur && _blurBusy,
               onShoot: _shoot,
               onGallery: _pickFromGallery,
             ),
             if (_quality case final q? when !q.ok)
               _QualityWarning(problems: q.problems, onRetake: _shoot),
+            if (_blur && _blurredPath != null) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+                child: Text(
+                  tr(
+                    'Pozadie je rozmazané. Ak ryba nie je ostrá, ťukni na ňu '
+                    'v náhľade alebo zväčši ostrú časť.',
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  const Icon(Icons.center_focus_strong, size: 20),
+                  Expanded(
+                    child: Slider(
+                      value: _focusSize,
+                      min: 0.6,
+                      max: 1.6,
+                      label: tr('Veľkosť ostrej časti'),
+                      onChanged: (v) => setState(() => _focusSize = v),
+                      onChangeEnd: (_) {
+                        setState(() => _blurJob = null);
+                        _startBlur();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 8),
             SegmentedButton<FishSide>(
               segments: [
@@ -650,13 +742,16 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               title: Text(tr('Rozmazať pozadie')),
               subtitle: Text(
                 tr(
-                  'Ryba v strede ostane ostrá, okolie sa rozmaže, aby '
-                  'nebolo poznať revír. Pozri náhľad hore.',
+                  'Ryba ostane ostrá, okolie sa rozmaže, aby nebolo poznať '
+                  'revír. Pozri náhľad hore.',
                 ),
               ),
               value: _blur,
               onChanged: (v) {
-                setState(() => _blur = v);
+                setState(() {
+                  _blur = v;
+                  _blurJob = null;
+                });
                 _startBlur();
               },
             ),
@@ -774,10 +869,23 @@ class _PhotoPicker extends StatelessWidget {
     required this.path,
     required this.onShoot,
     required this.onGallery,
+    this.aspect,
+    this.onTapPhoto,
+    this.busy = false,
   });
   final String? path;
   final VoidCallback onShoot;
   final VoidCallback onGallery;
+
+  /// Pomer strán fotky: ak je zadaný, fotka sa ukáže celá (aby ťuknutie
+  /// sedelo na miesto vo fotke).
+  final double? aspect;
+
+  /// Ťuknutie do fotky (poloha 0–1).
+  final ValueChanged<Offset>? onTapPhoto;
+
+  /// Pripravuje sa náhľad.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -792,7 +900,37 @@ class _PhotoPicker extends StatelessWidget {
             ? Stack(
                 fit: StackFit.expand,
                 children: [
-                  photoImage(p),
+                  if (aspect case final a? when onTapPhoto != null)
+                    ColoredBox(
+                      color: Colors.black,
+                      child: Center(
+                        child: AspectRatio(
+                          aspectRatio: a,
+                          child: LayoutBuilder(
+                            builder: (context, box) => GestureDetector(
+                              onTapUp: (d) => onTapPhoto!(
+                                Offset(
+                                  d.localPosition.dx / box.maxWidth,
+                                  d.localPosition.dy / box.maxHeight,
+                                ),
+                              ),
+                              child: photoImage(p, fit: BoxFit.fill),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    photoImage(p),
+                  if (busy)
+                    const Positioned(
+                      left: 12,
+                      top: 12,
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
                   Positioned(
                     right: 12,
                     bottom: 12,

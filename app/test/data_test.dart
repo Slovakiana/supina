@@ -428,5 +428,9 @@ void main() {
     // Roh je rozmazaný do šeda.
     final corner = out.getPixel(2, 2).r;
     expect(corner, inInclusiveRange(40, 215));
+    // Ostrú časť možno presunúť na rybu mimo stredu.
+    final moved = blurOutsideFish(image, cx: 0.25, cy: 0.8, size: 0.6);
+    expect(moved.getPixel(40, 96).r, image.getPixel(40, 96).r);
+    expect(moved.getPixel(81, 60).r, isNot(image.getPixel(81, 60).r));
   });
 }

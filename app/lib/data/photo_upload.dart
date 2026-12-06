@@ -112,16 +112,25 @@ Future<void> setBlurBackgroundDefault(bool v) async =>
 /// Kópia fotky s rozmazaným okolím: ryba v strede (kde je rámček
 /// foťáka) ostane ostrá, breh, stromy a budovy sa rozmažú, aby nebolo
 /// poznať revír. Originál ostáva v telefóne (mozog porovnáva ten).
-Future<String> blurBackground(String path) async {
+///
+/// [cx], [cy] je stred ostrej časti (0–1, predvolene stred fotky, kde je
+/// rámček foťáka), [size] jej veľkosť (1 = rámček na celú šírku).
+Future<String> blurBackground(
+  String path, {
+  double cx = 0.5,
+  double cy = 0.5,
+  double size = 1,
+}) async {
   final bytes = await File(path).readAsBytes();
-  final out = await compute(_blurJpg, bytes);
+  final out = await compute(_blurJpg, (bytes, cx, cy, size));
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/supina-blur-${newId()}.jpg');
   await file.writeAsBytes(out);
   return file.path;
 }
 
-Uint8List _blurJpg(Uint8List bytes) {
+Uint8List _blurJpg((Uint8List, double, double, double) args) {
+  final (bytes, cx, cy, size) = args;
   final decoded = img.decodeImage(bytes);
   if (decoded == null) {
     throw const FormatException('Fotku sa nepodarilo načítať.');
@@ -132,12 +141,20 @@ Uint8List _blurJpg(Uint8List bytes) {
         ? img.copyResize(image, width: 2400)
         : img.copyResize(image, height: 2400);
   }
-  return img.encodeJpg(blurOutsideFish(image), quality: 90);
+  return img.encodeJpg(
+    blurOutsideFish(image, cx: cx, cy: cy, size: size),
+    quality: 90,
+  );
 }
 
 /// Rozmaže všetko mimo elipsy okolo rámčeka ryby (pomer 2,4 : 1 na
 /// takmer celú šírku), s plynulým prechodom.
-img.Image blurOutsideFish(img.Image image) {
+img.Image blurOutsideFish(
+  img.Image image, {
+  double cx = 0.5,
+  double cy = 0.5,
+  double size = 1,
+}) {
   final w = image.width, h = image.height;
   // Silné rozmazanie lacno: zmenšiť, rozmazať, zväčšiť.
   final small = img.copyResize(
@@ -152,14 +169,14 @@ img.Image blurOutsideFish(img.Image image) {
     height: h,
     interpolation: img.Interpolation.linear,
   );
-  final cx = w / 2, cy = h / 2;
-  final rx = w * 0.5;
-  final ry = min(w * 0.3, h * 0.5);
+  final x0 = w * cx, y0 = h * cy;
+  final rx = w * 0.5 * size;
+  final ry = min(w * 0.3, h * 0.5) * size;
   final out = image.clone();
   for (var y = 0; y < h; y++) {
-    final dy = (y - cy) / ry;
+    final dy = (y - y0) / ry;
     for (var x = 0; x < w; x++) {
-      final dx = (x - cx) / rx;
+      final dx = (x - x0) / rx;
       final d = dx * dx + dy * dy;
       if (d <= 0.75) continue; // ryba: ostro
       final t = d >= 1.0 ? 1.0 : (d - 0.75) / 0.25; // 0 = ostro, 1 = rozmazané

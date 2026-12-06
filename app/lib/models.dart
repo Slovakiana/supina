@@ -38,6 +38,8 @@ const fishSpecies = <String>[
   'Jeseter ruský',
   'Vyza veľká',
   'Sumec',
+  'Mrena',
+  'Šťuka',
 ];
 
 /// Kapor v akejkoľvek podobe (horná lovná miera platí pre všetky).
