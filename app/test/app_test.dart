@@ -234,11 +234,11 @@ void main() {
     await tester.tap(find.text('Rebríček'));
     await tester.pumpAndSettle();
     expect(find.text('Najťažšie ryby'), findsOneWidget);
-    expect(find.text('Matilda · 15.8 kg'), findsOneWidget);
+    expect(find.text('Matilda · 15,8 kg'), findsOneWidget);
 
     await tester.tap(find.text('Peter').first);
     await tester.pumpAndSettle();
-    expect(find.text('Osobný rekord: 15.8 kg'), findsOneWidget);
+    expect(find.text('Osobný rekord: 15,8 kg'), findsOneWidget);
   });
 
   testWidgets('obrazovky sa zmestia na telefón', (tester) async {

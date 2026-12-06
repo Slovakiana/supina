@@ -104,6 +104,43 @@ def head_position(img: np.ndarray) -> float:
     return float(out.pred_boxes[0, j, 0]) * max(h, w) / w
 
 
+def shape_head_score(mask: np.ndarray) -> float:
+    """Smer hlavy podľa tvaru masky: > 0 = hlava vpravo, < 0 = vľavo.
+
+    Zarovnaná ryba (os vodorovne). Dva signály:
+    - koreň chvosta: pred chvostovou plutvou je telo najužšie, potom sa
+      plutva rozšíri; pri hlave sa telo zužuje plynulo až k papuli,
+    - ťažisko: hlava a predná časť tela sú mohutnejšie ako zadná.
+    Hodnota okolo 0 znamená, že tvar nič nehovorí (napr. zakrytý chvost).
+    """
+    m = mask > 0
+    cols = m.sum(0).astype(np.float32)
+    xs = np.nonzero(cols)[0]
+    if len(xs) < 20:
+        return 0.0
+    t = cols[xs[0] : xs[-1] + 1]
+    n = len(t)
+    t = np.convolve(t, np.ones(max(3, n // 40)) / max(3, n // 40), "same")
+    top = float(t.max()) or 1.0
+
+    def dip(prof: np.ndarray) -> float:
+        """Ako hlboko klesne hrúbka v pásme 5–35 % od konca a znova stúpne."""
+        a, b = int(0.05 * n), int(0.35 * n)
+        seg = prof[a:b]
+        if len(seg) < 3:
+            return 0.0
+        k = int(seg.argmin())
+        neck = float(seg[k])
+        flare = float(prof[: a + k + 1].max())  # plutva za koreňom chvosta
+        return max(0.0, flare - neck) / top
+
+    left, right = dip(t), dip(t[::-1])
+    w = np.arange(n, dtype=np.float32)
+    centroid = float((t * w).sum() / t.sum()) / (n - 1)
+    # Koreň chvosta vľavo → hlava vpravo (kladné).
+    return float(np.clip(2.0 * (left - right) + 4.0 * (centroid - 0.5), -1, 1))
+
+
 def align(bgr: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
     """Otočí rybu tak, aby jej os bola vodorovne, a tesne ju vyreže.
 

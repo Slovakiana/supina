@@ -264,13 +264,9 @@ class _CatchScreenState extends State<CatchScreen> {
                         ),
                       ),
                       if (c.weightKg != null)
-                        Chip(
-                          label: Text('${c.weightKg!.toStringAsFixed(1)} kg'),
-                        ),
+                        Chip(label: Text('${dec(c.weightKg!, 1)} kg')),
                       if (c.lengthCm != null)
-                        Chip(
-                          label: Text('${c.lengthCm!.toStringAsFixed(0)} cm'),
-                        ),
+                        Chip(label: Text('${dec(c.lengthCm!, 0)} cm')),
                       Chip(label: Text(c.side.label)),
                     ],
                   ),

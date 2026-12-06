@@ -104,7 +104,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   };
                   return ListTile(
                     tileColor: _fresh!.contains(n.id)
-                        ? scheme.primaryContainer.withValues(alpha: 0.35)
+                        ? scheme.primaryContainer.withValues(alpha: 0.18)
                         : null,
                     leading: Badge(
                       backgroundColor: color,

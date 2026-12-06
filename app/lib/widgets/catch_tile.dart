@@ -10,8 +10,8 @@ import '../screens/catch_screen.dart';
 final dateFmt = DateFormat('d. M. yyyy', 'sk');
 
 String measures(Catch c) => [
-  if (c.weightKg != null) '${c.weightKg!.toStringAsFixed(1)} kg',
-  if (c.lengthCm != null) '${c.lengthCm!.toStringAsFixed(0)} cm',
+  if (c.weightKg != null) '${dec(c.weightKg!, 1)} kg',
+  if (c.lengthCm != null) '${dec(c.lengthCm!, 0)} cm',
 ].join(' · ');
 
 /// Obrázok zo siete (URL) alebo zo súboru v telefóne.

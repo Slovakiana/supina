@@ -209,7 +209,7 @@ class FishScreen extends StatelessWidget {
                         iconColor: Brand.amber,
                         value: record == null
                             ? '–'
-                            : '${record.weightKg!.toStringAsFixed(1)} kg',
+                            : '${dec(record.weightKg!, 1)} kg',
                         label: 'rekord',
                       ),
                     ],

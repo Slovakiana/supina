@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../app_scope.dart';
+import '../models.dart';
 import '../widgets/moderation.dart';
 import 'settings_screen.dart';
 import '../data/stats.dart';
@@ -113,9 +114,7 @@ class AnglerScreen extends StatelessWidget {
                 margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: ListTile(
                   leading: const Icon(Icons.emoji_events, color: Colors.amber),
-                  title: Text(
-                    'Osobný rekord: ${record.weightKg!.toStringAsFixed(1)} kg',
-                  ),
+                  title: Text('Osobný rekord: ${dec(record.weightKg!, 1)} kg'),
                   subtitle: Text(
                     '${recordFish.name} · ${recordFish.species} · '
                     '${dateFmt.format(record.caughtAt)}',

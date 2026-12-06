@@ -340,3 +340,7 @@ class AppNotification {
     read: true,
   );
 }
+
+/// Desatinné číslo po slovensky (čiarka): dec(15.8, 1) == '15,8'.
+String dec(double v, int digits) =>
+    v.toStringAsFixed(digits).replaceAll('.', ',');

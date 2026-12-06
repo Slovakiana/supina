@@ -221,7 +221,7 @@ class WaterScreen extends StatelessWidget {
                                   f.species,
                                   'chytená ${catches.length}×',
                                   if (record != null)
-                                    '${record.weightKg!.toStringAsFixed(1)} kg',
+                                    '${dec(record.weightKg!, 1)} kg',
                                 ].join(' · '),
                               ),
                               trailing: const Icon(Icons.chevron_right),
@@ -283,7 +283,7 @@ class _Leaderboard extends StatelessWidget {
               leading: rank(i),
               title: Text(
                 '${repo.fishById(c.fishId).name} · '
-                '${c.weightKg!.toStringAsFixed(1)} kg',
+                '${dec(c.weightKg!, 1)} kg',
               ),
               subtitle: Text(
                 '${repo.anglerById(c.anglerId).name} · '

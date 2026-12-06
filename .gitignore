@@ -1,3 +1,6 @@
 *.apk
 supina-label/
 __pycache__/
+app/android/key.properties
+*.jks
+*.keystore
