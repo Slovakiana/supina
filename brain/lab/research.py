@@ -57,7 +57,7 @@ def download(url,size):
         raise ValueError("Archív prekračuje limit 80 MiB.")
     return data
 
-def evaluate(raw,roi,n,progress):
+def evaluate(raw,roi,n,progress, memory_sink=None):
     data={}
     with zipfile.ZipFile(io.BytesIO(raw) if isinstance(raw,bytes) else raw) as z:
         for item in sorted(z.infolist(),key=lambda x:x.filename):
@@ -87,6 +87,8 @@ def evaluate(raw,roi,n,progress):
                 if len(feat)<8:
                     raise ValueError("Nedostatok lokálnych bodov v datasete.")
                 samples[session,fid]=(gray,feat)
+    if memory_sink is not None:
+        memory_sink(roi,samples)
     base=[("01",fid) for fid in ids]
     memory=list(base)
     rows=[]
@@ -98,7 +100,8 @@ def evaluate(raw,roi,n,progress):
             scores={key:inliers(q,samples[key][1]) for key in memory}
             for label,gallery in [("Pôvodná galéria",base),("Rastúca galéria",memory)]:
                 best=max(gallery,key=lambda key:scores[key])
-                rows.append(dict(session=session,fish=fid,method=label,correct=int(best[1]==fid and scores[best]>0),score=scores[best],predicted=best[1]))
+                impostor=max((scores[key] for key in gallery if key[1]!=fid),default=0)
+                rows.append(dict(session=session,fish=fid,method=label,correct=int(best[1]==fid and scores[best]>0),score=scores[best],predicted=best[1],unknown_score=impostor))
                 if label=="Rastúca galéria" and example is None:
                     example=(gray,q,*samples[best],fid,best[1])
             progress.progress((i*len(ids)+j+1)/((len(sessions)-1)*len(ids)))
@@ -124,6 +127,12 @@ def render(fingerprint_gray, match_view):
             b.metric("Fotografie",report["photos"])
             c.metric("Testovacie dopyty",len(df)//2)
             st.line_chart(df.groupby(["session","method"]).correct.mean().unstack()*100)
+            if report.get("zones"):
+                st.subheader("Validation / známe a neznáme identity")
+                st.caption("Simulovaná neznáma identita: z galérie sú vylúčené všetky jej referencie. Prah je zvolený na sedení 02, vyhodnotený na neskorších sedeniach; nejde o nezávislé nové ryby.")
+                st.dataframe(pd.DataFrame(report["zones"]),hide_index=True)
+                st.caption("Výskumná pamäť: "+str(report.get("memory_samples",0))+" uložených odtlačkov · artefakt výpočtu (30 dní).")
+                st.markdown("[Artefakty a kompletné logy](https://github.com/Slovakiana/supina/actions/runs/"+str(report["run_id"])+")")
             if report.get("example"):
                 e=report["example"]
                 st.image(base64.b64decode(e["image"]),caption=f"Identita {e['actual']} · predikcia {e['predicted']} · {e['verified']} spojení")
