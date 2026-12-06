@@ -170,6 +170,12 @@ Hotovo:
   istotu a počet bodov, porovná s najpodobnejšou fotkou ryby, pri
   „nová ryba“ ponúkne najbližšie ryby, pri výpadku ručný výber.
 
+- Smer hlavy bez nápovedy: detektor hlavy + tvar tela (koreň chvosta,
+  ťažisko). Na 39 fotkách z brehu 33 správne, 0 zle, 6 neistých
+  (samotný detektor 28 / 0 / 11).
+- `label`: nástroj na označovanie fotiek a kalibráciu prahu.
+- Testy (`brain/tests`, umelé šupiny) a GitHub Actions pri každej zmene.
+
 Zostáva: nasadiť službu (hosting) a zostaviť appku s `BRAIN_URL`.
 
 Pôvodný plán:

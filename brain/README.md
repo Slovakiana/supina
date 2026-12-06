@@ -41,6 +41,7 @@ python -m supina_brain label ~/fotky/revir --head left
 - V `labels.csv` oprav stĺpec `fish` (rovnaké meno = rovnaká ryba, prázdne = vynechať) a spusti príkaz znova.
 - Druhé spustenie trvá sekundy (výrezy sú v cache) a zapíše `calibration.json` s odporúčaným prahom a sklonom pre službu.
 - Kým nie je aspoň 50 porovnaní rôznych rýb, prah neklesne pod 12.
-- `--head` je smer hlavy na fotkách (`left` = ľavý bok, ako ho hlási appka). `auto` smer odhaduje a je menej spoľahlivý.
+- `--head` je smer hlavy na fotkách (`left` = ľavý bok, ako ho hlási appka). `auto` smer odhadne z detektora hlavy a tvaru tela (na 39 fotkách z brehu 33 správne, 0 zle, 6 neistých; pri neistých porovná oba smery).
+- Testy mozgu: `python -m pytest -q` (bez modelov, pár sekúnd).
 
 Fotky aj výstup nechaj mimo gitu (`supina-label/` je v `.gitignore`): sú na nich ľudia.

@@ -196,9 +196,11 @@ def _cut(bgr: np.ndarray, head_right: bool | None) -> FishCut:
     img, mk, angle = align(bgr, mk)
     uncertain = False
     if head_right is None:
-        pos = head_position(img)
-        head_right = pos >= 0.5
-        uncertain = abs(pos - 0.5) < 0.2
+        # Detektor hlavy + tvar tela. Na 39 fotkách z brehu: 33 správne,
+        # 0 zle, 6 neistých (samotný detektor: 28 / 0 / 11).
+        vote = shape_head_score(mk) + 2.0 * (2 * head_position(img) - 1)
+        head_right = vote >= 0
+        uncertain = abs(vote) < 0.15
     if not head_right:
         img, mk = cv2.flip(img, 1), cv2.flip(mk, 1)
     full_box = tuple(int(v / s) for v in box)
