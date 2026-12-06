@@ -103,7 +103,8 @@ class SupabaseRepository extends SupinaRepository {
     waterId: r['water_id'] as String,
     species: r['species'] as String,
     name: r['name'] as String,
-    namedById: r['named_by'] as String,
+    // Ak autor zmazal účet, ryba zostane bez neho.
+    namedById: (r['named_by'] as String?) ?? '',
   );
 
   Catch _catch(Map<String, dynamic> r) {
@@ -121,6 +122,7 @@ class SupabaseRepository extends SupinaRepository {
           ? null
           : _sb.storage.from(photoBucket).getPublicUrl(path),
       note: r['note'] as String?,
+      extras: CatchExtras.fromRow(r),
     );
   }
 
@@ -137,6 +139,7 @@ class SupabaseRepository extends SupinaRepository {
           .limit(1000),
       _sb.from('catch_likes').select('catch_id, user_id'),
       _sb.from('catch_comments').select('catch_id'),
+      _sb.from('blocks').select('blocked_id'),
     ]);
     clearCache();
     for (final r in results[0]) {
@@ -163,6 +166,9 @@ class SupabaseRepository extends SupinaRepository {
     for (final r in results[5]) {
       final id = r['catch_id'] as String;
       commentCountCache[id] = commentCount(id) + 1;
+    }
+    for (final r in results[6]) {
+      blockedCache.add(r['blocked_id'] as String);
     }
     final me = anglerCache[_sb.auth.currentUser?.id];
     if (me != null) _current = me;
@@ -228,6 +234,7 @@ class SupabaseRepository extends SupinaRepository {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   }) async {
     final storagePath = await _uploadPhoto(photoPath);
     final row = await _sb
@@ -239,6 +246,7 @@ class SupabaseRepository extends SupinaRepository {
           'length_cm': lengthCm,
           'photo_path': storagePath,
           'note': note,
+          ...extras.toRow(),
         })
         .select()
         .single();
@@ -258,6 +266,7 @@ class SupabaseRepository extends SupinaRepository {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   }) async {
     final storagePath = await _uploadPhoto(photoPath);
     // Ryba aj prvý úlovok sa zapíšu naraz (funkcia add_new_fish v databáze).
@@ -276,6 +285,13 @@ class SupabaseRepository extends SupinaRepository {
     );
     final f = _fish(row);
     fishCache[f.id] = f;
+    if (!extras.isEmpty) {
+      await _sb
+          .from('catches')
+          .update(extras.toRow())
+          .eq('fish_id', f.id)
+          .eq('angler_id', _uid);
+    }
     await refresh(); // načíta aj nový úlovok
     return f;
   }
@@ -334,7 +350,7 @@ class SupabaseRepository extends SupinaRepository {
         .order('created_at');
     final list = rows.map(_comment).toList();
     commentCountCache[catchId] = list.length;
-    return list;
+    return list.where((c) => !isBlocked(c.authorId)).toList();
   }
 
   @override
@@ -381,6 +397,95 @@ class SupabaseRepository extends SupinaRepository {
   void dispose() {
     _authSub.cancel();
     super.dispose();
+  }
+
+  // ---------- denník, bezpečnosť, účet ----------
+
+  @override
+  Future<void> updateCatch(
+    String catchId, {
+    double? weightKg,
+    double? lengthCm,
+    String? note,
+    required CatchExtras extras,
+  }) async {
+    final row = await _sb
+        .from('catches')
+        .update({
+          'weight_kg': weightKg,
+          'length_cm': lengthCm,
+          'note': note,
+          ...extras.toRow(),
+        })
+        .eq('id', catchId)
+        .select()
+        .single();
+    final c = _catch(row);
+    catchCache[c.id] = c;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renameFish(String fishId, String name) async {
+    final row = await _sb
+        .from('fish')
+        .update({'name': name})
+        .eq('id', fishId)
+        .select()
+        .single();
+    final f = _fish(row);
+    fishCache[f.id] = f;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> report({
+    String? catchId,
+    String? commentId,
+    String? anglerId,
+    required String reason,
+  }) => _sb.from('reports').insert({
+    'catch_id': catchId,
+    'comment_id': commentId,
+    'reported_user_id': anglerId,
+    'reason': reason,
+  });
+
+  @override
+  Future<void> setBlocked(String anglerId, bool blocked) async {
+    if (blocked) {
+      await _sb.from('blocks').upsert({'blocked_id': anglerId});
+      blockedCache.add(anglerId);
+    } else {
+      await _sb
+          .from('blocks')
+          .delete()
+          .eq('blocker_id', _uid)
+          .eq('blocked_id', anglerId);
+      blockedCache.remove(anglerId);
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    // Najprv fotky (úložisko), potom účet a dáta (funkcia v databáze).
+    for (final bucket in [photoBucket, avatarBucket]) {
+      try {
+        final files = await _sb.storage
+            .from(bucket)
+            .list(path: _uid, searchOptions: const SearchOptions(limit: 1000));
+        if (files.isNotEmpty) {
+          await _sb.storage.from(bucket).remove([
+            for (final f in files) '$_uid/${f.name}',
+          ]);
+        }
+      } on Exception catch (e) {
+        debugPrint('zmazanie fotiek ($bucket): $e');
+      }
+    }
+    await _sb.rpc<void>('delete_my_account');
+    await _sb.auth.signOut();
   }
 
   // ---------- mozog Šupiny ----------

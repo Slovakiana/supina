@@ -3,8 +3,11 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/photo_quality.dart';
+import '../data/weather.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
+import '../widgets/journal.dart';
 import '../widgets/ui.dart';
 import 'camera_screen.dart';
 import 'fish_screen.dart';
@@ -20,6 +23,7 @@ class CatchDraft {
     this.weightKg,
     this.lengthCm,
     this.note,
+    this.extras = const CatchExtras(),
   });
   final String photoPath;
   final String waterId;
@@ -28,6 +32,7 @@ class CatchDraft {
   final double? weightKg;
   final double? lengthCm;
   final String? note;
+  final CatchExtras extras;
 }
 
 class AddCatchScreen extends StatefulWidget {
@@ -48,6 +53,31 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   FishSide _side = FishSide.left;
   bool _busy = false;
   bool _defaultsSet = false;
+  final _journal = JournalController();
+  PhotoQuality? _quality;
+  bool _weatherLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Počasie k úlovku (približná poloha, neukladá sa).
+    const WeatherService().current().then((w) {
+      if (!mounted) return;
+      setState(() {
+        _journal.weather = w;
+        _weatherLoading = false;
+      });
+    });
+  }
+
+  Future<void> _setPhoto(String path) async {
+    setState(() {
+      _photoPath = path;
+      _quality = null;
+    });
+    final q = await checkPhoto(path);
+    if (mounted && _photoPath == path) setState(() => _quality = q);
+  }
 
   @override
   void didChangeDependencies() {
@@ -72,6 +102,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     _weight.dispose();
     _length.dispose();
     _note.dispose();
+    _journal.dispose();
     super.dispose();
   }
 
@@ -84,7 +115,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       maxWidth: 2400,
       imageQuality: 90,
     );
-    if (file != null) setState(() => _photoPath = file.path);
+    if (file != null) await _setPhoto(file.path);
   }
 
   Future<void> _shoot() async {
@@ -92,10 +123,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       MaterialPageRoute(builder: (_) => CameraScreen(initialSide: _side)),
     );
     if (shot != null) {
-      setState(() {
-        _photoPath = shot.path;
-        _side = shot.side;
-      });
+      setState(() => _side = shot.side);
+      await _setPhoto(shot.path);
     }
   }
 
@@ -161,6 +190,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       weightKg: _num(_weight),
       lengthCm: _num(_length),
       note: note.isEmpty ? null : note,
+      extras: _journal.value,
     );
     setState(() => _busy = true);
     try {
@@ -204,6 +234,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             onShoot: _shoot,
             onGallery: _pickFromGallery,
           ),
+          if (_quality case final q? when !q.ok)
+            _QualityWarning(problems: q.problems, onRetake: _shoot),
           const SizedBox(height: 8),
           SegmentedButton<FishSide>(
             segments: const [
@@ -301,9 +333,42 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
-              labelText: 'Poznámka (nástraha, počasie…)',
+              labelText: 'Poznámka',
               prefixIcon: Icon(Icons.notes),
             ),
+          ),
+
+          const SectionHeader('Denník'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: switch ((_journal.weather, _weatherLoading)) {
+                (final w?, _) => WeatherSummary(w),
+                (null, true) => const Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    SizedBox(width: 12),
+                    Text('Zisťujem počasie…'),
+                  ],
+                ),
+                (null, false) => Text(
+                  'Počasie sa nepodarilo zistiť (poloha alebo signál).',
+                  style: theme.textTheme.bodySmall,
+                ),
+              },
+            ),
+          ),
+          const SizedBox(height: 8),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: const Icon(Icons.menu_book_outlined),
+            title: const Text('Nástraha, montáž, hĺbka'),
+            subtitle: const Text('Voliteľné – o rok uvidíš, čo funguje'),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: [JournalFields(controller: _journal)],
           ),
         ],
       ),
@@ -338,6 +403,61 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Upozornenie na zlú fotku (rozmazaná, odlesky, tma) s možnosťou fotiť
+/// znova. Rybár môže pokračovať aj tak.
+class _QualityWarning extends StatelessWidget {
+  const _QualityWarning({required this.problems, required this.onRetake});
+  final List<String> problems;
+  final VoidCallback onRetake;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.warning_amber, color: scheme.onErrorContainer),
+                const SizedBox(width: 8),
+                Text(
+                  'Mozog z tejto fotky rybu ťažko spozná',
+                  style: TextStyle(
+                    color: scheme.onErrorContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (final p in problems)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '• $p',
+                  style: TextStyle(color: scheme.onErrorContainer),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: onRetake,
+                icon: const Icon(Icons.camera_alt),
+                label: const Text('Odfotiť znova'),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -488,6 +608,7 @@ class _MatchScreenState extends State<MatchScreen> {
         weightKg: d.weightKg,
         lengthCm: d.lengthCm,
         note: d.note,
+        extras: d.extras,
       );
       await repo.recordMatchFeedback(
         result: widget.result,
@@ -517,6 +638,7 @@ class _MatchScreenState extends State<MatchScreen> {
         weightKg: d.weightKg,
         lengthCm: d.lengthCm,
         note: d.note,
+        extras: d.extras,
       );
       await repo.recordMatchFeedback(
         result: widget.result,

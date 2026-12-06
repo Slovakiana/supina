@@ -7,6 +7,7 @@ import 'package:supina/main.dart';
 import 'package:supina/models.dart';
 import 'package:supina/app_scope.dart';
 import 'package:supina/screens/add_catch_screen.dart';
+import 'package:supina/screens/catch_screen.dart';
 import 'package:supina/widgets/feed_card.dart';
 
 /// Zvislý posúvač aktuálnej obrazovky (nie vodorovný rad čipov).
@@ -151,8 +152,72 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await tester.pumpAndSettle();
     expect(find.text('Krásny amur'), findsOneWidget);
-    // Vlastný úlovok sa dá zmazať.
-    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    // Vlastný úlovok sa dá upraviť a zmazať (menu).
+    await tester.tap(find.byTooltip('Ďalšie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zmazať úlovok'), findsOneWidget);
+    await tester.tap(find.text('Upraviť úlovok'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Nástraha'),
+      'Tigrí orech',
+    );
+    await tester.tap(find.text('Uložiť'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tigrí orech'), findsOneWidget);
+  });
+
+  testWidgets('cudzí úlovok: nahlásenie a zablokovanie rybára', (tester) async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'jozef@example.com', password: 'x');
+    final other = repo.feed.firstWhere(
+      (c) => c.anglerId != repo.currentAngler!.id,
+    );
+    final before = repo.feed.length;
+    await tester.pumpWidget(
+      AppScope(
+        repo: repo,
+        child: MaterialApp(home: CatchScreen(catchId: other.id)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ďalšie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nahlásiť úlovok'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam alebo reklama'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Nahlásiť'));
+    await tester.pumpAndSettle();
+    expect(repo.reports.single, contains('Spam'));
+
+    await tester.tap(find.byTooltip('Ďalšie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Zablokovať'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Zablokovať'));
+    await tester.pumpAndSettle();
+    expect(repo.isBlocked(other.anglerId), isTrue);
+    expect(repo.feed.length, lessThan(before));
+    expect(repo.feed.any((c) => c.anglerId == other.anglerId), isFalse);
+  });
+
+  testWidgets('moja sezóna a štatistiky', (tester) async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final me = repo.currentAngler!.id;
+    final year = repo.catchesOfAngler(me).first.caughtAt.year;
+    final s = seasonStats(repo, me, year);
+    expect(s.catches, isNotEmpty);
+    expect(s.nextClub, greaterThan(s.personalBest!.weightKg!));
+
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sezóna'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Osobný rekord'), findsOneWidget);
+    await scrollTo(tester, find.text('Pozvi parťáka'));
+    expect(find.text('Pozvi parťáka'), findsOneWidget);
   });
 
   testWidgets('rebríček revíru a profil rybára', (tester) async {

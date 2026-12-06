@@ -10,7 +10,9 @@ dependencies:
   camera: ^0.12.2
   flutter:
     sdk: flutter
+  geolocator: ^14.1.2
   http: ^1.6.0
+  image: ^4.13.1
   image_picker: ^1.2.4
   intl: ^0.20.3
   material_ui: ^1.1.0

@@ -43,6 +43,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   });
 
   /// Zapíše prvý úlovok novej ryby a pomenuje ju.
@@ -55,6 +56,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   });
 
   /// Zmaže vlastný úlovok (aj jeho fotku). Ak to bol posledný úlovok
@@ -74,6 +76,41 @@ abstract class SupinaRepository extends ChangeNotifier {
   /// Zmení meno a/alebo profilovú fotku prihláseného rybára.
   Future<void> updateProfile({String? name, String? avatarLocalPath});
 
+  /// Upraví údaje vlastného úlovku (fotka a ryba sa nemenia).
+  Future<void> updateCatch(
+    String catchId, {
+    double? weightKg,
+    double? lengthCm,
+    String? note,
+    required CatchExtras extras,
+  });
+
+  /// Premenuje rybu (len ten, kto ju pomenoval).
+  Future<void> renameFish(String fishId, String name);
+
+  /// Nahlási nevhodný úlovok, komentár alebo rybára.
+  Future<void> report({
+    String? catchId,
+    String? commentId,
+    String? anglerId,
+    required String reason,
+  });
+
+  /// Zablokuje (alebo odblokuje) rybára: jeho úlovky a komentáre sa
+  /// prihlásenému rybárovi nezobrazia.
+  Future<void> setBlocked(String anglerId, bool blocked);
+
+  /// Natrvalo zmaže účet prihláseného rybára, jeho úlovky a fotky.
+  Future<void> deleteAccount();
+
+  bool canRename(Fish f) => f.namedById == currentAngler?.id;
+
+  bool isBlocked(String anglerId) => blockedCache.contains(anglerId);
+
+  List<Angler> get blockedAnglers =>
+      blockedCache.map(anglerById).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+
   // ---------- cache a čítanie ----------
   @protected
   final anglerCache = <String, Angler>{};
@@ -92,6 +129,10 @@ abstract class SupinaRepository extends ChangeNotifier {
   @protected
   final catchCache = <String, Catch>{};
 
+  /// Rybári, ktorých prihlásený rybár zablokoval.
+  @protected
+  final blockedCache = <String>{};
+
   @protected
   void clearCache() {
     anglerCache.clear();
@@ -100,6 +141,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     catchCache.clear();
     likeCache.clear();
     commentCountCache.clear();
+    blockedCache.clear();
   }
 
   /// Odstráni úlovok z cache; ak ryba ostala bez úlovkov, aj rybu.
@@ -126,8 +168,10 @@ abstract class SupinaRepository extends ChangeNotifier {
 
   List<Angler> get anglers => anglerCache.values.toList();
 
-  int fishCountNamedBy(String anglerId) =>
-      fishCache.values.where((f) => f.namedById == anglerId).length;
+  int fishCountNamedBy(String anglerId) => fishNamedBy(anglerId).length;
+
+  List<Fish> fishNamedBy(String anglerId) =>
+      fishCache.values.where((f) => f.namedById == anglerId).toList();
 
   List<Water> get waters =>
       waterCache.values.toList()..sort((a, b) => a.name.compareTo(b.name));
@@ -146,7 +190,10 @@ abstract class SupinaRepository extends ChangeNotifier {
   List<Catch> _sorted(Iterable<Catch> c) =>
       c.toList()..sort((a, b) => b.caughtAt.compareTo(a.caughtAt));
 
-  List<Catch> get feed => _sorted(catchCache.values);
+  /// Feed bez úlovkov zablokovaných rybárov.
+  List<Catch> get feed => _sorted(
+    catchCache.values.where((c) => !blockedCache.contains(c.anglerId)),
+  );
 
   List<Catch> catchesOfFish(String fishId) =>
       _sorted(catchCache.values.where((c) => c.fishId == fishId));

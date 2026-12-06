@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/stats.dart';
+import '../models.dart';
+import '../share/share_card.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/ui.dart';
@@ -9,6 +11,44 @@ import '../widgets/weight_chart.dart';
 import 'angler_screen.dart';
 import 'art_screen.dart';
 import 'catch_screen.dart';
+
+/// Premenovanie ryby (môže len ten, kto ju pomenoval).
+Future<void> _rename(BuildContext context, Fish fish) async {
+  final repo = AppScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final ctrl = TextEditingController(text: fish.name);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Premenovať rybu'),
+      content: TextField(
+        controller: ctrl,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(labelText: 'Nové meno'),
+        onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Zrušiť'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+          child: const Text('Uložiť'),
+        ),
+      ],
+    ),
+  );
+  ctrl.dispose();
+  if (name == null || name.isEmpty || name == fish.name) return;
+  try {
+    await repo.renameFish(fish.id, name);
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text('Nepodarilo sa: $e')));
+  }
+}
 
 /// Profil konkrétnej ryby: fotka v hlavičke, kto ju pomenoval, štatistiky,
 /// galéria, graf váhy a história úlovkov.
@@ -59,6 +99,21 @@ class FishScreen extends StatelessWidget {
                     shadows: [Shadow(blurRadius: 8)],
                   ),
             title: cover == null ? Text(fish.name) : null,
+            actions: [
+              Builder(
+                builder: (ctx) => IconButton(
+                  tooltip: 'Pozvať parťáka',
+                  icon: const Icon(Icons.person_add_alt),
+                  onPressed: () => shareInvite(ctx, fish: fish),
+                ),
+              ),
+              if (repo.canRename(fish))
+                IconButton(
+                  tooltip: 'Premenovať',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _rename(context, fish),
+                ),
+            ],
             flexibleSpace: cover == null
                 ? null
                 : FlexibleSpaceBar(

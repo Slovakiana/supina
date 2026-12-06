@@ -8,6 +8,8 @@
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
 	<string>Šupina</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Približná poloha slúži len na zistenie počasia k úlovku. Neukladá sa.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Fotoaparát potrebujeme na odfotenie úlovku a rozpoznanie ryby.</string>
 	<key>NSMicrophoneUsageDescription</key>

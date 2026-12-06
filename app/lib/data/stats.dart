@@ -100,3 +100,142 @@ WaterLeaderboard waterLeaderboard(
     totalCatches: catches.length,
   );
 }
+
+/// Kluby podľa váhy kapra (kg), ktoré rybári radi zbierajú.
+const weightClubs = [10, 15, 20, 25, 30, 35, 40];
+
+/// Moja sezóna: prehľad úlovkov rybára za kalendárny rok.
+class SeasonStats {
+  SeasonStats({
+    required this.year,
+    required this.catches,
+    required this.distinctFish,
+    required this.namedFish,
+    required this.recaptures,
+    required this.released,
+    required this.totalKg,
+    this.seasonBest,
+    this.personalBest,
+    this.nextClub,
+    this.topBait,
+    this.bestMonth,
+    this.weather,
+  });
+  final int year;
+  final List<Catch> catches;
+  final int distinctFish;
+  final int namedFish;
+
+  /// Úlovky rýb, ktoré už predtým niekto chytil (aj ja).
+  final int recaptures;
+  final int released;
+  final double totalKg;
+  final Catch? seasonBest;
+  final Catch? personalBest;
+
+  /// Najbližší váhový klub nad osobným rekordom (kg).
+  final int? nextClub;
+  final (String, int)? topBait;
+
+  /// Mesiac (1–12) s najviac úlovkami a ich počet.
+  final (int, int)? bestMonth;
+
+  /// Kedy beru: priemer z úlovkov s počasím (aspoň 3).
+  final WeatherInsight? weather;
+
+  double? get toNextClubKg =>
+      nextClub == null ? null : nextClub! - (personalBest?.weightKg ?? 0);
+}
+
+/// Čo mali spoločné úlovky z pohľadu počasia.
+class WeatherInsight {
+  const WeatherInsight({
+    required this.samples,
+    required this.avgPressure,
+    required this.avgTemp,
+    required this.trend,
+    required this.moon,
+  });
+  final int samples;
+  final double avgPressure;
+  final double avgTemp;
+
+  /// Najčastejší trend tlaku: „klesá“, „stály“, „stúpa“ (alebo prázdne).
+  final String trend;
+
+  /// Najčastejšia fáza mesiaca.
+  final String moon;
+}
+
+SeasonStats seasonStats(SupinaRepository repo, String anglerId, int year) {
+  final all = repo.catchesOfAngler(anglerId);
+  final season = all.where((c) => c.caughtAt.year == year).toList();
+  final pb = heaviest(all);
+  final pbKg = pb?.weightKg ?? 0;
+
+  // Opätovné úlovky: ryba mala úlovok pred týmto.
+  var recaptures = 0;
+  for (final c in season) {
+    if (repo
+        .catchesOfFish(c.fishId)
+        .any((x) => x.caughtAt.isBefore(c.caughtAt))) {
+      recaptures++;
+    }
+  }
+
+  (K, int)? top<K>(Iterable<K> items) {
+    final counts = <K, int>{};
+    for (final i in items) {
+      counts[i] = (counts[i] ?? 0) + 1;
+    }
+    if (counts.isEmpty) return null;
+    final best = counts.entries.reduce((a, b) => b.value > a.value ? b : a);
+    return (best.key, best.value);
+  }
+
+  final withWeather = [
+    for (final c in all)
+      if (c.extras.weather != null) c.extras.weather!,
+  ];
+  WeatherInsight? insight;
+  if (withWeather.length >= 3) {
+    double avg(double Function(Weather) f) =>
+        withWeather.map(f).reduce((a, b) => a + b) / withWeather.length;
+    insight = WeatherInsight(
+      samples: withWeather.length,
+      avgPressure: avg((w) => w.pressureHpa),
+      avgTemp: avg((w) => w.tempC),
+      trend:
+          top(
+            withWeather
+                .map((w) => w.pressureTrendLabel)
+                .where((t) => t.isNotEmpty),
+          )?.$1 ??
+          '',
+      moon: top(withWeather.map((w) => w.moonLabel))!.$1,
+    );
+  }
+
+  final namedIds = {for (final f in repo.fishNamedBy(anglerId)) f.id};
+  return SeasonStats(
+    year: year,
+    catches: season,
+    distinctFish: season.map((c) => c.fishId).toSet().length,
+    namedFish: season
+        .where(
+          (c) =>
+              namedIds.contains(c.fishId) &&
+              repo.catchesOfFish(c.fishId).last.id == c.id,
+        )
+        .length,
+    recaptures: recaptures,
+    released: season.where((c) => c.extras.released == true).length,
+    totalKg: season.fold(0.0, (s, c) => s + (c.weightKg ?? 0)),
+    seasonBest: heaviest(season),
+    personalBest: pb,
+    nextClub: weightClubs.where((k) => k > pbKg).firstOrNull,
+    topBait: top(season.map((c) => c.extras.bait).whereType<String>()),
+    bestMonth: top(season.map((c) => c.caughtAt.month)),
+    weather: insight,
+  );
+}

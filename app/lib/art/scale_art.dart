@@ -169,7 +169,8 @@ class PhotoSample {
   }
 }
 
-Future<ui.Image> _resolve(ImageProvider provider) {
+/// Načíta obrázok z [provider] (sieť alebo súbor) ako ui.Image.
+Future<ui.Image> resolveImage(ImageProvider provider) {
   final done = Completer<ui.Image>();
   final stream = provider.resolve(ImageConfiguration.empty);
   late final ImageStreamListener listener;
@@ -190,7 +191,7 @@ Future<ui.Image> _resolve(ImageProvider provider) {
 
 /// Rozmery obrázka v pixeloch.
 Future<Size> imageSizeOf(ImageProvider provider) async {
-  final img = await _resolve(provider);
+  final img = await resolveImage(provider);
   final size = Size(img.width.toDouble(), img.height.toDouble());
   img.dispose();
   return size;
@@ -204,7 +205,7 @@ Future<PhotoSample> samplePhoto(
   bool mirror = false,
   Rect? crop,
 }) async {
-  final img = await _resolve(provider);
+  final img = await resolveImage(provider);
   const w = 240, h = 100;
   final iw = img.width.toDouble(), ih = img.height.toDouble();
   var fw = iw * 0.92;

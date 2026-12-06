@@ -3,9 +3,13 @@ import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
+import '../share/share_card.dart';
 import '../widgets/catch_tile.dart';
+import '../widgets/journal.dart';
+import '../widgets/moderation.dart';
 import 'angler_screen.dart';
 import 'art_screen.dart';
+import 'edit_catch_screen.dart';
 import 'fish_screen.dart';
 
 final _timeFmt = DateFormat('d. M. yyyy HH:mm', 'sk');
@@ -153,6 +157,13 @@ class _CatchScreenState extends State<CatchScreen> {
       appBar: AppBar(
         title: Text(fish.name),
         actions: [
+          Builder(
+            builder: (ctx) => IconButton(
+              tooltip: 'Zdieľať',
+              icon: const Icon(Icons.share_outlined),
+              onPressed: () => shareCatch(ctx, c),
+            ),
+          ),
           IconButton(
             tooltip: 'Šupina Art',
             icon: const Icon(Icons.palette_outlined),
@@ -160,12 +171,53 @@ class _CatchScreenState extends State<CatchScreen> {
               MaterialPageRoute<void>(builder: (_) => ArtScreen(catchId: c.id)),
             ),
           ),
-          if (isMine)
-            IconButton(
-              tooltip: 'Zmazať úlovok',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _deleteCatch,
-            ),
+          PopupMenuButton<String>(
+            tooltip: 'Ďalšie',
+            onSelected: (v) => switch (v) {
+              'edit' => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => EditCatchScreen(catchId: c.id),
+                ),
+              ),
+              'delete' => _deleteCatch(),
+              'report' => showReportDialog(context, catchId: c.id),
+              'block' => confirmBlock(context, angler),
+              _ => null,
+            },
+            itemBuilder: (_) => [
+              if (isMine) ...const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: ListTile(
+                    leading: Icon(Icons.edit_outlined),
+                    title: Text('Upraviť úlovok'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'delete',
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline),
+                    title: Text('Zmazať úlovok'),
+                  ),
+                ),
+              ] else ...[
+                const PopupMenuItem(
+                  value: 'report',
+                  child: ListTile(
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('Nahlásiť úlovok'),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: ListTile(
+                    leading: const Icon(Icons.block),
+                    title: Text('Zablokovať ${angler.name}'),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
       body: Column(
@@ -228,6 +280,7 @@ class _CatchScreenState extends State<CatchScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: Text(c.note!),
                   ),
+                if (!c.extras.isEmpty) _JournalCard(c.extras),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
                   child: Row(
@@ -276,6 +329,7 @@ class _CatchScreenState extends State<CatchScreen> {
                     _CommentTile(
                       comment: k,
                       canDelete: me != null && (k.authorId == me.id || isMine),
+                      canReport: me != null && k.authorId != me.id,
                       onDelete: () => _deleteComment(k),
                     ),
                 const SizedBox(height: 16),
@@ -323,14 +377,60 @@ class _CatchScreenState extends State<CatchScreen> {
   }
 }
 
+/// Údaje z denníka: nástraha, montáž, hĺbka, pustená a počasie.
+class _JournalCard extends StatelessWidget {
+  const _JournalCard(this.e);
+  final CatchExtras e;
+
+  @override
+  Widget build(BuildContext context) {
+    final depth = e.depthM?.toStringAsFixed(1).replaceAll('.', ',');
+    final items = <(IconData, String)>[
+      if (e.bait != null) (Icons.set_meal_outlined, e.bait!),
+      if (e.rig != null) (Icons.phishing, e.rig!),
+      if (depth != null) (Icons.water, '$depth m'),
+      if (e.released == true) (Icons.waves, 'Pustená späť'),
+    ];
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (items.isNotEmpty)
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final (icon, text) in items)
+                    Chip(
+                      avatar: Icon(icon, size: 16),
+                      label: Text(text),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                ],
+              ),
+            if (items.isNotEmpty && e.weather != null)
+              const SizedBox(height: 8),
+            if (e.weather != null) WeatherSummary(e.weather!),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CommentTile extends StatelessWidget {
   const _CommentTile({
     required this.comment,
     required this.canDelete,
+    required this.canReport,
     required this.onDelete,
   });
   final Comment comment;
   final bool canDelete;
+  final bool canReport;
   final VoidCallback onDelete;
 
   @override
@@ -340,6 +440,9 @@ class _CommentTile extends StatelessWidget {
       leading: AnglerAvatar(angler: author, radius: 16),
       title: Text(author.name, style: Theme.of(context).textTheme.labelLarge),
       subtitle: Text(comment.body),
+      onLongPress: canReport
+          ? () => showReportDialog(context, commentId: comment.id)
+          : null,
       trailing: canDelete
           ? IconButton(
               tooltip: 'Zmazať komentár',

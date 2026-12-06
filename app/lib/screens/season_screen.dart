@@ -1,0 +1,335 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../app_scope.dart';
+import '../data/stats.dart';
+import '../share/share_card.dart';
+import '../theme.dart';
+import '../widgets/catch_tile.dart';
+import '../widgets/ui.dart';
+import 'add_catch_screen.dart';
+
+const _months = [
+  'január', 'február', 'marec', 'apríl', 'máj', 'jún', //
+  'júl', 'august', 'september', 'október', 'november', 'december',
+];
+
+String _kg(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+
+/// Moja sezóna: osobný prehľad rybára, užitočný aj bez ostatných.
+class SeasonScreen extends StatefulWidget {
+  const SeasonScreen({super.key});
+
+  @override
+  State<SeasonScreen> createState() => _SeasonScreenState();
+}
+
+class _SeasonScreenState extends State<SeasonScreen> {
+  int _year = DateTime.now().year;
+
+  void _addCatch() => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const AddCatchScreen()));
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = AppScope.of(context);
+    final me = repo.currentAngler;
+    if (me == null) return const SizedBox.shrink();
+    final s = seasonStats(repo, me.id, _year);
+    final years = {
+      DateTime.now().year,
+      for (final c in repo.catchesOfAngler(me.id)) c.caughtAt.year,
+    }.toList()..sort((a, b) => b.compareTo(a));
+
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: repo.refresh,
+        edgeOffset: 120,
+        child: CustomScrollView(
+          slivers: [
+            SliverAppBar.large(
+              title: Text('Sezóna $_year'),
+              actions: [
+                if (years.length > 1)
+                  PopupMenuButton<int>(
+                    tooltip: 'Iný rok',
+                    icon: const Icon(Icons.calendar_month),
+                    onSelected: (y) => setState(() => _year = y),
+                    itemBuilder: (_) => [
+                      for (final y in years)
+                        PopupMenuItem(value: y, child: Text('$y')),
+                    ],
+                  ),
+              ],
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+              sliver: SliverList.list(
+                children: [
+                  _Hero(stats: s, name: me.name),
+                  const SizedBox(height: 12),
+                  if (s.catches.isEmpty)
+                    EmptyState(
+                      icon: Icons.phishing,
+                      title: 'Sezóna sa ešte nezačala',
+                      message:
+                          'Pridaj prvý úlovok. Šupina k nemu zapíše počasie, '
+                          'a ak rybu ešte nikto nechytil, pomenuješ ju ty.',
+                      action: FilledButton.icon(
+                        onPressed: _addCatch,
+                        icon: const Icon(Icons.add_a_photo),
+                        label: const Text('Pridať úlovok'),
+                      ),
+                    )
+                  else ...[
+                    Row(
+                      children: [
+                        _Stat(
+                          icon: Icons.set_meal,
+                          value: '${s.catches.length}',
+                          label: 'úlovkov',
+                        ),
+                        _Stat(
+                          icon: Icons.fingerprint,
+                          value: '${s.distinctFish}',
+                          label: 'rôznych rýb',
+                        ),
+                        _Stat(
+                          icon: Icons.edit,
+                          value: '${s.namedFish}',
+                          label: 'pomenovaných',
+                          color: Brand.amber,
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        _Stat(
+                          icon: Icons.replay,
+                          value: '${s.recaptures}',
+                          label: 'znovu chytených',
+                        ),
+                        _Stat(
+                          icon: Icons.scale,
+                          value: _kg(s.totalKg),
+                          label: 'kg spolu',
+                        ),
+                        _Stat(
+                          icon: Icons.waves,
+                          value: '${s.released}',
+                          label: 'pustených',
+                        ),
+                      ],
+                    ),
+                    _Insights(stats: s),
+                    const SectionHeader('Moje úlovky'),
+                    for (final c in s.catches.take(10))
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: CatchTile(c: c),
+                      ),
+                  ],
+                  const SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.group_add),
+                      title: const Text('Pozvi parťáka'),
+                      subtitle: const Text(
+                        'Šupina je lepšia, keď vidíš, kto ešte chytil tvoje ryby.',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => shareInvite(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Hlavná karta: osobný rekord a najbližší cieľ.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.stats, required this.name});
+  final SeasonStats stats;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final pb = stats.personalBest;
+    final best = stats.seasonBest;
+    final toClub = stats.toNextClubKg;
+    return Card(
+      color: Brand.lake,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ahoj, $name',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: Colors.white70,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              best == null
+                  ? 'Tento rok zatiaľ bez úlovku'
+                  : 'Najväčšia ryba sezóny: ${_kg(best.weightKg!)} kg',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            if (pb != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Osobný rekord: ${_kg(pb.weightKg!)} kg',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ],
+            if (stats.nextClub != null) ...[
+              const SizedBox(height: 16),
+              Text(
+                toClub == null || pb == null
+                    ? 'Cieľ: klub ${stats.nextClub} kg'
+                    : 'Ešte ${_kg(toClub)} kg do klubu ${stats.nextClub} kg',
+                style: const TextStyle(
+                  color: Brand.amber,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: ((pb?.weightKg ?? 0) / stats.nextClub!).clamp(0, 1),
+                  minHeight: 8,
+                  color: Brand.amber,
+                  backgroundColor: Colors.white24,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Čo funguje: nástraha, mesiac, počasie.
+class _Insights extends StatelessWidget {
+  const _Insights({required this.stats});
+  final SeasonStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = stats.weather;
+    final rows = <(IconData, String, String)>[
+      if (stats.topBait case (final bait, final n))
+        (Icons.set_meal_outlined, 'Najlepšia nástraha', '$bait ($n×)'),
+      if (stats.bestMonth case (final m, final n))
+        (Icons.event, 'Najlepší mesiac', '${_months[m - 1]} ($n×)'),
+      if (w != null) ...[
+        (
+          Icons.speed,
+          'Tlak pri úlovkoch',
+          '${w.avgPressure.round()} hPa'
+              '${w.trend.isEmpty ? '' : ', najčastejšie ${w.trend}'}',
+        ),
+        (
+          Icons.thermostat,
+          'Priemerná teplota',
+          '${w.avgTemp.toStringAsFixed(0)} °C',
+        ),
+        (Icons.nightlight_round, 'Mesiac', w.moon),
+      ],
+    ];
+    if (rows.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          'Zapisuj nástrahu a nechaj appku zistiť počasie. Po pár úlovkoch '
+          'tu uvidíš, kedy a na čo ti beru.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeader('Kedy a na čo beru'),
+        Card(
+          child: Column(
+            children: [
+              for (final (icon, label, value) in rows)
+                ListTile(
+                  dense: true,
+                  leading: Icon(icon),
+                  title: Text(label),
+                  trailing: Text(
+                    value,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (w != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Z ${w.samples} úlovkov s počasím.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({
+    required this.icon,
+    required this.value,
+    required this.label,
+    this.color,
+  });
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          child: Column(
+            children: [
+              Icon(icon, color: color ?? theme.colorScheme.primary),
+              const SizedBox(height: 6),
+              Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

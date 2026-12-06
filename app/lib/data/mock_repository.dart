@@ -170,6 +170,7 @@ class MockRepository extends SupinaRepository {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   }) async {
     final c = Catch(
       id: _id('c'),
@@ -181,6 +182,7 @@ class MockRepository extends SupinaRepository {
       weightKg: weightKg,
       lengthCm: lengthCm,
       note: note,
+      extras: extras,
     );
     catchCache[c.id] = c;
     notifyListeners();
@@ -197,6 +199,7 @@ class MockRepository extends SupinaRepository {
     double? weightKg,
     double? lengthCm,
     String? note,
+    CatchExtras extras = const CatchExtras(),
   }) async {
     final f = Fish(
       id: _id('f'),
@@ -213,6 +216,7 @@ class MockRepository extends SupinaRepository {
       weightKg: weightKg,
       lengthCm: lengthCm,
       note: note,
+      extras: extras,
     );
     return f;
   }
@@ -240,7 +244,9 @@ class MockRepository extends SupinaRepository {
 
   @override
   Future<List<Comment>> loadComments(String catchId) async =>
-      _comments.where((c) => c.catchId == catchId).toList()
+      _comments
+          .where((c) => c.catchId == catchId && !isBlocked(c.authorId))
+          .toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
   @override
@@ -273,6 +279,77 @@ class MockRepository extends SupinaRepository {
       name: name ?? me.name,
       avatarUrl: avatarLocalPath ?? me.avatarUrl,
     );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> updateCatch(
+    String catchId, {
+    double? weightKg,
+    double? lengthCm,
+    String? note,
+    required CatchExtras extras,
+  }) async {
+    final c = catchCache[catchId]!;
+    catchCache[catchId] = c.copyWith(
+      weightKg: weightKg,
+      lengthCm: lengthCm,
+      note: note,
+      extras: extras,
+      clearWeight: weightKg == null,
+      clearLength: lengthCm == null,
+      clearNote: note == null,
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> renameFish(String fishId, String name) async {
+    final f = fishCache[fishId]!;
+    if (!canRename(f)) {
+      throw StateError('Rybu môže premenovať len ten, kto ju pomenoval.');
+    }
+    fishCache[fishId] = Fish(
+      id: f.id,
+      waterId: f.waterId,
+      species: f.species,
+      name: name,
+      namedById: f.namedById,
+    );
+    notifyListeners();
+  }
+
+  /// Nahlásenia (v deme len v pamäti, na kontrolu v testoch).
+  final reports = <String>[];
+
+  @override
+  Future<void> report({
+    String? catchId,
+    String? commentId,
+    String? anglerId,
+    required String reason,
+  }) async {
+    reports.add('${catchId ?? commentId ?? anglerId}: $reason');
+  }
+
+  @override
+  Future<void> setBlocked(String anglerId, bool blocked) async {
+    blocked ? blockedCache.add(anglerId) : blockedCache.remove(anglerId);
+    notifyListeners();
+  }
+
+  @override
+  Future<void> deleteAccount() async {
+    final me = _current!.id;
+    for (final id
+        in catchCache.values
+            .where((c) => c.anglerId == me)
+            .map((c) => c.id)
+            .toList()) {
+      removeCatchFromCache(id);
+    }
+    anglerCache.remove(me);
+    _current = null;
     notifyListeners();
   }
 }

@@ -81,6 +81,7 @@ class Catch {
     this.lengthCm,
     this.photoPath,
     this.note,
+    this.extras = const CatchExtras(),
   });
   final String id;
   final String fishId;
@@ -93,6 +94,156 @@ class Catch {
   /// Lokálna cesta k fotke alebo jej URL na serveri.
   final String? photoPath;
   final String? note;
+  final CatchExtras extras;
+
+  Catch copyWith({
+    double? weightKg,
+    double? lengthCm,
+    String? note,
+    CatchExtras? extras,
+    bool clearWeight = false,
+    bool clearLength = false,
+    bool clearNote = false,
+  }) => Catch(
+    id: id,
+    fishId: fishId,
+    anglerId: anglerId,
+    caughtAt: caughtAt,
+    side: side,
+    weightKg: clearWeight ? null : (weightKg ?? this.weightKg),
+    lengthCm: clearLength ? null : (lengthCm ?? this.lengthCm),
+    photoPath: photoPath,
+    note: clearNote ? null : (note ?? this.note),
+    extras: extras ?? this.extras,
+  );
+}
+
+/// Voliteľné údaje rybárskeho denníka k úlovku.
+class CatchExtras {
+  const CatchExtras({
+    this.bait,
+    this.rig,
+    this.depthM,
+    this.released,
+    this.weather,
+  });
+
+  /// Nástraha (boilie, kukurica, pelety…).
+  final String? bait;
+
+  /// Montáž (method feeder, chod, PVA…).
+  final String? rig;
+  final double? depthM;
+
+  /// Ryba pustená späť do vody.
+  final bool? released;
+  final Weather? weather;
+
+  bool get isEmpty =>
+      bait == null &&
+      rig == null &&
+      depthM == null &&
+      released == null &&
+      weather == null;
+
+  Map<String, dynamic> toRow() => {
+    'bait': bait,
+    'rig': rig,
+    'depth_m': depthM,
+    'released': released,
+    'weather': weather?.toJson(),
+  };
+
+  factory CatchExtras.fromRow(Map<String, dynamic> r) => CatchExtras(
+    bait: r['bait'] as String?,
+    rig: r['rig'] as String?,
+    depthM: (r['depth_m'] as num?)?.toDouble(),
+    released: r['released'] as bool?,
+    weather: r['weather'] is Map
+        ? Weather.fromJson((r['weather'] as Map).cast<String, dynamic>())
+        : null,
+  );
+}
+
+/// Počasie v čase úlovku (Open-Meteo). Poloha sa neukladá.
+class Weather {
+  const Weather({
+    required this.tempC,
+    required this.pressureHpa,
+    this.pressureTrend,
+    this.windKmh,
+    this.windDirDeg,
+    this.cloudPct,
+    required this.moonPhase,
+  });
+
+  final double tempC;
+  final double pressureHpa;
+
+  /// Zmena tlaku za posledné 3 hodiny (hPa); kaprári to sledujú.
+  final double? pressureTrend;
+  final double? windKmh;
+  final double? windDirDeg;
+  final double? cloudPct;
+
+  /// Fáza mesiaca 0–1 (0 = nov, 0,5 = spln).
+  final double moonPhase;
+
+  Map<String, dynamic> toJson() => {
+    'temp_c': tempC,
+    'pressure_hpa': pressureHpa,
+    'pressure_trend': pressureTrend,
+    'wind_kmh': windKmh,
+    'wind_dir_deg': windDirDeg,
+    'cloud_pct': cloudPct,
+    'moon_phase': moonPhase,
+  };
+
+  factory Weather.fromJson(Map<String, dynamic> j) {
+    double? d(String k) => (j[k] as num?)?.toDouble();
+    return Weather(
+      tempC: d('temp_c') ?? 0,
+      pressureHpa: d('pressure_hpa') ?? 0,
+      pressureTrend: d('pressure_trend'),
+      windKmh: d('wind_kmh'),
+      windDirDeg: d('wind_dir_deg'),
+      cloudPct: d('cloud_pct'),
+      moonPhase: d('moon_phase') ?? 0,
+    );
+  }
+
+  String get moonLabel => switch (moonPhase) {
+    < 0.03 || >= 0.97 => 'Nov',
+    < 0.22 => 'Dorastá',
+    < 0.28 => 'Prvá štvrť',
+    < 0.47 => 'Dorastá',
+    < 0.53 => 'Spln',
+    < 0.72 => 'Cúva',
+    < 0.78 => 'Posledná štvrť',
+    _ => 'Cúva',
+  };
+
+  String get pressureTrendLabel => switch (pressureTrend) {
+    null => '',
+    < -1 => 'klesá',
+    > 1 => 'stúpa',
+    _ => 'stály',
+  };
+
+  String get windDirLabel {
+    if (windDirDeg == null) return '';
+    const dirs = ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'];
+    return dirs[((windDirDeg! % 360) / 45).round() % 8];
+  }
+}
+
+/// Fáza mesiaca 0–1 pre dátum (synodický mesiac od známeho novu).
+double moonPhaseOf(DateTime t) {
+  const synodic = 29.530588853;
+  final ref = DateTime.utc(2000, 1, 6, 18, 14);
+  final days = t.toUtc().difference(ref).inSeconds / 86400;
+  final p = (days / synodic) % 1;
+  return p < 0 ? p + 1 : p;
 }
 
 class Comment {
