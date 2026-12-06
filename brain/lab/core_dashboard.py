@@ -64,6 +64,26 @@ def render():
         d.metric("Priemer zhôd",f"{grow.score.mean():.1f}")
         st.subheader("Identity network")
         graph(grow)
+        if report.get("similarities"):
+            st.subheader("Cross-identity similarity / measured")
+            pairs=pd.DataFrame(report["similarities"])
+            pairs=pairs[pairs.roi==zone]
+            if not pairs.empty:
+                nodes=sorted(set(pairs.a)|set(pairs.b))
+                reverse=pairs.rename(columns={"a":"b","b":"a"})
+                matrix=pd.concat([pairs,reverse],ignore_index=True)
+                heat=alt.Chart(matrix).mark_rect().encode(x=alt.X("a:N",sort=nodes,title="Identita A",axis=alt.Axis(labels=False,ticks=False)),y=alt.Y("b:N",sort=nodes,title="Identita B",axis=alt.Axis(labels=False,ticks=False)),color=alt.Color("score:Q",scale=alt.Scale(scheme="viridis"),title="Overené body"),tooltip=["a:N","b:N","score:Q"]).properties(height=340)
+                st.altair_chart(heat,use_container_width=True)
+                st.caption("Meraná geometrická podobnosť medzi rôznymi referenčnými jedincami. Diagonála nie je vypočítaná.")
+                st.dataframe(pairs.nlargest(10,"score")[["a","b","score"]],hide_index=True)
+                st.caption("Najpodobnejšie rôzne identity — kandidáti na analýzu rizika zámeny.")
+        if "unknown_score" in grow:
+            st.subheader("Decision intelligence")
+            sample=grow[["score","unknown_score"]].rename(columns={"score":"Najlepšia zhoda","unknown_score":"Najlepšia cudzia zhoda"})
+            dist=sample.melt(var_name="Typ",value_name="Body")
+            hist=alt.Chart(dist).mark_bar(opacity=.65).encode(x=alt.X("Body:Q",bin=alt.Bin(maxbins=30)),y="count():Q",color=alt.Color("Typ:N",scale=alt.Scale(range=[TEAL,"#ff786c"]))).properties(height=230)
+            st.altair_chart(hist,use_container_width=True)
+            st.caption("Rozdelenie najlepších a cudzích zhôd v publikovanom experimente; skóre nie je pravdepodobnosť.")
         st.subheader("Scale vision / geometric evidence")
         if report.get("example") and zone=="ROI1":
             e=report["example"]
