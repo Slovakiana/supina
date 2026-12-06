@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/weather.dart';
 import '../widgets/journal.dart';
 import '../widgets/ui.dart';
 
@@ -21,6 +22,34 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
   bool _init = false;
   bool _private = false;
   bool _saving = false;
+  bool _weatherBusy = false;
+  DateTime? _caughtAt;
+
+  /// Počasie sa dá dohľadať najviac 90 dní dozadu.
+  bool get _canBackfill =>
+      _caughtAt != null &&
+      DateTime.now().difference(_caughtAt!) < const Duration(days: 90);
+
+  /// Počasie pre úlovok bez neho: miesto podľa telefónu (rybár je zvyčajne
+  /// ešte pri vode alebo blízko), čas podľa úlovku.
+  Future<void> _backfillWeather() async {
+    setState(() => _weatherBusy = true);
+    const svc = WeatherService();
+    final place = (await svc.currentWithPlace()).place;
+    final w = place == null ? null : await svc.at(place, _caughtAt!);
+    if (!mounted) return;
+    setState(() {
+      _weatherBusy = false;
+      if (w != null) _journal.weather = w;
+    });
+    if (w == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Počasie sa nepodarilo zistiť (poloha alebo signál).'),
+        ),
+      );
+    }
+  }
 
   static String _fmt(double? v, int d) =>
       v == null ? '' : v.toStringAsFixed(d).replaceAll('.', ',');
@@ -36,6 +65,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     _note = TextEditingController(text: c.note ?? '');
     _journal = JournalController(c.extras);
     _private = c.isPrivate;
+    _caughtAt = c.caughtAt;
   }
 
   @override
@@ -145,8 +175,32 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
           if (weather != null) ...[
             WeatherSummary(weather),
             const SizedBox(height: 12),
+          ] else if (_canBackfill) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _weatherBusy ? null : _backfillWeather,
+                icon: _weatherBusy
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.cloud_download_outlined),
+                label: const Text('Doplniť počasie z času úlovku'),
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
           JournalFields(controller: _journal),
+          const SectionHeader('Starostlivosť o rybu'),
+          if (_journal.outOfWaterS case final s?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text(
+                'Mimo vody ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
+              ),
+            ),
+          FishCareFields(controller: _journal),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: Icon(_private ? Icons.lock : Icons.public),

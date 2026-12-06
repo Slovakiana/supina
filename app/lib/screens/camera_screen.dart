@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/fish_shape.dart';
@@ -29,6 +33,17 @@ class _CameraScreenState extends State<CameraScreen>
   bool _taking = false;
   late FishSide _side = widget.initialSide;
   FlashMode _flash = FlashMode.off;
+
+  /// Rybár zakázal foťák: ponúknuť nastavenia telefónu.
+  bool _denied = false;
+
+  /// Nočný režim: červené ovládanie, neoslepí oči ani parťákov.
+  bool _night = false;
+
+  /// Samospúšť v sekundách (0 = hneď) a zostávajúce odpočítavanie.
+  int _delay = 0;
+  int? _countdown;
+  Timer? _timer;
 
   @override
   void initState() {
@@ -67,12 +82,17 @@ class _CameraScreenState extends State<CameraScreen>
       }
       setState(() => _controller = controller);
     } on CameraException catch (e) {
+      _denied = e.code.contains('Access');
       setState(
         () => _error = e.code.contains('Access')
             ? 'Appka nemá povolenie používať fotoaparát. '
                   'Povoľ ho v nastaveniach telefónu.'
             : 'Fotoaparát sa nepodarilo spustiť (${e.code}).',
       );
+    } on Exception catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Fotoaparát sa nepodarilo spustiť ($e).');
+      }
     } finally {
       _starting = false;
     }
@@ -88,6 +108,11 @@ class _CameraScreenState extends State<CameraScreen>
       c.dispose();
       if (mounted) setState(() {});
     } else if (state == AppLifecycleState.resumed && c == null && !_starting) {
+      // Aj po návrate z nastavení, kde rybár foťák povolil.
+      setState(() {
+        _error = null;
+        _denied = false;
+      });
       _init();
     }
   }
@@ -95,8 +120,46 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
     _controller?.dispose();
     super.dispose();
+  }
+
+  /// Spúšť: hneď, alebo po odpočítaní (ruky držia rybu).
+  void _shoot() {
+    if (_countdown != null) {
+      // Druhé stlačenie odpočítavanie zruší.
+      _timer?.cancel();
+      setState(() => _countdown = null);
+      return;
+    }
+    if (_delay == 0) {
+      _take();
+      return;
+    }
+    setState(() => _countdown = _delay);
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      final left = (_countdown ?? 1) - 1;
+      if (left <= 0) {
+        t.cancel();
+        setState(() => _countdown = null);
+        _take();
+      } else {
+        HapticFeedback.selectionClick();
+        setState(() => _countdown = left);
+      }
+    });
+  }
+
+  /// Tlačidlá hlasitosti fungujú ako spúšť (mokré ruky, rukavice).
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    final volume =
+        e.logicalKey == LogicalKeyboardKey.audioVolumeUp ||
+        e.logicalKey == LogicalKeyboardKey.audioVolumeDown;
+    if (!volume) return KeyEventResult.ignored;
+    if (e is KeyDownEvent) _shoot();
+    return KeyEventResult.handled;
   }
 
   Future<void> _take() async {
@@ -124,67 +187,139 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     final c = _controller;
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
+    final ink = _night ? nightRed : Colors.white;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: Scaffold(
         backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: const Text('Odfoť rybu'),
-        actions: [
-          if (c != null)
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: ink,
+          title: const Text('Odfoť rybu'),
+          actions: [
             IconButton(
-              tooltip: 'Svetlo',
-              icon: Icon(
-                _flash == FlashMode.off ? Icons.flash_off : Icons.flash_on,
-              ),
-              onPressed: _toggleFlash,
+              tooltip: _night ? 'Vypnúť nočný režim' : 'Nočný režim',
+              isSelected: _night,
+              icon: const Icon(Icons.dark_mode_outlined),
+              selectedIcon: const Icon(Icons.dark_mode),
+              onPressed: () => setState(() => _night = !_night),
             ),
-        ],
-      ),
-      body: _error != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Colors.white),
-                  textAlign: TextAlign.center,
-                ),
+            IconButton(
+              tooltip: _delay == 0 ? 'Samospúšť' : 'Samospúšť $_delay s',
+              icon: Icon(switch (_delay) {
+                3 => Icons.timer_3,
+                10 => Icons.timer_10,
+                _ => Icons.timer_off_outlined,
+              }),
+              onPressed: () => setState(
+                () => _delay = switch (_delay) {
+                  0 => 3,
+                  3 => 10,
+                  _ => 0,
+                },
               ),
-            )
-          : c == null
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: CameraPreview(
-                      c,
-                      child: FishFrameOverlay(headLeft: _side == FishSide.left),
-                    ),
+            ),
+            if (c != null)
+              IconButton(
+                tooltip: 'Svetlo',
+                icon: Icon(
+                  _flash == FlashMode.off ? Icons.flash_off : Icons.flash_on,
+                ),
+                onPressed: _toggleFlash,
+              ),
+          ],
+        ),
+        body: _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.white),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (_denied) ...[
+                        const SizedBox(height: 16),
+                        FilledButton.tonal(
+                          onPressed: () => Geolocator.openAppSettings(),
+                          child: const Text('Otvoriť nastavenia'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                _Controls(
-                  side: _side,
-                  taking: _taking,
-                  onSide: (s) => setState(() => _side = s),
-                  onShoot: _take,
-                ),
-              ],
-            ),
+              )
+            : c == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: CameraPreview(
+                        c,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            FishFrameOverlay(
+                              headLeft: _side == FishSide.left,
+                              color: ink,
+                            ),
+                            if (_countdown case final n?)
+                              Center(
+                                child: Text(
+                                  '$n',
+                                  style: TextStyle(
+                                    color: ink,
+                                    fontSize: 120,
+                                    fontWeight: FontWeight.w300,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  _Controls(
+                    side: _side,
+                    taking: _taking,
+                    counting: _countdown != null,
+                    ink: ink,
+                    sideLight: _night || _flash != FlashMode.off,
+                    onSide: (s) => setState(() => _side = s),
+                    onShoot: _shoot,
+                  ),
+                ],
+              ),
+      ),
     );
   }
 }
+
+/// Tlmená červená pre nočný režim (nezničí videnie v tme).
+const nightRed = Color(0xFFD32F2F);
 
 class _Controls extends StatelessWidget {
   const _Controls({
     required this.side,
     required this.taking,
+    required this.counting,
+    required this.ink,
+    required this.sideLight,
     required this.onSide,
     required this.onShoot,
   });
   final FishSide side;
   final bool taking;
+  final bool counting;
+  final Color ink;
+
+  /// Svieti sa (noc alebo svetlo): poradiť svietiť z boku.
+  final bool sideLight;
   final ValueChanged<FishSide> onSide;
   final VoidCallback onShoot;
 
@@ -197,18 +332,22 @@ class _Controls extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Zarovnaj celú rybu do obrysu, foť kolmo zboku.\n'
-              'Pre veľkú rybu otoč telefón na šírku.',
+            Text(
+              sideLight
+                  ? 'Čelovku drž z boku, nie pri telefóne: šupiny potom '
+                        'neodrážajú a vzor je lepšie vidieť.'
+                  : 'Zarovnaj celú rybu do obrysu, foť kolmo zboku.\n'
+                        'Spúšť je aj na tlačidle hlasitosti.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: ink.withValues(alpha: 0.75)),
             ),
             const SizedBox(height: 12),
             SegmentedButton<FishSide>(
               style: SegmentedButton.styleFrom(
-                foregroundColor: Colors.white,
+                foregroundColor: ink,
                 selectedForegroundColor: Colors.black,
-                selectedBackgroundColor: Colors.white,
+                selectedBackgroundColor: ink,
+                side: BorderSide(color: ink.withValues(alpha: 0.5)),
               ),
               segments: const [
                 ButtonSegment(
@@ -231,13 +370,17 @@ class _Controls extends StatelessWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   shape: const CircleBorder(),
-                  backgroundColor: Colors.white,
+                  backgroundColor: ink,
                   foregroundColor: Colors.black,
                 ),
                 onPressed: taking ? null : onShoot,
                 child: taking
                     ? const CircularProgressIndicator()
-                    : const Icon(Icons.camera_alt, size: 32),
+                    : Icon(
+                        counting ? Icons.close : Icons.camera_alt,
+                        size: 32,
+                        semanticLabel: counting ? 'Zrušiť' : 'Odfotiť',
+                      ),
               ),
             ),
           ],
@@ -249,17 +392,25 @@ class _Controls extends StatelessWidget {
 
 /// Polopriehľadná maska s obrysom ryby uprostred náhľadu.
 class FishFrameOverlay extends StatelessWidget {
-  const FishFrameOverlay({super.key, required this.headLeft});
+  const FishFrameOverlay({
+    super.key,
+    required this.headLeft,
+    this.color = Colors.white,
+  });
   final bool headLeft;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _FishFramePainter(headLeft), size: Size.infinite);
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _FishFramePainter(headLeft, color),
+    size: Size.infinite,
+  );
 }
 
 class _FishFramePainter extends CustomPainter {
-  _FishFramePainter(this.headLeft);
+  _FishFramePainter(this.headLeft, this.color);
   final bool headLeft;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -297,7 +448,7 @@ class _FishFramePainter extends CustomPainter {
     canvas.drawPath(
       fish,
       Paint()
-        ..color = Colors.white
+        ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3,
     );
@@ -306,10 +457,11 @@ class _FishFramePainter extends CustomPainter {
     canvas.drawCircle(
       Offset(eyeX, top + h * 0.42),
       h * 0.035,
-      Paint()..color = Colors.white,
+      Paint()..color = color,
     );
   }
 
   @override
-  bool shouldRepaint(_FishFramePainter old) => old.headLeft != headLeft;
+  bool shouldRepaint(_FishFramePainter old) =>
+      old.headLeft != headLeft || old.color != color;
 }

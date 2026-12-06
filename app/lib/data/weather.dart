@@ -6,6 +6,17 @@ import 'package:http/http.dart' as http;
 
 import '../models.dart';
 
+/// Približné miesto úlovku (2 desatinné miesta, ~1 km). Len v telefóne.
+class Place {
+  const Place(this.lat, this.lon);
+  factory Place.coarse(double lat, double lon) => Place(
+    double.parse(lat.toStringAsFixed(2)),
+    double.parse(lon.toStringAsFixed(2)),
+  );
+  final double lat;
+  final double lon;
+}
+
 /// Počasie k úlovku z Open-Meteo (zadarmo, bez kľúča).
 ///
 /// Poloha sa zistí len približne (do ~1 km), použije sa iba na dopyt
@@ -13,15 +24,91 @@ import '../models.dart';
 class WeatherService {
   const WeatherService();
 
-  Future<Weather?> current() async {
+  Future<Weather?> current() async => (await currentWithPlace()).weather;
+
+  /// Počasie aj približné miesto (~1 km). Miesto sa hodí, keď nie je
+  /// signál: GPS funguje aj bez neho a počasie sa doplní neskôr.
+  /// Miesto ostáva len v telefóne, na server sa neposiela.
+  Future<({Weather? weather, Place? place})> currentWithPlace() async {
+    Place? place;
     try {
       final pos = await _position();
-      if (pos == null) return null;
-      return await fetch(pos.latitude, pos.longitude, DateTime.now());
+      if (pos == null) return (weather: null, place: null);
+      place = Place.coarse(pos.latitude, pos.longitude);
+      return (
+        weather: await fetch(place.lat, place.lon, DateTime.now()),
+        place: place,
+      );
     } on Exception catch (e) {
       debugPrint('počasie: $e');
-      return null;
+      return (weather: null, place: place);
     }
+  }
+
+  /// Počasie v minulosti (úlovok uložený bez signálu).
+  /// Open-Meteo vracia hodinové hodnoty; vyberie sa hodina úlovku.
+  Future<Weather?> at(Place place, DateTime when) async {
+    final age = DateTime.now().difference(when);
+    if (age.isNegative || age > const Duration(days: 90)) return null;
+    final res = await http
+        .get(pastUrl(place, when))
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode != 200) return null;
+    return parseHourly(jsonDecode(res.body) as Map<String, dynamic>, when);
+  }
+
+  static Uri pastUrl(Place p, DateTime when) {
+    final days = DateTime.now().difference(when).inDays + 1;
+    return Uri.https('api.open-meteo.com', '/v1/forecast', {
+      'latitude': p.lat.toStringAsFixed(2),
+      'longitude': p.lon.toStringAsFixed(2),
+      'hourly':
+          'temperature_2m,pressure_msl,wind_speed_10m,'
+          'wind_direction_10m,cloud_cover',
+      'past_days': '${days.clamp(1, 92)}',
+      'forecast_days': '1',
+      'timezone': 'UTC',
+    });
+  }
+
+  static Weather? parseHourly(Map<String, dynamic> j, DateTime when) {
+    final h = j['hourly'] as Map<String, dynamic>?;
+    final times = (h?['time'] as List?)?.cast<String>();
+    if (h == null || times == null || times.isEmpty) return null;
+    final target = when.toUtc();
+    var best = 0;
+    var bestDiff = 1 << 62;
+    for (var i = 0; i < times.length; i++) {
+      final t = DateTime.parse('${times[i]}Z');
+      final diff = t.difference(target).inMinutes.abs();
+      if (diff < bestDiff) {
+        best = i;
+        bestDiff = diff;
+      }
+    }
+    if (bestDiff > 90) return null;
+    double? v(String k, [int? i]) {
+      final list = h[k] as List?;
+      final idx = i ?? best;
+      if (list == null || idx < 0 || idx >= list.length) return null;
+      return (list[idx] as num?)?.toDouble();
+    }
+
+    final temp = v('temperature_2m');
+    final pressure = v('pressure_msl');
+    if (temp == null || pressure == null) return null;
+    final before = v('pressure_msl', best - 3);
+    return Weather(
+      tempC: temp,
+      pressureHpa: pressure,
+      pressureTrend: before == null
+          ? null
+          : double.parse((pressure - before).toStringAsFixed(1)),
+      windKmh: v('wind_speed_10m'),
+      windDirDeg: v('wind_direction_10m'),
+      cloudPct: v('cloud_cover'),
+      moonPhase: moonPhaseOf(when),
+    );
   }
 
   Future<Position?> _position() async {

@@ -276,8 +276,21 @@ void main() {
     expect(find.text('Upraviť profil'), findsOneWidget);
     await open(find.text('Zrušiť'));
     await open(find.text('Úlovky'));
-    await open(find.text('Úlovok')); // nový úlovok
+    // Nový úlovok: hlavné tlačidlo rovno otvorí foťák. Stopky „mimo vody“
+    // bežia, preto pump namiesto pumpAndSettle.
+    await tester.tap(find.text('Úlovok'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Odfoť rybu'), findsOneWidget);
+    await tester.pageBack();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('Rozpoznať rybu'), findsOneWidget);
+    expect(find.textContaining('Mimo vody'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox()); // zastaví stopky
   });
 
   testWidgets('Šupina Art: náhľad, štýly a pozadia', (tester) async {

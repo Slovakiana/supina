@@ -5,6 +5,7 @@ import 'package:image/image.dart' as img;
 import 'package:supina/data/mock_repository.dart';
 import 'package:supina/data/offline_queue.dart';
 import 'package:supina/data/photo_upload.dart';
+import 'package:supina/data/weather.dart';
 import 'package:supina/models.dart';
 
 void main() {
@@ -112,5 +113,74 @@ void main() {
   test('neznáma chyba nie je výpadok siete', () {
     expect(isNetworkError(const SocketException('x')), isTrue);
     expect(isNetworkError(StateError('kontrola zlyhala')), isFalse);
+  });
+
+  test('počasie sa doplní pri odoslaní úlovku bez signálu', () async {
+    final repo = MockRepository()..pendingStore = MemoryPendingStore();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    DateTime? asked;
+    repo.weatherAt = (place, when) async {
+      asked = when;
+      expect(place.lat, 48.15);
+      return const Weather(tempC: 12, pressureHpa: 1018, moonPhase: 0.5);
+    };
+    final caught = DateTime.now().subtract(const Duration(hours: 5));
+    await repo.enqueue(
+      PendingCatch(
+        id: newId(),
+        caughtAt: caught,
+        photoPath: '/tmp/x.jpg',
+        waterId: 'w1',
+        species: 'Kapor lysec',
+        side: FishSide.left,
+        fishId: 'f1',
+        place: Place.coarse(48.1489, 17.1077),
+        extras: const CatchExtras(
+          released: true,
+          details: {'out_of_water_s': 75, 'treated': true},
+        ),
+      ),
+    );
+    expect(await repo.syncPending(), 1);
+    expect(asked, caught);
+    final c = repo.catchesOfFish('f1').first;
+    expect(c.extras.weather?.pressureHpa, 1018);
+    expect(c.extras.outOfWaterS, 75);
+    expect(c.extras.treated, isTrue);
+    repo.dispose();
+  });
+
+  test('miesto a starostlivosť prežijú uloženie fronty', () {
+    final p = PendingCatch(
+      id: 'a',
+      caughtAt: DateTime(2026, 6, 1),
+      photoPath: '/tmp/x.jpg',
+      waterId: 'w1',
+      species: 'Amur',
+      side: FishSide.left,
+      fishId: 'f1',
+      place: const Place(48.15, 17.11),
+      extras: const CatchExtras(details: {'injury': 'natrhnutá pera'}),
+    );
+    final back = PendingCatch.fromJson(p.toJson());
+    expect(back.place?.lon, 17.11);
+    expect(back.extras.injury, 'natrhnutá pera');
+  });
+
+  test('počasie z hodinových údajov: najbližšia hodina a trend tlaku', () {
+    final j = {
+      'hourly': {
+        'time': [
+          for (var h = 0; h < 6; h++) '2026-06-01T${'$h'.padLeft(2, '0')}:00',
+        ],
+        'temperature_2m': [10, 11, 12, 13, 14, 15],
+        'pressure_msl': [1010, 1011, 1012, 1013, 1014, 1016],
+        'wind_speed_10m': [5, 5, 5, 5, 5, 5],
+      },
+    };
+    final w = WeatherService.parseHourly(j, DateTime.utc(2026, 6, 1, 4, 20))!;
+    expect(w.tempC, 14);
+    expect(w.pressureTrend, 3); // 1014 − 1011
+    expect(WeatherService.parseHourly(j, DateTime.utc(2026, 6, 2, 12)), isNull);
   });
 }

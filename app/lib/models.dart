@@ -132,6 +132,7 @@ class CatchExtras {
     this.depthM,
     this.released,
     this.weather,
+    this.details = const {},
   });
 
   /// Nástraha (boilie, kukurica, pelety…).
@@ -145,12 +146,36 @@ class CatchExtras {
   final bool? released;
   final Weather? weather;
 
+  /// Ďalšie údaje (stĺpec `details`): starostlivosť o rybu a bohatší
+  /// denník. Neznáme kľúče sa zachovajú.
+  final Map<String, dynamic> details;
+
+  /// Koľko sekúnd bola ryba mimo vody.
+  int? get outOfWaterS => (details['out_of_water_s'] as num?)?.toInt();
+
+  /// Rany ošetrené dezinfekciou.
+  bool? get treated => details['treated'] as bool?;
+
+  /// Poznámka o zranení (staré rany, poškodené pery…).
+  String? get injury => details['injury'] as String?;
+
   bool get isEmpty =>
       bait == null &&
       rig == null &&
       depthM == null &&
       released == null &&
-      weather == null;
+      weather == null &&
+      details.isEmpty;
+
+  CatchExtras copyWith({Weather? weather, Map<String, dynamic>? details}) =>
+      CatchExtras(
+        bait: bait,
+        rig: rig,
+        depthM: depthM,
+        released: released,
+        weather: weather ?? this.weather,
+        details: details ?? this.details,
+      );
 
   Map<String, dynamic> toRow() => {
     'bait': bait,
@@ -158,6 +183,7 @@ class CatchExtras {
     'depth_m': depthM,
     'released': released,
     'weather': weather?.toJson(),
+    'details': details,
   };
 
   factory CatchExtras.fromRow(Map<String, dynamic> r) => CatchExtras(
@@ -168,6 +194,9 @@ class CatchExtras {
     weather: r['weather'] is Map
         ? Weather.fromJson((r['weather'] as Map).cast<String, dynamic>())
         : null,
+    details: r['details'] is Map
+        ? (r['details'] as Map).cast<String, dynamic>()
+        : const {},
   );
 }
 

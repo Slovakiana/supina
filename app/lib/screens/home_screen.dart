@@ -40,9 +40,11 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.of(
-          context,
-        ).push(MaterialPageRoute<void>(builder: (_) => const AddCatchScreen())),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const AddCatchScreen(startCamera: true),
+          ),
+        ),
         icon: const Icon(Icons.add_a_photo),
         label: const Text('Úlovok'),
       ),

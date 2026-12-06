@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../models.dart';
+import 'weather.dart';
 
 /// Úlovok uložený v telefóne, kým nie je signál.
 class PendingCatch {
@@ -23,6 +24,7 @@ class PendingCatch {
     this.note,
     this.extras = const CatchExtras(),
     this.isPrivate = false,
+    this.place,
     this.error,
   }) : assert((fishId == null) != (newFishName == null));
 
@@ -42,28 +44,36 @@ class PendingCatch {
   final CatchExtras extras;
   final bool isPrivate;
 
+  /// Približné miesto na dodatočné zistenie počasia. Neodosiela sa.
+  final Place? place;
+
   /// Prečo sa úlovok nepodarilo odoslať (nie kvôli signálu).
   final String? error;
 
   bool get isNewFish => newFishName != null;
 
-  PendingCatch copyWith({String? id, String? photoPath, String? error}) =>
-      PendingCatch(
-        id: id ?? this.id,
-        caughtAt: caughtAt,
-        photoPath: photoPath ?? this.photoPath,
-        waterId: waterId,
-        species: species,
-        side: side,
-        fishId: fishId,
-        newFishName: newFishName,
-        weightKg: weightKg,
-        lengthCm: lengthCm,
-        note: note,
-        extras: extras,
-        isPrivate: isPrivate,
-        error: error,
-      );
+  PendingCatch copyWith({
+    String? id,
+    String? photoPath,
+    String? error,
+    CatchExtras? extras,
+  }) => PendingCatch(
+    id: id ?? this.id,
+    caughtAt: caughtAt,
+    photoPath: photoPath ?? this.photoPath,
+    waterId: waterId,
+    species: species,
+    side: side,
+    fishId: fishId,
+    newFishName: newFishName,
+    weightKg: weightKg,
+    lengthCm: lengthCm,
+    note: note,
+    extras: extras ?? this.extras,
+    isPrivate: isPrivate,
+    place: place,
+    error: error,
+  );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -79,6 +89,7 @@ class PendingCatch {
     'note': note,
     'extras': extras.toRow(),
     'private': isPrivate,
+    if (place case final p?) 'place': [p.lat, p.lon],
     'error': error,
   };
 
@@ -98,6 +109,10 @@ class PendingCatch {
       (j['extras'] as Map?)?.cast<String, dynamic>() ?? const {},
     ),
     isPrivate: j['private'] as bool? ?? false,
+    place: switch (j['place']) {
+      [final num lat, final num lon] => Place(lat.toDouble(), lon.toDouble()),
+      _ => null,
+    },
     error: j['error'] as String?,
   );
 }

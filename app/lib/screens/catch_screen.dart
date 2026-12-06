@@ -391,6 +391,13 @@ class _JournalCard extends StatelessWidget {
       if (e.rig != null) (Icons.phishing, e.rig!),
       if (depth != null) (Icons.water, '$depth m'),
       if (e.released == true) (Icons.waves, 'Pustená späť'),
+      if (e.outOfWaterS case final s?)
+        (
+          Icons.timer_outlined,
+          'Mimo vody ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
+        ),
+      if (e.treated == true) (Icons.healing, 'Ošetrená'),
+      if (e.injury case final i?) (Icons.medical_information_outlined, i),
     ];
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
@@ -10,14 +12,24 @@ class JournalController {
       depth = TextEditingController(
         text: e.depthM == null ? '' : _fmt(e.depthM!),
       ),
+      injury = TextEditingController(text: e.injury ?? ''),
       released = e.released,
+      treated = e.treated,
+      outOfWaterS = e.outOfWaterS,
+      _details = e.details,
       weather = e.weather;
 
   final TextEditingController bait;
   final TextEditingController rig;
   final TextEditingController depth;
+  final TextEditingController injury;
   bool? released;
+  bool? treated;
+  int? outOfWaterS;
   Weather? weather;
+
+  /// Pôvodné ďalšie údaje (aby sa neznáme kľúče pri úprave nestratili).
+  final Map<String, dynamic> _details;
 
   static String _fmt(double v) =>
       v.toStringAsFixed(v % 1 == 0 ? 0 : 1).replaceAll('.', ',');
@@ -33,12 +45,19 @@ class JournalController {
     depthM: double.tryParse(depth.text.trim().replaceAll(',', '.')),
     released: released,
     weather: weather,
+    details: {
+      ..._details,
+      'out_of_water_s': outOfWaterS,
+      'treated': treated,
+      'injury': _text(injury),
+    }..removeWhere((_, v) => v == null),
   );
 
   void dispose() {
     bait.dispose();
     rig.dispose();
     depth.dispose();
+    injury.dispose();
   }
 }
 
@@ -121,7 +140,26 @@ class _JournalFieldsState extends State<JournalFields> {
             prefixIcon: Icon(Icons.water),
           ),
         ),
-        const SizedBox(height: 4),
+      ],
+    );
+  }
+}
+
+/// Starostlivosť o rybu: pustená, ošetrená, zranenie.
+class FishCareFields extends StatefulWidget {
+  const FishCareFields({super.key, required this.controller});
+  final JournalController controller;
+
+  @override
+  State<FishCareFields> createState() => _FishCareFieldsState();
+}
+
+class _FishCareFieldsState extends State<FishCareFields> {
+  @override
+  Widget build(BuildContext context) {
+    final j = widget.controller;
+    return Column(
+      children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           secondary: const Icon(Icons.waves),
@@ -129,7 +167,111 @@ class _JournalFieldsState extends State<JournalFields> {
           value: j.released ?? false,
           onChanged: (v) => setState(() => j.released = v),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.healing),
+          title: const Text('Ošetrená'),
+          subtitle: const Text('Rany po háčiku vydezinfikované'),
+          value: j.treated ?? false,
+          onChanged: (v) => setState(() => j.treated = v),
+        ),
+        TextField(
+          controller: j.injury,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Zranenie (ak má)',
+            hintText: 'Napr. natrhnutá pera, chýba šupina pri chvoste',
+            prefixIcon: Icon(Icons.medical_information_outlined),
+            counterText: '',
+          ),
+        ),
       ],
+    );
+  }
+}
+
+/// Stopky: ako dlho je ryba mimo vody. Po minúte žltá, po dvoch červená.
+class OutOfWaterTimer extends StatefulWidget {
+  const OutOfWaterTimer({super.key, required this.controller});
+  final JournalController controller;
+
+  @override
+  State<OutOfWaterTimer> createState() => _OutOfWaterTimerState();
+}
+
+class _OutOfWaterTimerState extends State<OutOfWaterTimer> {
+  final _watch = Stopwatch()..start();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => _update());
+  }
+
+  void _update() {
+    if (!mounted) return;
+    setState(() => widget.controller.outOfWaterS = _watch.elapsed.inSeconds);
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.controller.outOfWaterS ?? 0;
+    final running = _watch.isRunning;
+    final scheme = Theme.of(context).colorScheme;
+    final color = !running
+        ? scheme.primary
+        : s >= 120
+        ? scheme.error
+        : s >= 60
+        ? Colors.orange.shade700
+        : scheme.primary;
+    final time = '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+    return Card(
+      child: ListTile(
+        leading: Icon(
+          running ? Icons.timer_outlined : Icons.water,
+          color: color,
+        ),
+        title: Text(
+          running ? 'Mimo vody $time' : 'Vo vode po $time',
+          style: TextStyle(color: color, fontWeight: FontWeight.w600),
+          semanticsLabel: running
+              ? 'Ryba je mimo vody ${s ~/ 60} minút ${s % 60} sekúnd'
+              : null,
+        ),
+        subtitle: Text(
+          running
+              ? (s >= 60
+                    ? 'Polej rybu vodou a fotku dokonči neskôr.'
+                    : 'Fotka, váha a hneď späť. Zvyšok doplníš potom.')
+              : 'Čas sa uloží k úlovku.',
+        ),
+        trailing: running
+            ? FilledButton.tonal(
+                onPressed: () {
+                  _watch.stop();
+                  _update();
+                },
+                child: const Text('Je vo vode'),
+              )
+            : TextButton(
+                onPressed: () {
+                  _watch
+                    ..reset()
+                    ..start();
+                  _update();
+                },
+                child: const Text('Znova'),
+              ),
+      ),
     );
   }
 }

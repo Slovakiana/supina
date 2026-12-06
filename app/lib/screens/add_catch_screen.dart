@@ -27,6 +27,7 @@ class CatchDraft {
     this.note,
     this.extras = const CatchExtras(),
     this.isPrivate = false,
+    this.place,
     DateTime? caughtAt,
     String? catchId,
   }) : caughtAt = caughtAt ?? DateTime.now(),
@@ -49,6 +50,9 @@ class CatchDraft {
   /// Len pre mňa: ostatní úlovok neuvidia.
   final bool isPrivate;
 
+  /// Približné miesto, len na doplnenie počasia neskôr (nie na server).
+  final Place? place;
+
   /// Úlovok do fronty, keď nie je signál.
   PendingCatch pending({String? fishId, String? newFishName}) => PendingCatch(
     id: catchId,
@@ -64,11 +68,15 @@ class CatchDraft {
     note: note,
     extras: extras,
     isPrivate: isPrivate,
+    place: place,
   );
 }
 
 class AddCatchScreen extends StatefulWidget {
-  const AddCatchScreen({super.key});
+  const AddCatchScreen({super.key, this.startCamera = false});
+
+  /// Hneď otvoriť foťák (rýchly záznam z hlavného tlačidla).
+  final bool startCamera;
 
   @override
   State<AddCatchScreen> createState() => _AddCatchScreenState();
@@ -85,7 +93,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   FishSide _side = FishSide.left;
   bool _busy = false;
   bool _defaultsSet = false;
-  final _journal = JournalController();
+  // Kaprári väčšinou púšťajú: predvolene „pustená späť“.
+  final _journal = JournalController(const CatchExtras(released: true));
+  Place? _place;
   bool _private = false;
   PhotoQuality? _quality;
   bool _weatherLoading = true;
@@ -94,13 +104,48 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   void initState() {
     super.initState();
     // Počasie k úlovku (približná poloha, neukladá sa).
-    const WeatherService().current().then((w) {
+    // Miesto si appka zapamätá aj bez signálu a počasie doplní neskôr.
+    const WeatherService().currentWithPlace().then((r) {
       if (!mounted) return;
       setState(() {
-        _journal.weather = w;
+        _journal.weather = r.weather;
+        _place = r.place;
         _weatherLoading = false;
       });
     });
+    if (widget.startCamera) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _shoot();
+      });
+    }
+  }
+
+  /// Rozpísaný úlovok (je čo stratiť pri návrate späť).
+  bool get _dirty =>
+      _photoPath != null ||
+      _weight.text.isNotEmpty ||
+      _length.text.isNotEmpty ||
+      _note.text.isNotEmpty;
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Zahodiť úlovok?'),
+        content: const Text('Fotka a zadané údaje sa neuložia.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Pokračovať'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Zahodiť'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _setPhoto(String path) async {
@@ -225,6 +270,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       note: note.isEmpty ? null : note,
       extras: _journal.value,
       isPrivate: _private,
+      place: _place,
     );
     setState(() => _busy = true);
     try {
@@ -257,197 +303,213 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     ];
     final ready = missing.isEmpty && !_busy;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Nový úlovok')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          // Fotka
-          _PhotoPicker(
-            path: _photoPath,
-            onShoot: _shoot,
-            onGallery: _pickFromGallery,
-          ),
-          if (_quality case final q? when !q.ok)
-            _QualityWarning(problems: q.problems, onRetake: _shoot),
-          const SizedBox(height: 8),
-          SegmentedButton<FishSide>(
-            segments: const [
-              ButtonSegment(
-                value: FishSide.left,
-                label: Text('Ľavý bok'),
-                icon: Icon(Icons.west),
-              ),
-              ButtonSegment(
-                value: FishSide.right,
-                label: Text('Pravý bok'),
-                icon: Icon(Icons.east),
-              ),
-            ],
-            selected: {_side},
-            onSelectionChanged: (v) => setState(() => _side = v.first),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-            child: Text(
-              'Ľavý bok = hlava ryby na fotke vľavo.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Nový úlovok')),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            OutOfWaterTimer(controller: _journal),
+            const SizedBox(height: 8),
+            // Fotka
+            _PhotoPicker(
+              path: _photoPath,
+              onShoot: _shoot,
+              onGallery: _pickFromGallery,
             ),
-          ),
-
-          const SectionHeader('Revír a druh'),
-          Card(
-            child: ListTile(
-              leading: Icon(
-                water == null
-                    ? Icons.place_outlined
-                    : water.type == WaterType.private
-                    ? Icons.lock
-                    : Icons.groups,
-              ),
-              title: Text(water?.name ?? 'Vyber revír'),
-              subtitle: Text(water?.type.label ?? 'Kde si ju chytil?'),
-              trailing: const Icon(Icons.unfold_more),
-              onTap: _chooseWater,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final s in fishSpecies)
-                ChoiceChip(
-                  label: Text(s),
-                  selected: _species == s,
-                  onSelected: (_) => setState(() => _species = s),
+            if (_quality case final q? when !q.ok)
+              _QualityWarning(problems: q.problems, onRetake: _shoot),
+            const SizedBox(height: 8),
+            SegmentedButton<FishSide>(
+              segments: const [
+                ButtonSegment(
+                  value: FishSide.left,
+                  label: Text('Ľavý bok'),
+                  icon: Icon(Icons.west),
                 ),
-            ],
-          ),
-
-          const SectionHeader('Miery a poznámka'),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _weight,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Váha',
-                    suffixText: 'kg',
-                    prefixIcon: Icon(Icons.scale),
-                  ),
+                ButtonSegment(
+                  value: FishSide.right,
+                  label: Text('Pravý bok'),
+                  icon: Icon(Icons.east),
+                ),
+              ],
+              selected: {_side},
+              onSelectionChanged: (v) => setState(() => _side = v.first),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              child: Text(
+                'Ľavý bok = hlava ryby na fotke vľavo.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _length,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Dĺžka',
-                    suffixText: 'cm',
-                    prefixIcon: Icon(Icons.straighten),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _note,
-            maxLength: 500,
-            minLines: 1,
-            maxLines: 4,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Poznámka',
-              prefixIcon: Icon(Icons.notes),
             ),
-          ),
-
-          const SectionHeader('Denník'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: switch ((_journal.weather, _weatherLoading)) {
-                (final w?, _) => WeatherSummary(w),
-                (null, true) => const Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _weight,
+                    onChanged: (_) => setState(() {}),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
-                    SizedBox(width: 12),
-                    Text('Zisťujem počasie…'),
-                  ],
-                ),
-                (null, false) => Text(
-                  'Počasie sa nepodarilo zistiť (poloha alebo signál).',
-                  style: theme.textTheme.bodySmall,
-                ),
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            leading: const Icon(Icons.menu_book_outlined),
-            title: const Text('Nástraha, montáž, hĺbka'),
-            subtitle: const Text('Voliteľné – o rok uvidíš, čo funguje'),
-            childrenPadding: const EdgeInsets.only(bottom: 8),
-            children: [JournalFields(controller: _journal)],
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: Icon(_private ? Icons.lock : Icons.public),
-            title: const Text('Len pre mňa'),
-            subtitle: Text(
-              _private
-                  ? 'Úlovok uvidíš len ty. Nikto nedostane upozornenie.'
-                  : 'Úlovok uvidia ostatní rybári v appke.',
-            ),
-            value: _private,
-            onChanged: (v) => setState(() => _private = v),
-          ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (missing.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Ešte pridaj ${missing.join(' a ')}.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                    decoration: const InputDecoration(
+                      labelText: 'Váha',
+                      suffixText: 'kg',
+                      prefixIcon: Icon(Icons.scale),
                     ),
                   ),
                 ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: ready ? _recognize : null,
-                  icon: _busy
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.search),
-                  label: Text(_busy ? 'Hľadám zhodu…' : 'Rozpoznať rybu'),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _length,
+                    onChanged: (_) => setState(() {}),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Dĺžka',
+                      suffixText: 'cm',
+                      prefixIcon: Icon(Icons.straighten),
+                    ),
+                  ),
                 ),
+              ],
+            ),
+
+            const SectionHeader('Revír a druh'),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  water == null
+                      ? Icons.place_outlined
+                      : water.type == WaterType.private
+                      ? Icons.lock
+                      : Icons.groups,
+                ),
+                title: Text(water?.name ?? 'Vyber revír'),
+                subtitle: Text(water?.type.label ?? 'Kde si ju chytil?'),
+                trailing: const Icon(Icons.unfold_more),
+                onTap: _chooseWater,
               ),
-            ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final s in fishSpecies)
+                  ChoiceChip(
+                    label: Text(s),
+                    selected: _species == s,
+                    onSelected: (_) => setState(() => _species = s),
+                  ),
+              ],
+            ),
+
+            const SectionHeader('Starostlivosť o rybu'),
+            FishCareFields(controller: _journal),
+
+            const SectionHeader('Denník'),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: switch ((_journal.weather, _weatherLoading)) {
+                  (final w?, _) => WeatherSummary(w),
+                  (null, true) => const Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 12),
+                      Text('Zisťujem počasie…'),
+                    ],
+                  ),
+                  (null, false) => Text(
+                    _place != null
+                        ? 'Bez signálu: počasie sa doplní pri odoslaní.'
+                        : 'Počasie sa nepodarilo zistiť (poloha alebo signál).',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.menu_book_outlined),
+              title: const Text('Nástraha, montáž, hĺbka, poznámka'),
+              subtitle: const Text('Ryba má prednosť: doplníš aj neskôr'),
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              children: [
+                JournalFields(controller: _journal),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _note,
+                  maxLength: 500,
+                  minLines: 1,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Poznámka',
+                    prefixIcon: Icon(Icons.notes),
+                  ),
+                ),
+              ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(_private ? Icons.lock : Icons.public),
+              title: const Text('Len pre mňa'),
+              subtitle: Text(
+                _private
+                    ? 'Úlovok uvidíš len ty. Nikto nedostane upozornenie.'
+                    : 'Úlovok uvidia ostatní rybári v appke.',
+              ),
+              value: _private,
+              onChanged: (v) => setState(() => _private = v),
+            ),
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (missing.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Ešte pridaj ${missing.join(' a ')}.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: ready ? _recognize : null,
+                    icon: _busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.search),
+                    label: Text(_busy ? 'Hľadám zhodu…' : 'Rozpoznať rybu'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

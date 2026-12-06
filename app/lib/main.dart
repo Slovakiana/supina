@@ -7,6 +7,7 @@ import 'app_scope.dart';
 import 'config.dart';
 import 'data/mock_repository.dart';
 import 'data/offline_queue.dart';
+import 'data/weather.dart';
 import 'data/repository.dart';
 import 'data/supabase_repository.dart';
 import 'screens/home_screen.dart';
@@ -31,7 +32,8 @@ Future<void> main() async {
     final client = Supabase.instance.client;
     // Fronta sa načíta po prihlásení (každý rybár má vlastnú).
     repo = SupabaseRepository(client)
-      ..pendingStore = FilePendingStore(() => client.auth.currentUser?.id);
+      ..pendingStore = FilePendingStore(() => client.auth.currentUser?.id)
+      ..weatherAt = const WeatherService().at;
   }
   runApp(
     SupinaApp(

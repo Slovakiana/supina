@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models.dart';
 import 'offline_queue.dart';
+import 'weather.dart';
 
 /// Rozhranie k dátam appky.
 ///
@@ -185,6 +186,22 @@ abstract class SupinaRepository extends ChangeNotifier {
     _retry = Timer.periodic(const Duration(seconds: 45), (_) => syncPending());
   }
 
+  /// Zistí počasie v čase úlovku, ak chýba (úlovok bez signálu).
+  /// V testoch je null.
+  Future<Weather?> Function(Place place, DateTime when)? weatherAt;
+
+  Future<PendingCatch> _withWeather(PendingCatch p) async {
+    final place = p.place;
+    final fetch = weatherAt;
+    if (p.extras.weather != null || place == null || fetch == null) return p;
+    try {
+      final w = await fetch(place, p.caughtAt);
+      return w == null ? p : p.copyWith(extras: p.extras.copyWith(weather: w));
+    } on Exception {
+      return p; // počasie nie je dôležitejšie ako úlovok
+    }
+  }
+
   /// Odošle čakajúce úlovky. Vráti, koľko sa podarilo.
   ///
   /// Pri výpadku siete prestane a skúsi neskôr. Ak server úlovok odmietne
@@ -194,9 +211,10 @@ abstract class SupinaRepository extends ChangeNotifier {
     _syncing = true;
     var sent = 0;
     try {
-      for (final p in [..._pending]) {
-        if (p.error != null && !retryFailed) continue;
+      for (final queued in [..._pending]) {
+        if (queued.error != null && !retryFailed) continue;
         try {
+          final p = await _withWeather(queued);
           if (p.isNewFish) {
             await addNewFish(
               name: p.newFishName!,
@@ -231,8 +249,8 @@ abstract class SupinaRepository extends ChangeNotifier {
           sent++;
         } catch (e) {
           if (isOfflineError(e)) break;
-          final i = _pending.indexWhere((x) => x.id == p.id);
-          if (i >= 0) _pending[i] = p.copyWith(error: '$e');
+          final i = _pending.indexWhere((x) => x.id == queued.id);
+          if (i >= 0) _pending[i] = queued.copyWith(error: '$e');
         }
       }
       await pendingStore.save(_pending);
