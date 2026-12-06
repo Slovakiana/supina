@@ -6,6 +6,7 @@ on:
       - '.github/workflows/supina-research.yml'
       - 'brain/lab/run_research.py'
       - 'brain/lab/research.py'
+      - 'brain/lab/train_metric.py'
   workflow_dispatch:
     inputs:
       recover_run:
@@ -40,18 +41,22 @@ jobs:
       - run: pip install -r brain/lab/requirements.txt
       - run: python -u brain/lab/run_research.py
         if: ${{ inputs.recover_run == '' }}
+      - name: Train identity-disjoint neural metric
+        run: python -u brain/lab/train_metric.py brain/lab/results/research-memory.npz brain/lab/results
       - uses: actions/upload-artifact@v4
         with:
           name: research-results
           path: |
             brain/lab/results/latest.json
             brain/lab/results/research-memory.npz
+            brain/lab/results/learning.json
+            brain/lab/results/learned-weights.npz
           retention-days: 30
       - name: Publish public research report
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add brain/lab/results/latest.json
+          git add brain/lab/results/latest.json brain/lab/results/learning.json brain/lab/results/learned-weights.npz
           git diff --cached --quiet && exit 0
           git commit -m "Publish measured carp benchmark [skip ci]"
           for attempt in 1 2 3 4 5; do
