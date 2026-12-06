@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
@@ -155,6 +156,17 @@ class WaterScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(water.name),
+          actions: [
+            if (repo.canEditWater(water))
+              IconButton(
+                tooltip: tr('Pravidlá revíru'),
+                icon: const Icon(Icons.gavel),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _RulesDialog(water: water),
+                ),
+              ),
+          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(104),
             child: Column(
@@ -199,7 +211,7 @@ class WaterScreen extends StatelessWidget {
         ),
         body: TabBarView(
           children: [
-            fish.isEmpty
+            fish.isEmpty && !water.hasRules
                 ? Center(
                     child: EmptyState(
                       icon: Icons.set_meal,
@@ -213,6 +225,7 @@ class WaterScreen extends StatelessWidget {
                 : ListView(
                     padding: const EdgeInsets.only(top: 8, bottom: 32),
                     children: [
+                      if (water.hasRules) _RulesCard(water: water),
                       for (final f in fish)
                         Builder(
                           builder: (context) {
@@ -220,7 +233,16 @@ class WaterScreen extends StatelessWidget {
                             final withPhoto = catches.where(
                               (c) => c.photoPath != null,
                             );
-                            final record = heaviest(catches);
+                            final record = heaviest(
+                              catches,
+                              skip: repo.weightSuspect,
+                            );
+                            final last = catches.isEmpty
+                                ? null
+                                : catches
+                                      .map((c) => c.caughtAt)
+                                      .reduce((a, b) => a.isAfter(b) ? a : b);
+                            final unseen = unseenSeasons(last, DateTime.now());
                             return ListTile(
                               leading: CatchPhoto(
                                 path: withPhoto.isEmpty
@@ -231,12 +253,23 @@ class WaterScreen extends StatelessWidget {
                               title: Text(f.name),
                               subtitle: Text(
                                 [
-                                  speciesLabel(f.species),
-                                  trf('chytená {0}×', [catches.length]),
-                                  if (record != null)
-                                    '${dec(record.weightKg!, 1)} kg',
-                                ].join(' · '),
+                                      speciesLabel(f.species),
+                                      trf('chytená {0}×', [catches.length]),
+                                      if (record != null)
+                                        '${dec(record.weightKg!, 1)} kg',
+                                      if (last != null)
+                                        trf('naposledy {0}', [
+                                          DateFormat(
+                                            'M/yyyy',
+                                            dateLocale,
+                                          ).format(last),
+                                        ]),
+                                    ].join(' · ') +
+                                    (unseen > 0
+                                        ? '\n${plural(unseen, tr('sezónu nevidená'), tr('sezóny nevidená'), tr('sezón nevidená'))}'
+                                        : ''),
                               ),
+                              isThreeLine: unseen > 0,
                               trailing: const Icon(Icons.chevron_right),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
@@ -450,4 +483,156 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
       ],
     );
   }
+}
+
+/// Pravidlá revíru: číslo, horná lovná miera kapra, poznámka.
+class _RulesCard extends StatelessWidget {
+  const _RulesCard({required this.water});
+  final Water water;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.gavel, size: 20),
+                const SizedBox(width: 8),
+                Text(tr('Pravidlá revíru'), style: theme.textTheme.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (water.code case final code?)
+              Text(trf('Číslo revíru: {0}', [code])),
+            if (water.carpMaxCm case final max?)
+              Text(trf('Horná lovná miera kapra: {0} cm', [max])),
+            if (water.rulesNote case final note? when note.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(note),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Úprava pravidiel revíru (len zakladateľ revíru).
+class _RulesDialog extends StatefulWidget {
+  const _RulesDialog({required this.water});
+  final Water water;
+
+  @override
+  State<_RulesDialog> createState() => _RulesDialogState();
+}
+
+class _RulesDialogState extends State<_RulesDialog> {
+  late final _code = TextEditingController(text: widget.water.code ?? '');
+  late final _max = TextEditingController(
+    text: widget.water.carpMaxCm?.toString() ?? '',
+  );
+  late final _note = TextEditingController(text: widget.water.rulesNote ?? '');
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    _max.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final maxText = _max.text.trim();
+    final max = maxText.isEmpty ? null : int.tryParse(maxText);
+    if (maxText.isNotEmpty && (max == null || max < 30 || max > 150)) {
+      setState(() => _error = tr('Lovná miera musí byť 30 až 150 cm.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final w = widget.water;
+    try {
+      await AppScope.of(context).updateWaterRules(
+        Water(
+          id: w.id,
+          name: w.name,
+          type: w.type,
+          location: w.location,
+          code: _code.text.trim().isEmpty ? null : _code.text.trim(),
+          carpMaxCm: max,
+          rulesNote: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          createdById: w.createdById,
+        ),
+      );
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = trf('Nepodarilo sa uložiť: {0}', [e]);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(tr('Pravidlá revíru')),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _code,
+            maxLength: 20,
+            decoration: InputDecoration(
+              labelText: tr('Číslo revíru'),
+              helperText: tr('Pre sumár úlovkov'),
+            ),
+          ),
+          TextField(
+            controller: _max,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: tr('Horná lovná miera kapra'),
+              suffixText: 'cm',
+            ),
+          ),
+          TextField(
+            controller: _note,
+            maxLength: 500,
+            minLines: 2,
+            maxLines: 5,
+            decoration: InputDecoration(
+              labelText: tr('Ďalšie pravidlá'),
+              hintText: tr('Napr. len chyť a pusť, podložka povinná'),
+            ),
+          ),
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context),
+        child: Text(tr('Zrušiť')),
+      ),
+      FilledButton(onPressed: _busy ? null : _save, child: Text(tr('Uložiť'))),
+    ],
+  );
 }

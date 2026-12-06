@@ -44,7 +44,9 @@ const privacySections = <(String, String)>[
         'počasie. Polohu neukladáme a nikomu ju neposielame okrem tohto '
         'dopytu. Miesto úlovku vidia ostatní len ako názov revíru. Pred '
         'odoslaním appka z fotky odstráni GPS súradnice a ostatné údaje o '
-        'telefóne (metadáta EXIF).',
+        'telefóne (metadáta EXIF). Ak je zapnuté rozmazanie pozadia, '
+        'appka v telefóne rozmaže okolie ryby, aby nebolo poznať miesto; '
+        'originál fotky ostáva len v telefóne.',
   ),
   (
     'Kto vidí tvoje úlovky',

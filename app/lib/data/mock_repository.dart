@@ -90,12 +90,16 @@ class MockRepository extends SupinaRepository {
         name: 'Kaprové jazero Pohoda',
         type: WaterType.private,
         location: 'Senec',
+        carpMaxCm: 70,
+        rulesNote: 'Len chyť a pusť, podložka a dezinfekcia povinné.',
+        createdById: 'a1',
       ),
       Water(
         id: 'w2',
         name: 'Štrkovisko Číčov',
         type: WaterType.union,
         location: 'Číčov',
+        code: '2-0420-1-1',
       ),
     ]) {
       waterCache[w.id] = w;
@@ -250,6 +254,13 @@ class MockRepository extends SupinaRepository {
   Future<void> refresh() async {}
 
   @override
+  Future<Water> updateWaterRules(Water w) async {
+    waterCache[w.id] = w;
+    notifyListeners();
+    return w;
+  }
+
+  @override
   Future<Water> addWater({
     required String name,
     required WaterType type,
@@ -260,6 +271,7 @@ class MockRepository extends SupinaRepository {
       name: name,
       type: type,
       location: location ?? '',
+      createdById: currentAngler?.id,
     );
     waterCache[w.id] = w;
     notifyListeners();

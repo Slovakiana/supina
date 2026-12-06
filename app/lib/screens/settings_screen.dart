@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/photo_upload.dart';
 import '../legal.dart';
 import '../share/share_card.dart';
 import '../widgets/catch_tile.dart';
@@ -76,6 +77,7 @@ class SettingsScreen extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: SectionHeader(tr('Súkromie a pravidlá')),
           ),
+          const _BlurTile(),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
             title: Text(tr('Zásady ochrany súkromia')),
@@ -273,4 +275,40 @@ Future<void> _chooseLang(BuildContext context) async {
   );
   if (picked == null) return;
   await saveAppLang(picked is AppLang ? picked : null);
+}
+
+/// Predvolené rozmazanie pozadia fotiek (skrytie revíru).
+class _BlurTile extends StatefulWidget {
+  const _BlurTile();
+
+  @override
+  State<_BlurTile> createState() => _BlurTileState();
+}
+
+class _BlurTileState extends State<_BlurTile> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    blurBackgroundDefault().then((v) {
+      if (mounted) setState(() => _on = v);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SwitchListTile(
+    secondary: const Icon(Icons.blur_on),
+    title: Text(tr('Rozmazať pozadie fotiek')),
+    subtitle: Text(
+      tr('Okolie ryby sa pred zverejnením rozmaže, aby nebolo poznať revír.'),
+    ),
+    value: _on ?? true,
+    onChanged: _on == null
+        ? null
+        : (v) {
+            setState(() => _on = v);
+            setBlurBackgroundDefault(v);
+          },
+  );
 }

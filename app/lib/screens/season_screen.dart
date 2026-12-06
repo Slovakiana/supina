@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/stats.dart';
+import '../share/export_csv.dart';
 import '../share/share_card.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
@@ -78,6 +79,14 @@ class _SeasonScreenState extends State<SeasonScreen> {
                       tooltip: tr('Zdieľať sezónu'),
                       icon: const Icon(Icons.ios_share),
                       onPressed: () => shareSeason(ctx, s),
+                    ),
+                  ),
+                if (s.catches.isNotEmpty)
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      tooltip: tr('Export sumára (CSV)'),
+                      icon: const Icon(Icons.table_view_outlined),
+                      onPressed: () => shareSeasonCsv(ctx, _year),
                     ),
                   ),
                 const NotificationBell(),

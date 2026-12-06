@@ -33,10 +33,26 @@ povie ti, či je to známa ryba, alebo úplne nová. Novú rybu pomenuješ ty.
 - Upozornenie, keď niekto chytí tvoju rybu.
 - Zdieľanie úlovku ako obrázok na Instagram, WhatsApp či Facebook.
 - Šupina Art: obraz tvojej ryby na tričko alebo na stenu.
-- Revíry: súkromné aj zväzové vody, rebríčky a rekordy.
+- Revíry: súkromné aj zväzové vody, rebríčky a rekordy, pravidlá revíru
+  (horná lovná miera kapra).
+- Tvoje miesta ostanú tajné: pozadie fotky sa rozmaže, poloha sa nezverejní.
+- Overená ryba: váha musí sedieť s rastom ryby, nafúknuté váhy sa do
+  rekordov nepočítajú.
+- Export sumára úlovkov do tabuľky (podklad na prepis do sumára).
+- Bez reklám.
 
 Šupina nenahrádza rybársky lístok ani povolenku. Dodržiavaj pravidlá revíru
 a s rybou zaobchádzaj šetrne.
+
+## Iné krajiny (Nemecko, Rakúsko, Švajčiarsko)
+
+V Nemecku a Švajčiarsku je „chyť a pusť“ ako cieľ lovu právne citlivý
+(zviera sa nesmie zbytočne trápiť). Pre tieto obchody:
+
+- nepíš „catch & release“ ani „pustená späť“ ako hlavný zmysel appky;
+  zdôrazni denník, rast ryby, revíry a starostlivosť o rybu;
+- v nemeckom popise radšej „Fangbuch“, „Wiedererkennung“, „Gewässer“;
+- pred spustením v DE/CH si pravidlá over (napr. u miestneho zväzu).
 
 ## Obrázky
 

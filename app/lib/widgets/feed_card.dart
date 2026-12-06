@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/stats.dart';
 import '../models.dart';
 import '../screens/angler_screen.dart';
 import '../screens/catch_screen.dart';
@@ -152,6 +153,12 @@ class _FeedCardState extends State<FeedCard>
                           InfoPill(
                             label: '${dec(c.lengthCm!, 0)} cm',
                             icon: Icons.straighten,
+                            onPhoto: true,
+                          ),
+                        if (repo.verified(c))
+                          InfoPill(
+                            label: tr('Overená'),
+                            icon: Icons.verified,
                             onPhoto: true,
                           ),
                       ],

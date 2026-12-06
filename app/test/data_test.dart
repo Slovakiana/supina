@@ -8,6 +8,7 @@ import 'package:supina/data/photo_upload.dart';
 import 'package:supina/data/weather.dart';
 import 'package:supina/models.dart';
 import 'package:supina/data/stats.dart';
+import 'package:supina/share/export_csv.dart';
 import 'package:supina/widgets/journal.dart';
 
 void main() {
@@ -314,5 +315,118 @@ void main() {
       ),
       ['Scopex', 'Kukurica', 'scopex', 'Boilie'],
     );
+  });
+
+  group('kontrola váhy a pravidiel', () {
+    Catch at(String id, DateTime t, double? kg, {bool est = false}) => Catch(
+      id: id,
+      fishId: 'f',
+      anglerId: 'a',
+      caughtAt: t,
+      side: FishSide.left,
+      weightKg: kg,
+      extras: CatchExtras(details: est ? {'weight_estimated': true} : {}),
+    );
+    final t0 = DateTime(2025, 5, 1);
+
+    test('reálny rast prejde, skok o 8 kg za mesiac nie', () {
+      final prev = [at('p', t0, 12)];
+      expect(
+        weightConflict(13.5, t0.add(const Duration(days: 30)), prev),
+        isNull,
+      );
+      expect(
+        weightConflict(15, t0.add(const Duration(days: 365)), prev),
+        isNull,
+      );
+      expect(
+        weightConflict(20, t0.add(const Duration(days: 30)), prev)?.id,
+        'p',
+      );
+      // Odhad sa na porovnanie nepoužije.
+      expect(weightConflict(20, t0, [at('e', t0, 12, est: true)]), isNull);
+    });
+
+    test('podozrivá váha sa nepočíta do rekordu ryby', () async {
+      final repo = MockRepository();
+      await repo.signIn(email: 'peter@example.com', password: 'x');
+      final fish = repo.fishById('f1');
+      final real = heaviest(repo.catchesOfFish(fish.id));
+      final fake = await repo.addCatch(
+        fishId: fish.id,
+        side: FishSide.left,
+        photoPath: '/tmp/x.jpg',
+        weightKg: (real?.weightKg ?? 10) + 15,
+      );
+      expect(repo.weightSuspect(fake), isTrue);
+      expect(repo.verified(fake), isFalse);
+      expect(
+        heaviest(repo.catchesOfFish(fish.id), skip: repo.weightSuspect)?.id,
+        isNot(fake.id),
+      );
+    });
+
+    test('pokoj pre rybu a nevidené sezóny', () {
+      final now = DateTime(2026, 6, 10);
+      expect(
+        restWarning(now.subtract(const Duration(days: 3)), now),
+        isNotNull,
+      );
+      expect(restWarning(now.subtract(const Duration(days: 30)), now), isNull);
+      expect(restWarning(null, now), isNull);
+      expect(unseenSeasons(DateTime(2024, 5, 1), now), 2);
+      expect(unseenSeasons(DateTime(2026, 1, 1), now), 0);
+    });
+
+    test('horná lovná miera kapra', () {
+      const w = Water(
+        id: 'w',
+        name: 'X',
+        type: WaterType.union,
+        location: '',
+        carpMaxCm: 70,
+      );
+      expect(w.ruleWarning('Kapor lysec', 75), isNotNull);
+      expect(w.ruleWarning('Kapor lysec', 65), isNull);
+      expect(w.ruleWarning('Amur', 90), isNull);
+      expect(w.ruleWarning('Kapor lysec', null), isNull);
+    });
+  });
+
+  test('sumár úlovkov ako CSV', () async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final me = repo.currentAngler!;
+    final c = await repo.addCatch(
+      fishId: 'f1',
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+      weightKg: 12.5,
+      lengthCm: 68,
+      extras: const CatchExtras(released: true),
+    );
+    final csv = seasonCsv(repo, me.id, c.caughtAt.year);
+    final lines = csv.trim().split('\n');
+    expect(lines.first, startsWith('Dátum;Čas;Číslo revíru'));
+    expect(csv, contains('12,50;68;nie'));
+    expect(seasonCsv(repo, me.id, 1990).trim().split('\n'), hasLength(1));
+  });
+
+  test('rozmazanie pozadia nechá stred ostrý', () {
+    final image = img.Image(width: 160, height: 120);
+    // Šachovnica: ostré hrany, ktoré rozmazanie zahladí.
+    for (var y = 0; y < 120; y++) {
+      for (var x = 0; x < 160; x++) {
+        final on = (x ~/ 4 + y ~/ 4).isEven;
+        image.setPixelRgb(x, y, on ? 255 : 0, on ? 255 : 0, on ? 255 : 0);
+      }
+    }
+    final out = blurOutsideFish(image);
+    // Stred je nezmenený.
+    expect(out.getPixel(80, 60).r, image.getPixel(80, 60).r);
+    expect(out.getPixel(81, 60).r, image.getPixel(81, 60).r);
+    // Roh je rozmazaný do šeda.
+    final corner = out.getPixel(2, 2).r;
+    expect(corner, inInclusiveRange(40, 215));
   });
 }

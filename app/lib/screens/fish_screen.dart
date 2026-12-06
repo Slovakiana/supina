@@ -77,7 +77,7 @@ class FishScreen extends StatelessWidget {
     final water = repo.waterById(fish.waterId);
     final namedBy = repo.anglerById(fish.namedById);
     final catches = repo.catchesOfFish(fishId);
-    final record = heaviest(catches);
+    final record = heaviest(catches, skip: repo.weightSuspect);
     final withPhoto = catches.where((c) => c.photoPath != null).toList();
     final measured =
         catches.where((c) => c.weightKg != null).length >= 2 ||

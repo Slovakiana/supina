@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Nové náhodné ID (UUID v4) z appky: úlovok má rovnaké ID v telefóne
 /// aj na serveri, takže opakované odoslanie nevytvorí duplikát.
@@ -96,4 +98,85 @@ PhotoMeta _meta(String path) {
   } catch (_) {
     return const PhotoMeta();
   }
+}
+
+const _blurKey = 'blur_background';
+
+/// Rozmazávať pozadie fotiek pred zverejnením (predvolene áno).
+Future<bool> blurBackgroundDefault() async =>
+    (await SharedPreferences.getInstance()).getBool(_blurKey) ?? true;
+
+Future<void> setBlurBackgroundDefault(bool v) async =>
+    (await SharedPreferences.getInstance()).setBool(_blurKey, v);
+
+/// Kópia fotky s rozmazaným okolím: ryba v strede (kde je rámček
+/// foťáka) ostane ostrá, breh, stromy a budovy sa rozmažú, aby nebolo
+/// poznať revír. Originál ostáva v telefóne (mozog porovnáva ten).
+Future<String> blurBackground(String path) async {
+  final bytes = await File(path).readAsBytes();
+  final out = await compute(_blurJpg, bytes);
+  final dir = await getTemporaryDirectory();
+  final file = File('${dir.path}/supina-blur-${newId()}.jpg');
+  await file.writeAsBytes(out);
+  return file.path;
+}
+
+Uint8List _blurJpg(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) {
+    throw const FormatException('Fotku sa nepodarilo načítať.');
+  }
+  var image = img.bakeOrientation(decoded);
+  if (max(image.width, image.height) > 2400) {
+    image = image.width >= image.height
+        ? img.copyResize(image, width: 2400)
+        : img.copyResize(image, height: 2400);
+  }
+  return img.encodeJpg(blurOutsideFish(image), quality: 90);
+}
+
+/// Rozmaže všetko mimo elipsy okolo rámčeka ryby (pomer 2,4 : 1 na
+/// takmer celú šírku), s plynulým prechodom.
+img.Image blurOutsideFish(img.Image image) {
+  final w = image.width, h = image.height;
+  // Silné rozmazanie lacno: zmenšiť, rozmazať, zväčšiť.
+  final small = img.copyResize(
+    image,
+    width: max(8, w ~/ 16),
+    height: max(8, h ~/ 16),
+    interpolation: img.Interpolation.average,
+  );
+  final blurred = img.copyResize(
+    img.gaussianBlur(small, radius: 2),
+    width: w,
+    height: h,
+    interpolation: img.Interpolation.linear,
+  );
+  final cx = w / 2, cy = h / 2;
+  final rx = w * 0.5;
+  final ry = min(w * 0.3, h * 0.5);
+  final out = image.clone();
+  for (var y = 0; y < h; y++) {
+    final dy = (y - cy) / ry;
+    for (var x = 0; x < w; x++) {
+      final dx = (x - cx) / rx;
+      final d = dx * dx + dy * dy;
+      if (d <= 0.75) continue; // ryba: ostro
+      final t = d >= 1.0 ? 1.0 : (d - 0.75) / 0.25; // 0 = ostro, 1 = rozmazané
+      final b = blurred.getPixel(x, y);
+      if (t == 1.0) {
+        out.setPixel(x, y, b);
+      } else {
+        final o = image.getPixel(x, y);
+        out.setPixelRgb(
+          x,
+          y,
+          o.r + (b.r - o.r) * t,
+          o.g + (b.g - o.g) * t,
+          o.b + (b.b - o.b) * t,
+        );
+      }
+    }
+  }
+  return out;
 }

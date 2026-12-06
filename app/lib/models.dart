@@ -40,6 +40,10 @@ const fishSpecies = <String>[
   'Sumec',
 ];
 
+/// Kapor v akejkoľvek podobe (horná lovná miera platí pre všetky).
+bool isCarp(String species) =>
+    species.startsWith('Kapor') || species == 'Sazan';
+
 /// Názov druhu v jazyku appky.
 String speciesLabel(String species) => tr(species);
 
@@ -58,11 +62,58 @@ class Water {
     required this.name,
     required this.type,
     required this.location,
+    this.code,
+    this.carpMaxCm,
+    this.rulesNote,
+    this.createdById,
   });
   final String id;
   final String name;
   final WaterType type;
   final String location;
+
+  /// Číslo revíru (napr. „2-1234-1-1“) pre sumár úlovkov.
+  final String? code;
+
+  /// Horná lovná miera kapra v cm: väčšieho kapra treba pustiť.
+  final int? carpMaxCm;
+
+  /// Ďalšie pravidlá revíru (krátka poznámka).
+  final String? rulesNote;
+
+  /// Kto revír založil (smie upraviť pravidlá).
+  final String? createdById;
+
+  bool get hasRules =>
+      code != null || carpMaxCm != null || (rulesNote ?? '').isNotEmpty;
+
+  Water copyWith({
+    String? code,
+    int? carpMaxCm,
+    String? rulesNote,
+    bool clearCarpMax = false,
+  }) => Water(
+    id: id,
+    name: name,
+    type: type,
+    location: location,
+    code: code ?? this.code,
+    carpMaxCm: clearCarpMax ? null : (carpMaxCm ?? this.carpMaxCm),
+    rulesNote: rulesNote ?? this.rulesNote,
+    createdById: createdById,
+  );
+
+  /// Upozornenie, ak úlovok porušuje pravidlá revíru (inak `null`).
+  String? ruleWarning(String species, double? lengthCm) {
+    final max = carpMaxCm;
+    if (max == null || lengthCm == null) return null;
+    if (!isCarp(species)) return null;
+    if (lengthCm <= max) return null;
+    return trf(
+      'Kapor nad hornou lovnou mierou revíru ({0} cm) – musí ísť späť do vody.',
+      [max],
+    );
+  }
 }
 
 /// Konkrétny jedinec ryby, ktorý appka rozpoznáva podľa šupín.

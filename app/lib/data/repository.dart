@@ -39,6 +39,10 @@ abstract class SupinaRepository extends ChangeNotifier {
     String? location,
   });
 
+  /// Uloží pravidlá revíru (číslo, horná lovná miera, poznámka).
+  /// Smie len ten, kto revír založil.
+  Future<Water> updateWaterRules(Water w);
+
   /// Zapíše úlovok už známej ryby.
   Future<Catch> addCatch({
     required String fishId,
@@ -270,6 +274,10 @@ abstract class SupinaRepository extends ChangeNotifier {
   }
 
   bool canRename(Fish f) => f.namedById == currentAngler?.id;
+
+  /// Pravidlá revíru upravuje ten, kto ho založil.
+  bool canEditWater(Water w) =>
+      w.createdById != null && w.createdById == currentAngler?.id;
 
   bool isBlocked(String anglerId) => blockedCache.contains(anglerId);
 

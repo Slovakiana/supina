@@ -114,6 +114,10 @@ class SupabaseRepository extends SupinaRepository {
     name: r['name'] as String,
     type: r['type'] == 'private' ? WaterType.private : WaterType.union,
     location: (r['location'] as String?) ?? '',
+    code: r['code'] as String?,
+    carpMaxCm: (r['carp_max_cm'] as num?)?.toInt(),
+    rulesNote: r['rules_note'] as String?,
+    createdById: r['created_by'] as String?,
   );
 
   Fish _fish(Map<String, dynamic> r) => Fish(
@@ -329,6 +333,26 @@ class SupabaseRepository extends SupinaRepository {
     waterCache[w.id] = w;
     notifyListeners();
     return w;
+  }
+
+  @override
+  Future<Water> updateWaterRules(Water w) async {
+    final row = await _sb
+        .from('waters')
+        .update({
+          'code': (w.code ?? '').trim().isEmpty ? null : w.code!.trim(),
+          'carp_max_cm': w.carpMaxCm,
+          'rules_note': (w.rulesNote ?? '').trim().isEmpty
+              ? null
+              : w.rulesNote!.trim(),
+        })
+        .eq('id', w.id)
+        .select()
+        .single();
+    final saved = _water(row);
+    waterCache[saved.id] = saved;
+    notifyListeners();
+    return saved;
   }
 
   /// Nahrá fotku do `<user_id>/<meno>.jpg` a vráti cestu.

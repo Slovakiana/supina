@@ -7,6 +7,7 @@ import '../app_scope.dart';
 import '../data/offline_queue.dart';
 import '../data/photo_upload.dart';
 import '../data/photo_quality.dart';
+import '../data/stats.dart';
 import '../data/weather.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
@@ -30,6 +31,7 @@ class CatchDraft {
     this.extras = const CatchExtras(),
     this.isPrivate = false,
     this.place,
+    this.publicPhotoPath,
     DateTime? caughtAt,
     String? catchId,
   }) : caughtAt = caughtAt ?? DateTime.now(),
@@ -55,11 +57,17 @@ class CatchDraft {
   /// Približné miesto, len na doplnenie počasia neskôr (nie na server).
   final Place? place;
 
+  /// Fotka na zverejnenie (s rozmazaným pozadím); inak [photoPath].
+  /// Mozog porovnáva vždy originál.
+  final String? publicPhotoPath;
+
+  String get uploadPath => publicPhotoPath ?? photoPath;
+
   /// Úlovok do fronty, keď nie je signál.
   PendingCatch pending({String? fishId, String? newFishName}) => PendingCatch(
     id: catchId,
     caughtAt: caughtAt,
-    photoPath: photoPath,
+    photoPath: uploadPath,
     waterId: waterId,
     species: species,
     side: side,
@@ -159,10 +167,17 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   bool _private = false;
   PhotoQuality? _quality;
   bool _weatherLoading = true;
+  bool _blur = true;
+  Future<String>? _blurJob;
+  String? _blurredPath;
 
   @override
   void initState() {
     super.initState();
+    blurBackgroundDefault().then((v) {
+      if (mounted) setState(() => _blur = v);
+      _startBlur();
+    });
     // Počasie k úlovku (približná poloha, neukladá sa).
     // Miesto si appka zapamätá aj bez signálu a počasie doplní neskôr.
     const WeatherService().currentWithPlace().then((r) {
@@ -216,11 +231,25 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     if (leave == true && mounted) Navigator.of(context).pop();
   }
 
+  /// Pripraví kópiu s rozmazaným pozadím (na náhľad aj na zverejnenie).
+  void _startBlur() {
+    final path = _photoPath;
+    if (!_blur || path == null || _blurJob != null) return;
+    final job = blurBackground(path);
+    _blurJob = job;
+    job.then((p) {
+      if (mounted && _photoPath == path) setState(() => _blurredPath = p);
+    }, onError: (_) {});
+  }
+
   Future<void> _setPhoto(String path) async {
     setState(() {
       _photoPath = path;
       _quality = null;
+      _blurJob = null;
+      _blurredPath = null;
     });
+    _startBlur();
     final q = await checkPhoto(path);
     if (mounted && _photoPath == path) setState(() => _quality = q);
   }
@@ -360,7 +389,19 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   Future<void> _recognize() async {
     final repo = AppScope.of(context);
     final note = _note.text.trim();
+    setState(() => _busy = true);
+    String? public;
+    if (_blur) {
+      _startBlur();
+      try {
+        public = await _blurJob;
+      } catch (_) {
+        public = null; // rozmazanie zlyhalo: pošle sa originál bez metadát
+      }
+      if (!mounted) return;
+    }
     final draft = CatchDraft(
+      publicPhotoPath: public,
       photoPath: _photoPath!,
       waterId: _waterId!,
       species: _species,
@@ -420,7 +461,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             ],
             // Fotka
             _PhotoPicker(
-              path: _photoPath,
+              path: _blur ? (_blurredPath ?? _photoPath) : _photoPath,
               onShoot: _shoot,
               onGallery: _pickFromGallery,
             ),
@@ -542,6 +583,13 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   ),
               ],
             ),
+            if (water?.ruleWarning(_species, _num(_length)) case final w?)
+              _Hint(icon: Icons.warning_amber_rounded, text: w, error: true),
+            if (water?.rulesNote case final note? when note.isNotEmpty)
+              _Hint(
+                icon: Icons.gavel,
+                text: trf('Pravidlá revíru: {0}', [note]),
+              ),
 
             SectionHeader(tr('Starostlivosť o rybu')),
             FishCareFields(controller: _journal),
@@ -595,6 +643,22 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   ),
                 ),
               ],
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.blur_on),
+              title: Text(tr('Rozmazať pozadie')),
+              subtitle: Text(
+                tr(
+                  'Ryba v strede ostane ostrá, okolie sa rozmaže, aby '
+                  'nebolo poznať revír. Pozri náhľad hore.',
+                ),
+              ),
+              value: _blur,
+              onChanged: (v) {
+                setState(() => _blur = v);
+                _startBlur();
+              },
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -870,7 +934,7 @@ class _MatchScreenState extends State<MatchScreen> {
         final c = await repo.addCatch(
           fishId: fish.id,
           side: d.side,
-          photoPath: d.photoPath,
+          photoPath: d.uploadPath,
           weightKg: d.weightKg,
           lengthCm: d.lengthCm,
           note: d.note,
@@ -907,7 +971,7 @@ class _MatchScreenState extends State<MatchScreen> {
           species: d.species,
           waterId: d.waterId,
           side: d.side,
-          photoPath: d.photoPath,
+          photoPath: d.uploadPath,
           weightKg: d.weightKg,
           lengthCm: d.lengthCm,
           note: d.note,
@@ -927,6 +991,51 @@ class _MatchScreenState extends State<MatchScreen> {
       trf('Gratulujeme! {0} je tvoja ryba.', [name]),
       offline: d.pending(newFishName: name),
     );
+  }
+
+  /// Upozornenia ku kandidátovi: chytená len nedávno (pokoj pre rybu)
+  /// a váha, ktorá nesedí s jej rastom.
+  List<Widget> _candidateHints(Fish fish) {
+    final repo = AppScope.of(context);
+    final d = widget.draft;
+    final history = repo.catchesOfFish(fish.id);
+    final when = d.caughtAt;
+    DateTime? last;
+    for (final c in history) {
+      if (c.caughtAt.isAfter(when)) continue;
+      if (last == null || c.caughtAt.isAfter(last)) last = c.caughtAt;
+    }
+    final conflict = d.weightKg == null || d.extras.weightEstimated
+        ? null
+        : weightConflict(d.weightKg!, when, history);
+    final hints = [
+      ?restWarning(last, when),
+      if (conflict != null)
+        trf(
+          'Váha {0} kg nesedí s rastom tejto ryby ({1} kg dňa {2}). '
+          'Skontroluj váženie alebo či je to naozaj ona.',
+          [
+            dec(d.weightKg!, 1),
+            dec(conflict.weightKg!, 1),
+            DateFormat('d. M. yyyy', dateLocale).format(conflict.caughtAt),
+          ],
+        ),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (final h in hints)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 20, color: scheme.tertiary),
+              const SizedBox(width: 8),
+              Expanded(child: Text(h)),
+            ],
+          ),
+        ),
+    ];
   }
 
   @override
@@ -1037,6 +1146,9 @@ class _MatchScreenState extends State<MatchScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  ..._candidateHints(
+                    matches[_page.clamp(0, matches.length - 1)].fish,
                   ),
                   if (matches.length > 1)
                     Padding(
@@ -1221,6 +1333,30 @@ class _NameDialogState extends State<_NameDialog> {
           child: Text(tr('Pomenovať')),
         ),
       ],
+    );
+  }
+}
+
+/// Krátke upozornenie s ikonou pod poľom formulára.
+class _Hint extends StatelessWidget {
+  const _Hint({required this.icon, required this.text, this.error = false});
+  final IconData icon;
+  final String text;
+  final bool error;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: error ? scheme.error : scheme.tertiary),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text)),
+        ],
+      ),
     );
   }
 }

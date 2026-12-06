@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
+import '../data/stats.dart';
 import '../models.dart';
 import '../share/share_card.dart';
 import '../widgets/catch_tile.dart';
@@ -284,9 +285,48 @@ class _CatchScreenState extends State<CatchScreen> {
                           avatar: Icon(Icons.lock, size: 16),
                           label: Text(tr('Len pre mňa')),
                         ),
+                      if (repo.verified(c))
+                        Tooltip(
+                          message: tr(
+                            'Ryba bola rozpoznaná podľa šupín už skôr '
+                            'a váha sedí s jej rastom.',
+                          ),
+                          child: Chip(
+                            avatar: Icon(
+                              Icons.verified,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                            label: Text(tr('Overená ryba')),
+                          ),
+                        ),
                     ],
                   ),
                 ),
+                for (final w in [
+                  if (repo.weightSuspect(c))
+                    tr(
+                      'Váha nesedí s rastom tejto ryby podľa ostatných '
+                      'úlovkov, preto sa nepočíta do rekordov.',
+                    ),
+                  if (c.extras.released != true)
+                    ?water.ruleWarning(fish.species, c.lengthCm),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 20,
+                          color: theme.colorScheme.error,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(w)),
+                      ],
+                    ),
+                  ),
                 if (c.note != null && c.note!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
