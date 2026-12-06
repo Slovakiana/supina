@@ -15,7 +15,7 @@ concurrency:
 jobs:
   benchmark:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: research-results
-          path: brain/lab/results/latest.json
+          path: |
+            brain/lab/results/latest.json
+            brain/lab/results/research-memory.npz
           retention-days: 30
       - name: Publish public research report
         run: |
