@@ -10,7 +10,7 @@ def read(name):
     p=ROOT/name
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 def render():
-    report=read("latest.json"); mlp=read("learning.json"); cnn=read("vision.json")
+    report=read("latest.json"); mlp=read("learning.json"); cnn=read("vision.json"); hybrid=read("hybrid.json")
     if not report: return
     st.markdown("""<style>
     .signal{border:1px solid #28565c;border-radius:16px;padding:22px;background:radial-gradient(ellipse at 85% 0%,#174b50,#0a1924 70%);margin:12px 0}
@@ -50,7 +50,27 @@ def render():
     if cnn:
         a,b=st.columns(2);a.metric("Vision CNN TOP-1",f"{cnn['test_top1']*100:.2f}%");b.metric("Visual embedding","64D")
         st.caption("CNN trained from pixels, six held-out fish. Research candidate, not deployed.")
-    st.markdown("### 04 / MODEL CONTROL")
-    st.table(pd.DataFrame([{"Engine":"Geometry / RootSIFT","Role":"Research reference"},{"Engine":"Neural metric MLP","Role":"Trained candidate" if mlp else "Awaiting report"},{"Engine":"Vision CNN","Role":"Trained candidate" if cnn else "Awaiting report"},{"Engine":"Hybrid","Role":"Awaiting validation"}]))
+    st.markdown("### 04 / IDENTITY MEMORY")
+    history=pd.DataFrame(report["rows"])
+    if "roi" in history: history=history[history.roi==zone]
+    history=history[history.fish==fish]
+    a,b=st.columns(2)
+    a.metric("Research identity",str(fish))
+    b.metric("Test observation sessions",history.session.nunique())
+    st.altair_chart(alt.Chart(history).mark_line(point=True,strokeWidth=3).encode(x=alt.X("session:O",title="Observation session"),y=alt.Y("score:Q",title="Verified points"),color=alt.Color("method:N",scale=alt.Scale(domain=["Pôvodná galéria","Rastúca galéria"],range=["#829cdb",TEAL]),title="Memory"),tooltip=["session","method","score","predicted","correct"]).properties(height=240).configure(background="#091923"),use_container_width=True)
+    st.caption("Actual historical measurements for the selected fish and scale region. Session 01 supplies references; sessions 02–04 are queries.")
+    if hybrid:
+        st.markdown("### 05 / HYBRID VALIDATION")
+        a,b=st.columns(2)
+        a.metric("Geometry TOP-1",f"{hybrid['baseline']['top1']*100:.2f}%")
+        b.metric("Hybrid TOP-1",f"{hybrid['hybrid']['top1']*100:.2f}%")
+        a,b=st.columns(2)
+        a.metric("Known accepted",f"{hybrid['hybrid']['known_accept']*100:.2f}%")
+        b.metric("Simulated unknown accepted",f"{hybrid['hybrid']['simulated_unknown_accept']*100:.2f}%")
+        st.caption(f"Validation-selected neural weight: {hybrid['alpha']}. Test: {hybrid['test_queries']} queries, {hybrid['test_identities']} identities. No independent field validation.")
+        if hybrid["alpha"]==0:
+            st.info("Geometry retained: the validation procedure selected zero neural contribution. No hybrid improvement demonstrated.")
+    st.markdown("### 06 / MODEL CONTROL")
+    st.table(pd.DataFrame([{"Engine":"Geometry / RootSIFT","Role":"Research reference"},{"Engine":"Neural metric MLP","Role":"Trained candidate" if mlp else "Awaiting report"},{"Engine":"Vision CNN","Role":"Trained candidate" if cnn else "Awaiting report"},{"Engine":"Hybrid","Role":"Evaluated / research only" if hybrid else "Awaiting validation"}]))
     st.caption("No candidate has been promoted to production. Field-photo validation is required.")
     st.markdown("[Public dataset · CC BY 4.0](https://zenodo.org/records/7654255) · [Compute logs](https://github.com/Slovakiana/supina/actions)")
