@@ -1,0 +1,40 @@
+name: Supina Brain Lab smoke
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths:
+      - 'brain/lab/app.py'
+      - 'brain/lab/presentation.py'
+      - 'brain/lab/live_scan.py'
+      - 'brain/lab/social_card.py'
+      - 'brain/lab/core_dashboard.py'
+      - '.github/workflows/supina-lab-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r brain/lab/requirements.txt
+      - run: python -m compileall -q brain/lab
+      - name: Render social card and test public Streamlit view
+        run: |
+          PYTHONPATH=brain/lab:brain python - <<'PY'
+          import io,os
+          from PIL import Image
+          from social_card import card
+          from streamlit.testing.v1 import AppTest
+          p=card(Image.new("RGB",(300,100)),42,"Test evidence","Research test",0.7)
+          assert Image.open(io.BytesIO(p)).size==(1080,1350)
+          os.environ["LAB_PASSWORD"]="test-only-password"
+          a=AppTest.from_file("brain/lab/app.py",default_timeout=90).run()
+          assert not a.exception, [str(e) for e in a.exception]
+          assert not a.error, [str(e) for e in a.error]
+          print("Public UI and social card passed")
+          PY
