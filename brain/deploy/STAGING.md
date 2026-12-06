@@ -1,0 +1,11 @@
+# Staging deployment checklist
+- Use a separate Supabase project, never the existing production project for first migration.
+- Apply brain/memory/schema.sql then staging_extensions.sql using database admin access.
+- Expose supina_ai through staging PostgREST configuration; keep anon/authenticated grants revoked.
+- Configure SUPABASE_URL, SUPABASE_KEY and SUPABASE_SERVICE_ROLE_KEY in server secrets only; never in Flutter or Git.
+- Set BRAIN_MEMORY_ENABLED=1 only in the staging server after schema checks.
+- Start existing Docker service with persistent private volume and HTTPS reverse proxy. Test /health and authenticated /v1/memory/identities.
+- Verify with two test accounts that identity and observation reads never cross owner scope; verify atomic confirmation with synthetic rows.
+- Confirm storage policies and image provenance before enabling observation creation. No public image uploads or automatic training from predictions.
+- Current memory API is read-only. SQL confirmation function is not yet exposed via HTTP; secure observation ingestion remains to be implemented.
+- Keep production geometry unchanged until independent field validation and explicit deployment approval.
