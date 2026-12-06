@@ -1,5 +1,6 @@
 """Private, bounded, in-session live comparison of two manually aligned scale ROIs."""
-import io,time,hashlib
+import io,time,hashlib,os,threading
+_AUTO_LOCK=threading.Lock()
 from social_card import card
 from pathlib import Path
 import cv2
@@ -9,11 +10,21 @@ import streamlit as st
 from supina_brain import features as F
 from supina_brain.model_registry import load_metric,pair_score
 
-def prepare(raw, box=None, mirror=False):
+def prepare(raw, box=None, mirror=False, automatic=False):
     if len(raw)>10*1024*1024: raise ValueError("Maximum 10 MiB per photo.")
     with Image.open(io.BytesIO(raw)) as im:
         if im.width*im.height>16_000_000 or min(im.size)<64: raise ValueError("Use a detailed crop between 64 px and 16 MP.")
-        im=ImageOps.exif_transpose(im).convert("L")
+        im=ImageOps.exif_transpose(im)
+        if automatic:
+            from supina_brain.segment import cut
+            rgb=np.asarray(im.convert("RGB"))
+            with _AUTO_LOCK:
+                result=cut(cv2.cvtColor(rgb,cv2.COLOR_RGB2BGR))
+                if result.uncertain: raise ValueError("Uncertain fish orientation. Switch to assisted selection.")
+                gray,mask=F.prepare(result.image,result.mask,frame=True)
+                feat=F.extract(gray,mask)
+            return np.where(mask>0,gray,0).astype(np.uint8),feat
+        im=im.convert("L")
         if box is not None:
             w,h=im.size
             x0,y0,x1,y1=box
@@ -31,7 +42,12 @@ def render(fingerprint_gray,match_view):
     a,b=st.columns(2)
     left=a.file_uploader("Reference crop",type=["jpg","jpeg","png"],key="live_reference")
     right=b.file_uploader("Query crop",type=["jpg","jpeg","png"],key="live_query")
-    field=st.checkbox("Full catch photos / assisted region selection",key="field_mode")
+    modes=["Scale crops","Assisted full photos"]
+    if os.environ.get("BRAIN_AUTO_SEGMENT")=="1": modes.append("Automatic full photos")
+    mode=st.radio("Photo preparation",modes,key="live_preparation")
+    field=mode=="Assisted full photos"
+    automatic=mode=="Automatic full photos"
+    if automatic: st.caption("One fish per photo; same anatomical side. Experimental detector and mask; manual review required.")
     boxes=[None,None]; mirrors=[False,False]
     if field:
         st.caption("Select one fish per image. Keep the same anatomical side and region; exclude hands, background, text and fins.")
@@ -50,7 +66,7 @@ def render(fingerprint_gray,match_view):
             w,h=preview.size
             draw.rectangle((w*x0/100,h*y0/100,w*x1/100,h*y1/100),outline="#58ead3",width=3)
             st.image(preview,caption="Selected region; manual guidance, not automatic segmentation.")
-    signature=(tuple(hashlib.sha256(f.getvalue()).hexdigest() if f else None for f in (left,right)),tuple(boxes),tuple(mirrors))
+    signature=(tuple(hashlib.sha256(f.getvalue()).hexdigest() if f else None for f in (left,right)),tuple(boxes),tuple(mirrors),mode)
     if st.session_state.get("live_scan_signature")!=signature:
         st.session_state.pop("live_scan_result",None)
     if st.button("Run biometric scan",disabled=not(left and right),key="live_run"):
@@ -58,7 +74,7 @@ def render(fingerprint_gray,match_view):
         try:
             t=time.perf_counter()
             with st.spinner("Extracting local features and checking geometric correspondence"):
-                g,fa=prepare(left.getvalue(),boxes[0],mirrors[0]); h,fb=prepare(right.getvalue(),boxes[1],mirrors[1])
+                g,fa=prepare(left.getvalue(),boxes[0],mirrors[0],automatic); h,fb=prepare(right.getvalue(),boxes[1],mirrors[1],automatic)
                 if min(len(fa),len(fb))<8: raise ValueError("Insufficient local features. Try sharper scale crops.")
                 x,y=fingerprint_gray(g,fa),fingerprint_gray(h,fb)
                 image,count=match_view(x,y,fa,fb)
