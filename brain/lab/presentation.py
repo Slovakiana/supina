@@ -1,5 +1,7 @@
 """Public presentation console: recorded evidence, not simulated activity."""
-import base64, json
+import base64, json, io
+from PIL import Image
+from social_card import card
 from pathlib import Path
 import pandas as pd
 import altair as alt
@@ -43,6 +45,8 @@ def render():
         st.markdown("### 02 / SCALE FORENSICS")
         st.image(base64.b64decode(e["image"]),caption=f"Separate recorded ROI1 example · {e['actual']} → {e['predicted']} · {e['verified']} verified connections")
         st.caption("Actual matching visualization. This image is a fixed example, not necessarily the selected replay.")
+        poster=card(Image.open(io.BytesIO(base64.b64decode(e["image"]))),e["verified"],"Recorded scale comparison","Public dataset / Zenodo 7654255 / CC BY 4.0")
+        st.download_button("Download social card · 1080 × 1350",poster,"supina-research.png","image/png",key="public_poster")
     st.markdown("### 03 / LEARNED INTELLIGENCE")
     if mlp:
         a,b=st.columns(2);a.metric("Neural metric TOP-1",f"{mlp['test_top1']*100:.2f}%",delta=f"{(mlp['test_top1']-mlp['baseline_top1'])*100:.2f} pp");b.metric("Pair ROC AUC",f"{mlp['test_pair_auc']:.3f}")
