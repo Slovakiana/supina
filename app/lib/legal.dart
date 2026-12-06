@@ -29,7 +29,9 @@ const privacySections = <(String, String)>[
     '• E-mail a heslo (heslo len zašifrované) na prihlásenie.\n'
         '• Meno alebo prezývku a profilovú fotku, ak ju pridáš.\n'
         '• Úlovky: fotku ryby, revír, druh, bok, váhu, dĺžku, poznámku, '
-        'nástrahu, montáž, hĺbku a počasie v čase úlovku.\n'
+        'nástrahu, montáž, hĺbku, miesto (prút, vzdialenosť, dno, krmenie), '
+        'starostlivosť o rybu (čas mimo vody, ošetrenie, zranenie) a počasie '
+        'v čase úlovku.\n'
         '• Lajky, komentáre, nahlásenia a zoznam zablokovaných rybárov.\n'
         '• Upozornenia pre teba (kto chytil tvoju rybu, komentár, lajk).\n'
         '• Pri rozpoznávaní: čo appka navrhla a čo si vybral (na zlepšenie '
@@ -50,7 +52,9 @@ const privacySections = <(String, String)>[
         'všetkých prihlásených rybárov v appke. To je podstata appky: aby '
         'bolo vidieť, kto akú rybu chytil. Fotky úlovkov sú uložené pod '
         'náhodným odkazom. Na fotke nemusí byť tvoja tvár; stačí ryba. '
-        'Úlovok označený „Len pre mňa“ vidíš iba ty a nik sa oň nedozvie.',
+        'Úlovok označený „Len pre mňa“ vidíš iba ty a nik sa oň nedozvie. '
+        'Nástrahu, montáž, hĺbku a miesto (prút, vzdialenosť, krmenie) '
+        'vidíš len ty, kým ich sám nezdieľaš.',
   ),
   (
     'Rozpoznávanie rýb',

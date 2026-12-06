@@ -294,10 +294,7 @@ class _Leaderboard extends StatelessWidget {
           for (final (i, c) in board.heaviest.indexed)
             ListTile(
               leading: rank(i),
-              title: Text(
-                '${repo.fishById(c.fishId).name} · '
-                '${dec(c.weightKg!, 1)} kg',
-              ),
+              title: Text('${repo.fishById(c.fishId).name} · ${c.weightLabel}'),
               subtitle: Text(
                 '${repo.anglerById(c.anglerId).name} · '
                 '${dateFmt.format(c.caughtAt)}',

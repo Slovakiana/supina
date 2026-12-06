@@ -372,6 +372,13 @@ abstract class SupinaRepository extends ChangeNotifier {
   Water waterById(String id) => waterCache[id]!;
   Water? maybeWater(String id) => waterCache[id];
 
+  /// Údaje denníka, ktoré smie vidieť prihlásený rybár: nástrahu a miesto
+  /// cudzieho úlovku len vtedy, keď ich autor zdieľa.
+  CatchExtras extrasFor(Catch c) =>
+      c.anglerId == currentAngler?.id || c.extras.journalShared
+      ? c.extras
+      : c.extras.public;
+
   /// Ryby revíru, ktoré majú aspoň jeden viditeľný úlovok.
   List<Fish> fishInWater(String waterId) =>
       fishCache.values

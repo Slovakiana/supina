@@ -274,8 +274,7 @@ class _CatchScreenState extends State<CatchScreen> {
                           ),
                         ),
                       ),
-                      if (c.weightKg != null)
-                        Chip(label: Text('${dec(c.weightKg!, 1)} kg')),
+                      if (c.weightKg != null) Chip(label: Text(c.weightLabel!)),
                       if (c.lengthCm != null)
                         Chip(label: Text('${dec(c.lengthCm!, 0)} cm')),
                       Chip(label: Text(c.side.label)),
@@ -292,7 +291,7 @@ class _CatchScreenState extends State<CatchScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: Text(c.note!),
                   ),
-                if (!c.extras.isEmpty) _JournalCard(c.extras),
+                if (!repo.extrasFor(c).isEmpty) _JournalCard(repo.extrasFor(c)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
                   child: Row(
@@ -402,14 +401,35 @@ class _JournalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final depth = e.depthM?.toStringAsFixed(1).replaceAll('.', ',');
     final items = <(IconData, String)>[
-      if (e.bait != null) (Icons.set_meal_outlined, e.bait!),
+      if (e.bait != null)
+        (
+          Icons.set_meal_outlined,
+          [
+            e.bait!,
+            ?e.flavor,
+            if (e.sizeMm case final mm?) '$mm mm',
+          ].join(' · '),
+        ),
       if (e.rig != null) (Icons.phishing, e.rig!),
-      if (depth != null) (Icons.water, '$depth m'),
+      if (e.spot case final s?) (Icons.place_outlined, s),
+      if (e.distanceM case final d?)
+        (Icons.straighten, trf('{0} m od brehu', [dec(d, 0)])),
+      if (depth != null) (Icons.water, trf('hĺbka {0} m', [depth])),
+      if (e.bottom case final b?) (Icons.layers_outlined, b),
+      if (e.baiting case final b?) (Icons.grain, b),
+      if (e.slingKg case final k?)
+        (
+          Icons.shopping_bag_outlined,
+          trf('vážené vo vaku ({0} kg)', [dec(k, 2)]),
+        ),
+      if (e.weightEstimated) (Icons.scale, tr('váha odhadom')),
       if (e.released == true) (Icons.waves, tr('Pustená späť')),
       if (e.outOfWaterS case final s?)
         (
           Icons.timer_outlined,
-          'Mimo vody ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
+          trf('Mimo vody {0}', [
+            '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
+          ]),
         ),
       if (e.treated == true) (Icons.healing, tr('Ošetrená')),
       if (e.injury case final i?) (Icons.medical_information_outlined, i),

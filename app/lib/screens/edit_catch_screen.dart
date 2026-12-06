@@ -63,7 +63,14 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     if (_init) return;
     _init = true;
     final c = AppScope.of(context).catchById(widget.catchId)!;
-    _weight = TextEditingController(text: _fmt(c.weightKg, 2));
+    // Vo vaku: v poli je údaj z váhy (ryba + vak), uloží sa čistá váha.
+    final sling = c.extras.slingKg;
+    _weight = TextEditingController(
+      text: _fmt(
+        c.weightKg == null || sling == null ? c.weightKg : c.weightKg! + sling,
+        2,
+      ),
+    );
     _length = TextEditingController(text: _fmt(c.lengthCm, 1));
     _note = TextEditingController(text: c.note ?? '');
     _journal = JournalController(c.extras);
@@ -84,7 +91,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
   Future<void> _save() async {
-    final w = _num(_weight), l = _num(_length);
+    final w = _journal.netWeight(_num(_weight)), l = _num(_length);
     if ((w != null && (w <= 0 || w >= 200)) ||
         (l != null && (l <= 0 || l >= 400))) {
       ScaffoldMessenger.of(
@@ -162,6 +169,13 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
               ),
             ],
           ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: const Icon(Icons.shopping_bag_outlined),
+            title: Text(tr('Vážiaci vak, odhad váhy')),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: [WeighingFields(controller: _journal, weight: _weight)],
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _note,
@@ -194,7 +208,15 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          JournalFields(controller: _journal),
+          JournalFields(
+            controller: _journal,
+            history: [
+              for (final c in AppScope.of(
+                context,
+              ).catchesOfAngler(AppScope.of(context).currentAngler?.id ?? ''))
+                if (c.id != widget.catchId) c.extras,
+            ],
+          ),
           SectionHeader(tr('Starostlivosť o rybu')),
           if (_journal.outOfWaterS case final s?)
             Padding(

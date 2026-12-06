@@ -33,7 +33,10 @@ AnglerStats anglerStats(SupinaRepository repo, String anglerId) {
 Catch? heaviest(Iterable<Catch> catches) {
   Catch? best;
   for (final c in catches) {
-    if (c.weightKg != null && (best == null || c.weightKg! > best.weightKg!)) {
+    // Odhad bez váhy sa do rekordov nepočíta.
+    if (c.weightKg != null &&
+        !c.extras.weightEstimated &&
+        (best == null || c.weightKg! > best.weightKg!)) {
       best = c;
     }
   }

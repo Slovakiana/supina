@@ -113,6 +113,11 @@ class Catch {
   /// Súkromný úlovok vidí len autor.
   final bool isPrivate;
 
+  /// Váha na zobrazenie; odhad má vlnovku („~12,0 kg“).
+  String? get weightLabel => weightKg == null
+      ? null
+      : '${extras.weightEstimated ? '~' : ''}${dec(weightKg!, 1)} kg';
+
   Catch copyWith({
     double? weightKg,
     double? lengthCm,
@@ -138,6 +143,11 @@ class Catch {
 }
 
 /// Voliteľné údaje rybárskeho denníka k úlovku.
+///
+/// Verejné (stĺpce úlovku): pustená, počasie, [details] (starostlivosť,
+/// váženie). Tajné (tabuľka catch_journal): nástraha, montáž, hĺbka a
+/// [journal] (miesto, vzdialenosť, krmenie, dno…). Tie vidí len autor,
+/// ostatní iba ak [journalShared].
 class CatchExtras {
   const CatchExtras({
     this.bait,
@@ -146,6 +156,8 @@ class CatchExtras {
     this.released,
     this.weather,
     this.details = const {},
+    this.journal = const {},
+    this.journalShared = false,
   });
 
   /// Nástraha (boilie, kukurica, pelety…).
@@ -159,9 +171,14 @@ class CatchExtras {
   final bool? released;
   final Weather? weather;
 
-  /// Ďalšie údaje (stĺpec `details`): starostlivosť o rybu a bohatší
-  /// denník. Neznáme kľúče sa zachovajú.
+  /// Verejné ďalšie údaje (stĺpec `details`). Neznáme kľúče sa zachovajú.
   final Map<String, dynamic> details;
+
+  /// Tajné ďalšie údaje denníka okrem nástrahy, montáže a hĺbky.
+  final Map<String, dynamic> journal;
+
+  /// Rybár ukazuje nástrahu a miesto aj ostatným.
+  final bool journalShared;
 
   /// Koľko sekúnd bola ryba mimo vody.
   int? get outOfWaterS => (details['out_of_water_s'] as num?)?.toInt();
@@ -172,13 +189,35 @@ class CatchExtras {
   /// Poznámka o zranení (staré rany, poškodené pery…).
   String? get injury => details['injury'] as String?;
 
+  /// Hmotnosť vážiaceho vaku, ktorá sa odpočítala (kg).
+  double? get slingKg => (details['sling_kg'] as num?)?.toDouble();
+
+  /// Váha je odhad (bez váhy); nepočíta sa do rekordov.
+  bool get weightEstimated => details['weight_estimated'] == true;
+
+  /// Prút alebo miesto (napr. „Prút 2, pri ostrovčeku“).
+  String? get spot => journal['spot'] as String?;
+
+  /// Vzdialenosť nástrahy od brehu (m).
+  double? get distanceM => (journal['distance_m'] as num?)?.toDouble();
+
+  /// Krmenie (čo a koľko).
+  String? get baiting => journal['baiting'] as String?;
+
+  /// Dno: bahno, štrk, piesok, tráva, kamene…
+  String? get bottom => journal['bottom'] as String?;
+
+  /// Príchuť boilies.
+  String? get flavor => journal['flavor'] as String?;
+
+  /// Priemer boilies (mm).
+  int? get sizeMm => (journal['size_mm'] as num?)?.toInt();
+
   bool get isEmpty =>
-      bait == null &&
-      rig == null &&
-      depthM == null &&
-      released == null &&
-      weather == null &&
-      details.isEmpty;
+      released == null && weather == null && details.isEmpty && !hasJournal;
+
+  bool get hasJournal =>
+      bait != null || rig != null || depthM != null || journal.isNotEmpty;
 
   CatchExtras copyWith({Weather? weather, Map<String, dynamic>? details}) =>
       CatchExtras(
@@ -188,29 +227,70 @@ class CatchExtras {
         released: released,
         weather: weather ?? this.weather,
         details: details ?? this.details,
+        journal: journal,
+        journalShared: journalShared,
       );
 
+  /// Bez tajnej časti (cudzí úlovok, ktorý autor nezdieľa).
+  CatchExtras get public =>
+      CatchExtras(released: released, weather: weather, details: details);
+
+  /// Verejné stĺpce úlovku.
   Map<String, dynamic> toRow() => {
-    'bait': bait,
-    'rig': rig,
-    'depth_m': depthM,
     'released': released,
     'weather': weather?.toJson(),
     'details': details,
   };
 
-  factory CatchExtras.fromRow(Map<String, dynamic> r) => CatchExtras(
-    bait: r['bait'] as String?,
-    rig: r['rig'] as String?,
-    depthM: (r['depth_m'] as num?)?.toDouble(),
-    released: r['released'] as bool?,
-    weather: r['weather'] is Map
-        ? Weather.fromJson((r['weather'] as Map).cast<String, dynamic>())
-        : null,
-    details: r['details'] is Map
-        ? (r['details'] as Map).cast<String, dynamic>()
-        : const {},
+  /// Tajná časť denníka (stĺpec `data` v catch_journal).
+  Map<String, dynamic> journalData() => {
+    ...journal,
+    'bait': ?bait,
+    'rig': ?rig,
+    'depth_m': ?depthM,
+  };
+
+  /// Parametre pre create_fish_with_catch.
+  Map<String, dynamic> toRpc() => {
+    ...toRow(),
+    'journal': journalData(),
+    'journal_shared': journalShared,
+  };
+
+  /// Uloženie v telefóne (fronta bez signálu).
+  Map<String, dynamic> toJson() => toRpc();
+
+  factory CatchExtras.fromJson(Map<String, dynamic> j) => CatchExtras.fromRow(
+    j,
+    journal:
+        (j['journal'] as Map?)?.cast<String, dynamic>() ??
+        // staršia fronta: nástraha priamo v extras
+        {'bait': ?j['bait'], 'rig': ?j['rig'], 'depth_m': ?j['depth_m']},
+    journalShared: j['journal_shared'] == true,
   );
+
+  /// [r] = riadok úlovku, [journal] = `data` z catch_journal (ak je).
+  factory CatchExtras.fromRow(
+    Map<String, dynamic> r, {
+    Map<String, dynamic>? journal,
+    bool journalShared = false,
+  }) {
+    final j = {...?journal};
+    return CatchExtras(
+      bait: j.remove('bait') as String?,
+      rig: j.remove('rig') as String?,
+      depthM: (j.remove('depth_m') as num?)?.toDouble(),
+      released: r['released'] as bool?,
+      weather: r['weather'] is Map
+          ? Weather.fromJson((r['weather'] as Map).cast<String, dynamic>())
+          : null,
+      details: r['details'] is Map
+          ? (r['details'] as Map).cast<String, dynamic>()
+          : const {},
+      journal: j,
+      journalShared: journalShared,
+    );
+  }
 }
 
 /// Počasie v čase úlovku (Open-Meteo). Poloha sa neukladá.

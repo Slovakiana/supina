@@ -143,7 +143,7 @@ class _FeedCardState extends State<FeedCard>
                       children: [
                         if (c.weightKg != null)
                           InfoPill(
-                            label: '${dec(c.weightKg!, 1)} kg',
+                            label: c.weightLabel!,
                             icon: Icons.scale,
                             onPhoto: true,
                           ),

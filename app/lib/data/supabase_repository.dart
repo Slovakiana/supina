@@ -125,7 +125,11 @@ class SupabaseRepository extends SupinaRepository {
     namedById: (r['named_by'] as String?) ?? '',
   );
 
+  /// Tajné časti denníka, ktoré server ukázal (vlastné a zdieľané).
+  final _journals = <String, Map<String, dynamic>>{};
+
   Catch _catch(Map<String, dynamic> r) {
+    final j = _journals[r['id']];
     final path = r['photo_path'] as String?;
     if (path != null) _photoKeys[r['id'] as String] = path;
     return Catch(
@@ -141,7 +145,11 @@ class SupabaseRepository extends SupinaRepository {
           ? null
           : _sb.storage.from(photoBucket).getPublicUrl(path),
       note: r['note'] as String?,
-      extras: CatchExtras.fromRow(r),
+      extras: CatchExtras.fromRow(
+        r,
+        journal: (j?['data'] as Map?)?.cast<String, dynamic>(),
+        journalShared: j?['shared'] == true,
+      ),
     );
   }
 
@@ -219,6 +227,7 @@ class SupabaseRepository extends SupinaRepository {
           .select()
           .order('created_at', ascending: false)
           .limit(100),
+      _sb.from('catch_journal').select('catch_id, shared, data'),
     ]).timeout(const Duration(seconds: 20));
     return [for (final r in results) r.cast<Map<String, dynamic>>()];
   }
@@ -254,6 +263,8 @@ class SupabaseRepository extends SupinaRepository {
       final f = _fish(r);
       fishCache[f.id] = f;
     });
+    _journals.clear();
+    _each(results, 8, (r) => _journals[r['catch_id'] as String] = r);
     _each(results, 3, (r) {
       final c = _catch(r);
       // Úlovok bez ryby alebo revíru (zmazané medzitým) neukazuj.
@@ -378,6 +389,7 @@ class SupabaseRepository extends SupinaRepository {
       if (e.code != '23505') rethrow;
       row = await _sb.from('catches').select().eq('id', id).single();
     }
+    await _saveJournal(id, extras);
     final c = _catch(row);
     catchCache[c.id] = c;
     notifyListeners();
@@ -415,7 +427,7 @@ class SupabaseRepository extends SupinaRepository {
         'p_length_cm': lengthCm,
         'p_note': note,
         'p_caught_at': caughtAt?.toUtc().toIso8601String(),
-        'p_extras': extras.toRow(),
+        'p_extras': extras.toRpc(),
         'p_visibility': isPrivate ? 'private' : 'public',
       },
     );
@@ -570,9 +582,29 @@ class SupabaseRepository extends SupinaRepository {
         .eq('id', catchId)
         .select()
         .single();
+    await _saveJournal(catchId, extras);
     final c = _catch(row);
     catchCache[c.id] = c;
     notifyListeners();
+  }
+
+  /// Uloží tajnú časť denníka (alebo ju zmaže, keď je prázdna).
+  Future<void> _saveJournal(String catchId, CatchExtras extras) async {
+    final data = extras.journalData();
+    if (data.isEmpty) {
+      if (_journals.remove(catchId) != null) {
+        await _sb.from('catch_journal').delete().eq('catch_id', catchId);
+      }
+      return;
+    }
+    final row = {
+      'catch_id': catchId,
+      'shared': extras.journalShared,
+      'data': data,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    await _sb.from('catch_journal').upsert(row);
+    _journals[catchId] = row;
   }
 
   @override

@@ -87,7 +87,7 @@ class PendingCatch {
     'weight_kg': weightKg,
     'length_cm': lengthCm,
     'note': note,
-    'extras': extras.toRow(),
+    'extras': extras.toJson(),
     'private': isPrivate,
     if (place case final p?) 'place': [p.lat, p.lon],
     'error': error,
@@ -105,7 +105,7 @@ class PendingCatch {
     weightKg: (j['weight_kg'] as num?)?.toDouble(),
     lengthCm: (j['length_cm'] as num?)?.toDouble(),
     note: j['note'] as String?,
-    extras: CatchExtras.fromRow(
+    extras: CatchExtras.fromJson(
       (j['extras'] as Map?)?.cast<String, dynamic>() ?? const {},
     ),
     isPrivate: j['private'] as bool? ?? false,

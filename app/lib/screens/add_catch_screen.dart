@@ -187,6 +187,14 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       _length.text.isNotEmpty ||
       _note.text.isNotEmpty;
 
+  /// Moje predchádzajúce zápisy (návrhy nástrahy, montáže, miesta).
+  List<CatchExtras> _history() {
+    final repo = AppScope.of(context);
+    final me = repo.currentAngler;
+    if (me == null) return const [];
+    return [for (final c in repo.catchesOfAngler(me.id)) c.extras];
+  }
+
   Future<void> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
@@ -357,7 +365,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       waterId: _waterId!,
       species: _species,
       side: _side,
-      weightKg: _num(_weight),
+      weightKg: _journal.netWeight(_num(_weight)),
       lengthCm: _num(_length),
       note: note.isEmpty ? null : note,
       extras: _journal.value,
@@ -478,8 +486,13 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                 ),
               ],
             ),
-
-            const SizedBox(height: 4),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              leading: const Icon(Icons.shopping_bag_outlined),
+              title: Text(tr('Vážiaci vak, odhad váhy')),
+              childrenPadding: const EdgeInsets.only(bottom: 8),
+              children: [WeighingFields(controller: _journal, weight: _weight)],
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event),
@@ -568,7 +581,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               subtitle: Text(tr('Ryba má prednosť: doplníš aj neskôr')),
               childrenPadding: const EdgeInsets.only(bottom: 8),
               children: [
-                JournalFields(controller: _journal),
+                JournalFields(controller: _journal, history: _history()),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _note,

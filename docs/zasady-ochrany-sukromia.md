@@ -12,7 +12,7 @@ Appku Šupina prevádzkuje jej autor (ďalej „my“). Kontakt: (kontaktný e-m
 
 - E-mail a heslo (heslo len zašifrované) na prihlásenie.
 - Meno alebo prezývku a profilovú fotku, ak ju pridáš.
-- Úlovky: fotku ryby, revír, druh, bok, váhu, dĺžku, poznámku, nástrahu, montáž, hĺbku a počasie v čase úlovku.
+- Úlovky: fotku ryby, revír, druh, bok, váhu, dĺžku, poznámku, nástrahu, montáž, hĺbku, miesto (prút, vzdialenosť, dno, krmenie), starostlivosť o rybu (čas mimo vody, ošetrenie, zranenie) a počasie v čase úlovku.
 - Lajky, komentáre, nahlásenia a zoznam zablokovaných rybárov.
 - Upozornenia pre teba (kto chytil tvoju rybu, komentár, lajk).
 - Pri rozpoznávaní: čo appka navrhla a čo si vybral (na zlepšenie rozpoznávania).
@@ -23,7 +23,7 @@ Ak to povolíš, appka pri pridávaní úlovku zistí približnú polohu (asi na
 
 ### Kto vidí tvoje úlovky
 
-Úlovky, meno, profilová fotka, lajky a komentáre sú viditeľné pre všetkých prihlásených rybárov v appke. To je podstata appky: aby bolo vidieť, kto akú rybu chytil. Fotky úlovkov sú uložené pod náhodným odkazom. Na fotke nemusí byť tvoja tvár; stačí ryba. Úlovok označený „Len pre mňa“ vidíš iba ty a nik sa oň nedozvie.
+Úlovky, meno, profilová fotka, lajky a komentáre sú viditeľné pre všetkých prihlásených rybárov v appke. To je podstata appky: aby bolo vidieť, kto akú rybu chytil. Fotky úlovkov sú uložené pod náhodným odkazom. Na fotke nemusí byť tvoja tvár; stačí ryba. Úlovok označený „Len pre mňa“ vidíš iba ty a nik sa oň nedozvie. Nástrahu, montáž, hĺbku a miesto (prút, vzdialenosť, krmenie) vidíš len ty, kým ich sám nezdieľaš.
 
 ### Rozpoznávanie rýb
 

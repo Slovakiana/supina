@@ -11,7 +11,7 @@ import '../l10n.dart';
 DateFormat get dateFmt => DateFormat('d. M. yyyy', dateLocale);
 
 String measures(Catch c) => [
-  if (c.weightKg != null) '${dec(c.weightKg!, 1)} kg',
+  ?c.weightLabel,
   if (c.lengthCm != null) '${dec(c.lengthCm!, 0)} cm',
 ].join(' · ');
 

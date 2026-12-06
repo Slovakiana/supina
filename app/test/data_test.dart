@@ -7,6 +7,8 @@ import 'package:supina/data/offline_queue.dart';
 import 'package:supina/data/photo_upload.dart';
 import 'package:supina/data/weather.dart';
 import 'package:supina/models.dart';
+import 'package:supina/data/stats.dart';
+import 'package:supina/widgets/journal.dart';
 
 void main() {
   test('súkromný úlovok vidí len autor', () async {
@@ -219,5 +221,98 @@ void main() {
     expect(m.takenAt, isNull);
     expect(m.lat, isNull);
     dir.deleteSync(recursive: true);
+  });
+
+  test('denník: tajná časť sa uloží vo fronte aj zo staršej verzie', () {
+    const e = CatchExtras(
+      bait: 'Boilie',
+      rig: 'Chod',
+      depthM: 2.5,
+      released: true,
+      details: {'treated': true},
+      journal: {'spot': 'Prút 2', 'size_mm': 20},
+      journalShared: true,
+    );
+    expect(e.toRow().containsKey('bait'), isFalse); // do stĺpcov úlovku nie
+    expect(e.journalData(), {
+      'spot': 'Prút 2',
+      'size_mm': 20,
+      'bait': 'Boilie',
+      'rig': 'Chod',
+      'depth_m': 2.5,
+    });
+    final back = CatchExtras.fromJson(e.toJson());
+    expect(back.bait, 'Boilie');
+    expect(back.depthM, 2.5);
+    expect(back.spot, 'Prút 2');
+    expect(back.sizeMm, 20);
+    expect(back.journalShared, isTrue);
+    expect(back.treated, isTrue);
+    // Fronta zo staršej verzie mala nástrahu priamo v extras.
+    final old = CatchExtras.fromJson({'bait': 'Kukurica', 'released': false});
+    expect(old.bait, 'Kukurica');
+    expect(old.released, isFalse);
+  });
+
+  test('cudzí nezdieľaný denník sa neukáže', () async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final secret = await repo.addCatch(
+      fishId: 'f1',
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+      extras: const CatchExtras(bait: 'Scopex', journal: {'spot': 'Prút 2'}),
+    );
+    final shared = await repo.addCatch(
+      fishId: 'f1',
+      side: FishSide.left,
+      photoPath: '/tmp/y.jpg',
+      extras: const CatchExtras(bait: 'Kukurica', journalShared: true),
+    );
+    expect(repo.extrasFor(secret).bait, 'Scopex'); // autor vidí
+    await repo.signIn(email: 'jozef@example.com', password: 'x');
+    expect(repo.extrasFor(repo.catchById(secret.id)!).bait, isNull);
+    expect(repo.extrasFor(repo.catchById(secret.id)!).spot, isNull);
+    expect(repo.extrasFor(repo.catchById(shared.id)!).bait, 'Kukurica');
+  });
+
+  test('váženie vo vaku a odhad', () {
+    final j = JournalController();
+    expect(j.netWeight(15.4), 15.4);
+    j.sling.text = '0,9';
+    expect(j.netWeight(15.4), 14.5);
+    expect(j.value.slingKg, 0.9);
+    j.estimated = true;
+    final c = Catch(
+      id: 'x',
+      fishId: 'f',
+      anglerId: 'a',
+      caughtAt: DateTime(2026),
+      side: FishSide.left,
+      weightKg: 30,
+      extras: j.value,
+    );
+    expect(c.weightLabel, '~30,0 kg');
+    final real = Catch(
+      id: 'y',
+      fishId: 'f',
+      anglerId: 'a',
+      caughtAt: DateTime(2026),
+      side: FishSide.left,
+      weightKg: 12,
+    );
+    // Odhad (30 kg) nie je rekord, skutočné vyváženie (12 kg) áno.
+    expect(heaviest([c, real])!.id, 'y');
+    j.dispose();
+  });
+
+  test('návrhy: najprv vlastné, potom bežné', () {
+    expect(
+      learnedSuggestions(
+        ['Scopex', 'Kukurica', 'scopex ', 'Scopex', null],
+        ['Boilie', 'Kukurica'],
+      ),
+      ['Scopex', 'Kukurica', 'scopex', 'Boilie'],
+    );
   });
 }
