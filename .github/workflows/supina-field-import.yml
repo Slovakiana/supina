@@ -1,0 +1,34 @@
+name: Supina field image import
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths:
+      - '.github/workflows/supina-field-import.yml'
+      - 'brain/memory/import_commons.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'Pillow>=10.4,<13'
+      - run: python brain/memory/import_commons.py
+      - name: Publish counts only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add brain/lab/results/field-import.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish field import counts [skip ci]"
+          git fetch origin brain-lab-v1
+          git rebase origin/brain-lab-v1
+          git push origin HEAD:brain-lab-v1
