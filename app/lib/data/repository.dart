@@ -369,6 +369,7 @@ abstract class SupinaRepository extends ChangeNotifier {
       waterCache.values.toList()..sort((a, b) => a.name.compareTo(b.name));
 
   Water waterById(String id) => waterCache[id]!;
+  Water? maybeWater(String id) => waterCache[id];
 
   /// Ryby revíru, ktoré majú aspoň jeden viditeľný úlovok.
   List<Fish> fishInWater(String waterId) =>

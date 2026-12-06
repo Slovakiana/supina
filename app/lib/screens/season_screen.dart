@@ -61,6 +61,14 @@ class _SeasonScreenState extends State<SeasonScreen> {
                         PopupMenuItem(value: y, child: Text('$y')),
                     ],
                   ),
+                if (s.catches.isNotEmpty)
+                  Builder(
+                    builder: (ctx) => IconButton(
+                      tooltip: 'Zdieľať sezónu',
+                      icon: const Icon(Icons.ios_share),
+                      onPressed: () => shareSeason(ctx, s),
+                    ),
+                  ),
                 const NotificationBell(),
               ],
             ),
@@ -71,7 +79,9 @@ class _SeasonScreenState extends State<SeasonScreen> {
                 children: [
                   _Hero(stats: s, name: me.name),
                   const SizedBox(height: 12),
-                  if (s.catches.isEmpty)
+                  if (s.catches.isEmpty && repo.catchesOfAngler(me.id).isEmpty)
+                    const FirstSteps()
+                  else if (s.catches.isEmpty)
                     EmptyState(
                       icon: Icons.phishing,
                       title: 'Sezóna sa ešte nezačala',
@@ -117,9 +127,16 @@ class _SeasonScreenState extends State<SeasonScreen> {
                           value: _kg(s.totalKg),
                           label: 'kg spolu',
                         ),
+                        // Podiel pustených z úlovkov, kde to rybár zapísal
+                        // („0 pustených“ by pôsobilo zle, keď to len chýba).
                         _Stat(
                           icon: Icons.waves,
-                          value: '${s.released}',
+                          value: switch (s.catches
+                              .where((c) => c.extras.released != null)
+                              .length) {
+                            0 => '–',
+                            final n => '${(100 * s.released / n).round()} %',
+                          },
                           label: 'pustených',
                         ),
                       ],
@@ -332,6 +349,97 @@ class _Stat extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Prvé kroky nového rybára: revír, upozornenia, prvý úlovok.
+class FirstSteps extends StatefulWidget {
+  const FirstSteps({super.key});
+
+  @override
+  State<FirstSteps> createState() => _FirstStepsState();
+}
+
+class _FirstStepsState extends State<FirstSteps> {
+  String? _waterId;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = AppScope.of(context);
+    final theme = Theme.of(context);
+    final water = _waterId == null ? null : repo.maybeWater(_waterId!);
+    Widget step(
+      int n,
+      bool done,
+      String title,
+      String text, {
+      Widget? trailing,
+      VoidCallback? onTap,
+    }) => ListTile(
+      onTap: onTap,
+      leading: CircleAvatar(
+        backgroundColor: done
+            ? Brand.amber
+            : theme.colorScheme.surfaceContainerHighest,
+        foregroundColor: done ? Colors.black : theme.colorScheme.onSurface,
+        child: done ? const Icon(Icons.check, size: 20) : Text('$n'),
+      ),
+      title: Text(title),
+      subtitle: Text(text),
+      trailing: trailing,
+    );
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text('Prvé kroky', style: theme.textTheme.titleLarge),
+            ),
+            step(
+              1,
+              water != null,
+              water?.name ?? 'Kde rybáriš?',
+              water == null
+                  ? 'Vyber revír. Ryby sa porovnávajú v rámci revíru.'
+                  : 'Úlovky sa budú porovnávať s rybami odtiaľto.',
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final id = await showWaterPicker(context, selected: _waterId);
+                if (id != null) setState(() => _waterId = id);
+              },
+            ),
+            step(
+              2,
+              true,
+              'Dozvieš sa, keď ju niekto chytí',
+              'Keď niekto chytí rybu, ktorú si pomenoval, uvidíš to pod '
+                  'zvončekom hore. Nič netreba povoľovať.',
+            ),
+            step(
+              3,
+              false,
+              'Pridaj prvý úlovok',
+              'Aj starší z galérie: dátum sa načíta z fotky.',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AddCatchScreen(initialWaterId: _waterId),
+                  ),
+                ),
+                icon: const Icon(Icons.add_a_photo),
+                label: const Text('Pridať prvý úlovok'),
+              ),
+            ),
+          ],
         ),
       ),
     );

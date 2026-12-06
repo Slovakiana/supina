@@ -232,7 +232,13 @@ class _CatchScreenState extends State<CatchScreen> {
                       aspectRatio: 4 / 3,
                       child: Hero(
                         tag: 'photo-${c.id}',
-                        child: photoImage(c.photoPath!),
+                        child: photoImage(
+                          c.photoPath!,
+                          cacheWidth: thumbWidth(
+                            context,
+                            MediaQuery.sizeOf(context).width,
+                          ),
+                        ),
                       ),
                     ),
                   ),

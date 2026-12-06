@@ -127,7 +127,13 @@ class FishScreen extends StatelessWidget {
                     background: Stack(
                       fit: StackFit.expand,
                       children: [
-                        photoImage(cover),
+                        photoImage(
+                          cover,
+                          cacheWidth: thumbWidth(
+                            context,
+                            MediaQuery.sizeOf(context).width,
+                          ),
+                        ),
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(

@@ -48,3 +48,52 @@ Uint8List _clean((Uint8List, int) args) {
   out.exif = img.ExifData(); // žiadne metadáta
   return img.encodeJpg(out, quality: 88);
 }
+
+/// Čo prezradí stará fotka z galérie: kedy a približne kde vznikla.
+/// Miesto ostane v telefóne (len na počasie), na server nejde.
+class PhotoMeta {
+  const PhotoMeta({this.takenAt, this.lat, this.lon});
+  final DateTime? takenAt;
+  final double? lat;
+  final double? lon;
+}
+
+Future<PhotoMeta> readPhotoMeta(String path) => compute(_meta, path);
+
+PhotoMeta _meta(String path) {
+  try {
+    final file = File(path);
+    // EXIF je na začiatku súboru; celú fotku netreba čítať.
+    final raf = file.openSync();
+    final head = raf.readSync(256 * 1024);
+    raf.closeSync();
+    final exif = img.decodeJpgExif(head);
+    if (exif == null) return const PhotoMeta();
+    DateTime? taken;
+    final raw = (exif.exifIfd['DateTimeOriginal'] ?? exif.imageIfd['DateTime'])
+        ?.toString()
+        .trim();
+    final m = RegExp(r'^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2}):(\d{2})')
+        .firstMatch(raw ?? '');
+    if (m != null) {
+      final p = [for (var i = 1; i <= 6; i++) int.parse(m.group(i)!)];
+      final t = DateTime(p[0], p[1], p[2], p[3], p[4], p[5]);
+      if (t.year > 1990 && !t.isAfter(DateTime.now())) taken = t;
+    }
+    double? coord(String key, String refKey, String negative) {
+      final v = exif.gpsIfd[key];
+      if (v == null || v.length < 3) return null;
+      final d = v.toDouble(0) + v.toDouble(1) / 60 + v.toDouble(2) / 3600;
+      final ref = exif.gpsIfd[refKey]?.toString().trim();
+      return ref == negative ? -d : d;
+    }
+
+    return PhotoMeta(
+      takenAt: taken,
+      lat: coord('GPSLatitude', 'GPSLatitudeRef', 'S'),
+      lon: coord('GPSLongitude', 'GPSLongitudeRef', 'W'),
+    );
+  } catch (_) {
+    return const PhotoMeta();
+  }
+}

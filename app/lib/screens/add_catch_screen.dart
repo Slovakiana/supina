@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
@@ -72,8 +73,66 @@ class CatchDraft {
   );
 }
 
+/// Výber revíru (alebo pridanie nového). Vráti ID revíru.
+Future<String?> showWaterPicker(BuildContext context, {String? selected}) {
+  final repo = AppScope.of(context);
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                'Kde si ju chytil?',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+            ),
+            for (final w in repo.waters)
+              ListTile(
+                leading: Icon(
+                  w.type == WaterType.private ? Icons.lock : Icons.groups,
+                ),
+                title: Text(w.name),
+                subtitle: Text(
+                  [
+                    w.type.label,
+                    if (w.location.isNotEmpty) w.location,
+                  ].join(' · '),
+                ),
+                trailing: w.id == selected ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(ctx, w.id),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add_location_alt),
+              title: const Text('Pridať nový revír'),
+              onTap: () async {
+                final w = await showAddWaterDialog(ctx);
+                if (w != null && ctx.mounted) Navigator.pop(ctx, w.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class AddCatchScreen extends StatefulWidget {
-  const AddCatchScreen({super.key, this.startCamera = false});
+  const AddCatchScreen({
+    super.key,
+    this.startCamera = false,
+    this.initialWaterId,
+  });
+
+  /// Predvolený revír (napr. z prvých krokov).
+  final String? initialWaterId;
 
   /// Hneď otvoriť foťák (rýchly záznam z hlavného tlačidla).
   final bool startCamera;
@@ -164,6 +223,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     _defaultsSet = true;
     // Predvyplní revír a druh podľa posledného vlastného úlovku.
     final repo = AppScope.of(context);
+    if (widget.initialWaterId case final w?
+        when repo.waters.any((x) => x.id == w)) {
+      _waterId = w;
+      return;
+    }
     final me = repo.currentAngler;
     final last = me == null ? null : repo.catchesOfAngler(me.id).firstOrNull;
     final lastFish = last == null ? null : repo.maybeFish(last.fishId);
@@ -188,12 +252,85 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
   Future<void> _pickFromGallery() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 2400,
-      imageQuality: 90,
+    // Bez zmenšenia: originál má EXIF s dátumom (a miestom) úlovku.
+    // Pred nahratím sa fotka aj tak zmenší a EXIF sa odstráni.
+    final file = await _picker.pickImage(source: ImageSource.gallery);
+    if (file == null) return;
+    await _setPhoto(file.path);
+    final meta = await readPhotoMeta(file.path);
+    final taken = meta.takenAt;
+    if (!mounted || taken == null) return;
+    if (DateTime.now().difference(taken) < const Duration(hours: 2)) return;
+    // Starší úlovok: dátum z fotky, počasie z toho dňa (ak má fotka miesto).
+    final place = meta.lat == null || meta.lon == null
+        ? null
+        : Place.coarse(meta.lat!, meta.lon!);
+    setState(() {
+      _caughtAt = taken;
+      _place = place;
+      _journal.weather = null;
+      _weatherLoading = place != null;
+    });
+    if (place == null) return;
+    Weather? w;
+    try {
+      w = await const WeatherService().at(place, taken);
+    } on Exception {
+      w = null;
+    }
+    if (!mounted || _caughtAt != taken) return;
+    setState(() {
+      _journal.weather = w;
+      _weatherLoading = false;
+    });
+  }
+
+  /// Úlovok z minulosti (z galérie); null = práve teraz.
+  DateTime? _caughtAt;
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final current = _caughtAt ?? now;
+    final d = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: DateTime(1990),
+      lastDate: now,
     );
-    if (file != null) await _setPhoto(file.path);
+    if (d == null || !mounted) return;
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(current),
+    );
+    if (!mounted) return;
+    final picked = DateTime(
+      d.year,
+      d.month,
+      d.day,
+      t?.hour ?? current.hour,
+      t?.minute ?? current.minute,
+    );
+    final when = picked.isAfter(now) ? now : picked;
+    setState(() => _caughtAt = when);
+    // Počasie zo zvoleného času (to súčasné by k nemu nesedelo).
+    if (now.difference(when) < const Duration(hours: 2)) return;
+    final place = _place;
+    setState(() {
+      _journal.weather = null;
+      _weatherLoading = place != null;
+    });
+    if (place == null) return;
+    Weather? w;
+    try {
+      w = await const WeatherService().at(place, when);
+    } on Exception {
+      w = null;
+    }
+    if (!mounted || _caughtAt != when) return;
+    setState(() {
+      _journal.weather = w;
+      _weatherLoading = false;
+    });
   }
 
   Future<void> _shoot() async {
@@ -207,53 +344,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   }
 
   Future<void> _chooseWater() async {
-    final repo = AppScope.of(context);
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-                child: Text(
-                  'Kde si ju chytil?',
-                  style: Theme.of(ctx).textTheme.titleLarge,
-                ),
-              ),
-              for (final w in repo.waters)
-                ListTile(
-                  leading: Icon(
-                    w.type == WaterType.private ? Icons.lock : Icons.groups,
-                  ),
-                  title: Text(w.name),
-                  subtitle: Text(
-                    [
-                      w.type.label,
-                      if (w.location.isNotEmpty) w.location,
-                    ].join(' · '),
-                  ),
-                  trailing: w.id == _waterId ? const Icon(Icons.check) : null,
-                  onTap: () => Navigator.pop(ctx, w.id),
-                ),
-              ListTile(
-                leading: const Icon(Icons.add_location_alt),
-                title: const Text('Pridať nový revír'),
-                onTap: () async {
-                  final w = await showAddWaterDialog(ctx);
-                  if (w != null && ctx.mounted) Navigator.pop(ctx, w.id);
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final picked = await showWaterPicker(context, selected: _waterId);
     if (picked != null) setState(() => _waterId = picked);
   }
 
@@ -271,6 +362,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       extras: _journal.value,
       isPrivate: _private,
       place: _place,
+      caughtAt: _caughtAt,
     );
     setState(() => _busy = true);
     try {
@@ -313,8 +405,10 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            OutOfWaterTimer(controller: _journal),
-            const SizedBox(height: 8),
+            if (_caughtAt == null) ...[
+              OutOfWaterTimer(controller: _journal),
+              const SizedBox(height: 8),
+            ],
             // Fotka
             _PhotoPicker(
               path: _photoPath,
@@ -382,6 +476,24 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   ),
                 ),
               ],
+            ),
+
+            const SizedBox(height: 4),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.event),
+              title: Text(
+                _caughtAt == null
+                    ? 'Práve teraz'
+                    : DateFormat('d. M. yyyy, H:mm', 'sk').format(_caughtAt!),
+              ),
+              subtitle: Text(
+                _caughtAt == null
+                    ? 'Starší úlovok? Zmeň dátum.'
+                    : 'Dátum úlovku (z fotky alebo zadaný)',
+              ),
+              trailing: const Icon(Icons.edit_calendar),
+              onTap: _pickDate,
             ),
 
             const SectionHeader('Revír a druh'),

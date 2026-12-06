@@ -9,197 +9,15 @@ import 'package:share_plus/share_plus.dart';
 
 import '../app_scope.dart';
 import '../art/scale_art.dart';
+import '../data/stats.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/fish_shape.dart';
 
-/// Formát príbehu (Instagram, WhatsApp, Facebook): 1080 × 1920.
-const shareWidth = 1080.0;
-const shareHeight = 1920.0;
-
-/// Údaje na kartu úlovku.
-class ShareCardData {
-  const ShareCardData({
-    required this.fishName,
-    required this.species,
-    required this.anglerName,
-    required this.waterName,
-    required this.caughtAt,
-    required this.timesCaught,
-    this.weightKg,
-    this.lengthCm,
-  });
-  final String fishName;
-  final String species;
-  final String anglerName;
-  final String waterName;
-  final DateTime caughtAt;
-  final int timesCaught;
-  final double? weightKg;
-  final double? lengthCm;
-
-  factory ShareCardData.of(BuildContext context, Catch c) {
-    final repo = AppScope.of(context);
-    final fish = repo.fishById(c.fishId);
-    final catches = repo.catchesOfFish(fish.id);
-    return ShareCardData(
-      fishName: fish.name,
-      species: fish.species,
-      anglerName: repo.anglerById(c.anglerId).name,
-      waterName: repo.waterById(fish.waterId).name,
-      caughtAt: c.caughtAt,
-      timesCaught: catches.where((x) => !x.caughtAt.isAfter(c.caughtAt)).length,
-      weightKg: c.weightKg,
-      lengthCm: c.lengthCm,
-    );
-  }
-}
-
-/// Karta úlovku na zdieľanie: fotka, meno ryby, miery a kto ju chytil.
-class ShareCardPainter extends CustomPainter {
-  ShareCardPainter({required this.data, this.photo});
-  final ShareCardData data;
-  final ui.Image? photo;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / shareWidth;
-    final w = size.width, h = size.height;
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = const Color(0xFF0B1F1B),
-    );
-
-    // Fotka cez hornú časť s prechodom do tmavej.
-    final photoRect = Rect.fromLTWH(0, 0, w, h * 0.66);
-    final p = photo;
-    if (p != null) {
-      final src = _cover(
-        Size(p.width.toDouble(), p.height.toDouble()),
-        photoRect.size,
-      );
-      canvas.drawImageRect(
-        p,
-        src,
-        photoRect,
-        Paint()..filterQuality = FilterQuality.high,
-      );
-    } else {
-      canvas.drawRect(photoRect, Paint()..color = Brand.lake);
-    }
-    canvas.drawRect(
-      Rect.fromLTWH(0, h * 0.40, w, h * 0.27),
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(0, h * 0.40),
-          Offset(0, h * 0.67),
-          [const Color(0x000B1F1B), const Color(0xFF0B1F1B)],
-        ),
-    );
-    // Horný pásik so značkou.
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, w, 150 * u),
-      Paint()
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, 150 * u), [
-          const Color(0x99000000),
-          const Color(0x00000000),
-        ]),
-    );
-    _fishLogo(canvas, Offset(60 * u, 52 * u), 70 * u);
-    _text(
-      canvas,
-      'ŠUPINA',
-      Offset(146 * u, 52 * u),
-      size: 40 * u,
-      weight: FontWeight.w900,
-      spacing: 6 * u,
-    );
-
-    var y = h * 0.62;
-    if (data.timesCaught > 1) {
-      _pill(canvas, 'CHYTENÁ ${data.timesCaught}×', Offset(70 * u, y), u);
-      y += 90 * u;
-    } else {
-      _pill(canvas, 'NOVÁ RYBA', Offset(70 * u, y), u);
-      y += 90 * u;
-    }
-    y += _text(
-      canvas,
-      data.fishName.toUpperCase(),
-      Offset(70 * u, y),
-      size: data.fishName.length > 12 ? 104 * u : 136 * u,
-      weight: FontWeight.w900,
-      maxWidth: w - 140 * u,
-    );
-    y += 8 * u;
-    y += _text(
-      canvas,
-      '${data.species} · ${data.waterName}',
-      Offset(70 * u, y),
-      size: 40 * u,
-      color: const Color(0xCCFFFFFF),
-      maxWidth: w - 140 * u,
-    );
-    y += 56 * u;
-
-    String n(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
-    final stats = <(String, String)>[
-      if (data.weightKg != null) ('VÁHA', '${n(data.weightKg!, 1)} kg'),
-      if (data.lengthCm != null) ('DĹŽKA', '${n(data.lengthCm!, 0)} cm'),
-      ('DÁTUM', DateFormat('d. M. yyyy', 'sk').format(data.caughtAt)),
-    ];
-    final colW = (w - 140 * u) / stats.length;
-    for (final (i, (label, value)) in stats.indexed) {
-      final x = 70 * u + i * colW;
-      _text(
-        canvas,
-        label,
-        Offset(x, y),
-        size: 28 * u,
-        color: Brand.amber,
-        weight: FontWeight.w700,
-        spacing: 3 * u,
-      );
-      _text(
-        canvas,
-        value,
-        Offset(x, y + 42 * u),
-        size: 52 * u,
-        weight: FontWeight.w800,
-        maxWidth: colW - 12 * u,
-      );
-    }
-    y += 160 * u;
-    _text(
-      canvas,
-      'Chytil ${data.anglerName}',
-      Offset(70 * u, y),
-      size: 40 * u,
-      color: const Color(0xCCFFFFFF),
-      maxWidth: w - 140 * u,
-    );
-
-    // Pätička: výzva pre ostatných.
-    final fy = h - 150 * u;
-    canvas.drawLine(
-      Offset(70 * u, fy - 30 * u),
-      Offset(w - 70 * u, fy - 30 * u),
-      Paint()
-        ..color = const Color(0x33FFFFFF)
-        ..strokeWidth = 2 * u,
-    );
-    _text(
-      canvas,
-      'Chytil si ju aj ty? Šupina ju spozná podľa šupín.',
-      Offset(70 * u, fy),
-      size: 34 * u,
-      color: const Color(0xB3FFFFFF),
-      maxWidth: w - 140 * u,
-    );
-  }
-
-  static Rect _cover(Size src, Size dst) {
+/// Spoločné kreslenie kariet na zdieľanie (text, logo, štítok).
+mixin _CardKit {
+  Rect _cover(Size src, Size dst) {
     final s = dst.width / dst.height;
     if (src.width / src.height > s) {
       final cw = src.height * s;
@@ -266,6 +84,220 @@ class ShareCardPainter extends CustomPainter {
     tp.paint(canvas, at);
     return tp.height;
   }
+}
+
+/// Formát príbehu (Instagram, WhatsApp, Facebook): 1080 × 1920.
+const shareWidth = 1080.0;
+const shareHeight = 1920.0;
+
+/// Hashtagy kaprárskej komunity (aby príspevok našli aj cudzí rybári).
+const shareHashtags = '#supina #kaprarina #carpfishing';
+
+/// Údaje na kartu úlovku.
+class ShareCardData {
+  const ShareCardData({
+    required this.fishName,
+    required this.species,
+    required this.anglerName,
+    required this.waterName,
+    required this.caughtAt,
+    required this.timesCaught,
+    this.weightKg,
+    this.lengthCm,
+    this.returned = false,
+  });
+
+  /// „Matilda sa vrátila“: moju rybu chytil niekto iný.
+  final bool returned;
+  final String fishName;
+  final String species;
+  final String anglerName;
+  final String waterName;
+  final DateTime caughtAt;
+  final int timesCaught;
+  final double? weightKg;
+  final double? lengthCm;
+
+  factory ShareCardData.of(
+    BuildContext context,
+    Catch c, {
+    bool returned = false,
+  }) {
+    final repo = AppScope.of(context);
+    final fish = repo.fishById(c.fishId);
+    final catches = repo.catchesOfFish(fish.id);
+    return ShareCardData(
+      fishName: fish.name,
+      species: fish.species,
+      anglerName: repo.anglerById(c.anglerId).name,
+      waterName: repo.waterById(fish.waterId).name,
+      caughtAt: c.caughtAt,
+      timesCaught: catches.where((x) => !x.caughtAt.isAfter(c.caughtAt)).length,
+      weightKg: c.weightKg,
+      lengthCm: c.lengthCm,
+      returned: returned,
+    );
+  }
+
+  /// Text k obrázku pri zdieľaní.
+  String get message => switch ((returned, timesCaught)) {
+    (true, _) =>
+      '$fishName sa vrátila! Tentoraz ju chytil $anglerName ($waterName), '
+          'už po $timesCaught. raz. Spoznala ju appka Šupina. $shareHashtags',
+    (false, > 1) =>
+      'Chytil som $fishName ($waterName), už po $timesCaught. raz! '
+          'Spoznala ju appka Šupina. $shareHashtags',
+    _ => 'Chytil som novú rybu a pomenoval som ju $fishName! $shareHashtags',
+  };
+}
+
+/// Karta úlovku na zdieľanie: fotka, meno ryby, miery a kto ju chytil.
+class ShareCardPainter extends CustomPainter with _CardKit {
+  ShareCardPainter({required this.data, this.photo});
+  final ShareCardData data;
+  final ui.Image? photo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / shareWidth;
+    final w = size.width, h = size.height;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF0B1F1B),
+    );
+
+    // Fotka cez hornú časť s prechodom do tmavej.
+    final photoRect = Rect.fromLTWH(0, 0, w, h * 0.66);
+    final p = photo;
+    if (p != null) {
+      final src = _cover(
+        Size(p.width.toDouble(), p.height.toDouble()),
+        photoRect.size,
+      );
+      canvas.drawImageRect(
+        p,
+        src,
+        photoRect,
+        Paint()..filterQuality = FilterQuality.high,
+      );
+    } else {
+      canvas.drawRect(photoRect, Paint()..color = Brand.lake);
+    }
+    canvas.drawRect(
+      Rect.fromLTWH(0, h * 0.40, w, h * 0.27),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, h * 0.40),
+          Offset(0, h * 0.67),
+          [const Color(0x000B1F1B), const Color(0xFF0B1F1B)],
+        ),
+    );
+    // Horný pásik so značkou.
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, 150 * u),
+      Paint()
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, 150 * u), [
+          const Color(0x99000000),
+          const Color(0x00000000),
+        ]),
+    );
+    _fishLogo(canvas, Offset(60 * u, 52 * u), 70 * u);
+    _text(
+      canvas,
+      'ŠUPINA',
+      Offset(146 * u, 52 * u),
+      size: 40 * u,
+      weight: FontWeight.w900,
+      spacing: 6 * u,
+    );
+
+    var y = h * 0.62;
+    if (data.returned) {
+      _pill(canvas, 'SA VRÁTILA!', Offset(70 * u, y), u);
+      y += 90 * u;
+    } else if (data.timesCaught > 1) {
+      _pill(canvas, 'CHYTENÁ ${data.timesCaught}×', Offset(70 * u, y), u);
+      y += 90 * u;
+    } else {
+      _pill(canvas, 'NOVÁ RYBA', Offset(70 * u, y), u);
+      y += 90 * u;
+    }
+    y += _text(
+      canvas,
+      data.fishName.toUpperCase(),
+      Offset(70 * u, y),
+      size: data.fishName.length > 12 ? 104 * u : 136 * u,
+      weight: FontWeight.w900,
+      maxWidth: w - 140 * u,
+    );
+    y += 8 * u;
+    y += _text(
+      canvas,
+      '${data.species} · ${data.waterName}',
+      Offset(70 * u, y),
+      size: 40 * u,
+      color: const Color(0xCCFFFFFF),
+      maxWidth: w - 140 * u,
+    );
+    y += 56 * u;
+
+    String n(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
+    final stats = <(String, String)>[
+      if (data.weightKg != null) ('VÁHA', '${n(data.weightKg!, 1)} kg'),
+      if (data.lengthCm != null) ('DĹŽKA', '${n(data.lengthCm!, 0)} cm'),
+      ('DÁTUM', DateFormat('d. M. yyyy', 'sk').format(data.caughtAt)),
+    ];
+    final colW = (w - 140 * u) / stats.length;
+    for (final (i, (label, value)) in stats.indexed) {
+      final x = 70 * u + i * colW;
+      _text(
+        canvas,
+        label,
+        Offset(x, y),
+        size: 28 * u,
+        color: Brand.amber,
+        weight: FontWeight.w700,
+        spacing: 3 * u,
+      );
+      _text(
+        canvas,
+        value,
+        Offset(x, y + 42 * u),
+        size: 52 * u,
+        weight: FontWeight.w800,
+        maxWidth: colW - 12 * u,
+      );
+    }
+    y += 160 * u;
+    _text(
+      canvas,
+      data.returned
+          ? 'Tentoraz ju chytil ${data.anglerName} · ${data.timesCaught}. raz'
+          : 'Chytil ${data.anglerName}',
+      Offset(70 * u, y),
+      size: 40 * u,
+      color: const Color(0xCCFFFFFF),
+      maxWidth: w - 140 * u,
+    );
+
+    // Pätička: výzva pre ostatných.
+    final fy = h - 150 * u;
+    canvas.drawLine(
+      Offset(70 * u, fy - 30 * u),
+      Offset(w - 70 * u, fy - 30 * u),
+      Paint()
+        ..color = const Color(0x33FFFFFF)
+        ..strokeWidth = 2 * u,
+    );
+    _text(
+      canvas,
+      'Chytil si ju aj ty? Šupina ju spozná podľa šupín.',
+      Offset(70 * u, fy),
+      size: 34 * u,
+      color: const Color(0xB3FFFFFF),
+      maxWidth: w - 140 * u,
+    );
+  }
 
   @override
   bool shouldRepaint(ShareCardPainter old) =>
@@ -288,8 +320,12 @@ Future<Uint8List> renderShareCard(ShareCardData data, ui.Image? photo) async {
 }
 
 /// Vytvorí kartu úlovku a otvorí zdieľanie (Instagram, WhatsApp…).
-Future<void> shareCatch(BuildContext context, Catch c) async {
-  final data = ShareCardData.of(context, c);
+Future<void> shareCatch(
+  BuildContext context,
+  Catch c, {
+  bool returned = false,
+}) async {
+  final data = ShareCardData.of(context, c, returned: returned);
   final messenger = ScaffoldMessenger.of(context);
   final box = context.findRenderObject() as RenderBox?;
   try {
@@ -304,11 +340,7 @@ Future<void> shareCatch(BuildContext context, Catch c) async {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'image/png')],
-        text: data.timesCaught > 1
-            ? 'Chytil som ${data.fishName} (${data.waterName}), už po '
-                  '${data.timesCaught}. raz! Spoznala ju appka Šupina.'
-            : 'Chytil som novú rybu a pomenoval som ju ${data.fishName}! '
-                  '#supina',
+        text: data.message,
         sharePositionOrigin: box == null
             ? null
             : box.localToGlobal(Offset.zero) & box.size,
@@ -350,3 +382,201 @@ const inviteUrl = String.fromEnvironment(
   'INVITE_URL',
   defaultValue: 'https://github.com/Slovakiana/supina/releases',
 );
+
+/// Súhrn sezóny na zdieľanie (koniec roka, „moja sezóna 2026“).
+class SeasonCardPainter extends CustomPainter with _CardKit {
+  SeasonCardPainter({
+    required this.stats,
+    required this.angler,
+    this.photo,
+    this.bestFish,
+  });
+  final SeasonStats stats;
+  final String angler;
+  final ui.Image? photo;
+
+  /// Meno ryby s rekordom sezóny.
+  final String? bestFish;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / shareWidth;
+    final w = size.width, h = size.height;
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF0B1F1B),
+    );
+    final photoRect = Rect.fromLTWH(0, 0, w, h * 0.45);
+    final p = photo;
+    if (p != null) {
+      canvas.drawImageRect(
+        p,
+        _cover(Size(p.width.toDouble(), p.height.toDouble()), photoRect.size),
+        photoRect,
+        Paint()..filterQuality = FilterQuality.high,
+      );
+    } else {
+      canvas.drawRect(photoRect, Paint()..color = Brand.lake);
+    }
+    canvas.drawRect(
+      Rect.fromLTWH(0, h * 0.25, w, h * 0.21),
+      Paint()
+        ..shader = ui.Gradient.linear(
+          Offset(0, h * 0.25),
+          Offset(0, h * 0.46),
+          [const Color(0x000B1F1B), const Color(0xFF0B1F1B)],
+        ),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, w, 150 * u),
+      Paint()
+        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, 150 * u), [
+          const Color(0x99000000),
+          const Color(0x00000000),
+        ]),
+    );
+    _fishLogo(canvas, Offset(60 * u, 52 * u), 70 * u);
+    _text(
+      canvas,
+      'ŠUPINA',
+      Offset(146 * u, 52 * u),
+      size: 40 * u,
+      weight: FontWeight.w900,
+      spacing: 6 * u,
+    );
+
+    final m = 70 * u;
+    var y = h * 0.40;
+    _pill(canvas, 'MOJA SEZÓNA ${stats.year}', Offset(m, y), u);
+    y += 100 * u;
+    y += _text(
+      canvas,
+      angler,
+      Offset(m, y),
+      size: 96 * u,
+      weight: FontWeight.w900,
+      maxWidth: w - 2 * m,
+    );
+    y += 50 * u;
+
+    String n(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
+    final cells = <(String, String)>[
+      ('ÚLOVKOV', '${stats.catches.length}'),
+      ('RÔZNYCH RÝB', '${stats.distinctFish}'),
+      ('POMENOVANÝCH', '${stats.namedFish}'),
+      ('KG SPOLU', n(stats.totalKg, 0)),
+    ];
+    final colW = (w - 2 * m) / 2;
+    for (final (i, (label, value)) in cells.indexed) {
+      final x = m + (i % 2) * colW;
+      final cy = y + (i ~/ 2) * 190 * u;
+      _text(
+        canvas,
+        value,
+        Offset(x, cy),
+        size: 100 * u,
+        weight: FontWeight.w900,
+        maxWidth: colW - 12 * u,
+      );
+      _text(
+        canvas,
+        label,
+        Offset(x, cy + 118 * u),
+        size: 28 * u,
+        color: Brand.amber,
+        weight: FontWeight.w700,
+        spacing: 3 * u,
+      );
+    }
+    y += 400 * u;
+    final best = stats.seasonBest;
+    if (best?.weightKg case final kg?) {
+      _text(
+        canvas,
+        'REKORD SEZÓNY',
+        Offset(m, y),
+        size: 28 * u,
+        color: Brand.amber,
+        weight: FontWeight.w700,
+        spacing: 3 * u,
+      );
+      y += 44 * u;
+      _text(
+        canvas,
+        '${bestFish ?? 'Ryba'} · ${n(kg, 1)} kg',
+        Offset(m, y),
+        size: 56 * u,
+        weight: FontWeight.w800,
+        maxWidth: w - 2 * m,
+      );
+    }
+
+    final fy = h - 150 * u;
+    canvas.drawLine(
+      Offset(m, fy - 30 * u),
+      Offset(w - m, fy - 30 * u),
+      Paint()
+        ..color = const Color(0x33FFFFFF)
+        ..strokeWidth = 2 * u,
+    );
+    _text(
+      canvas,
+      'Každá ryba má svoje meno. Šupina ju spozná podľa šupín.',
+      Offset(m, fy),
+      size: 34 * u,
+      color: const Color(0xB3FFFFFF),
+      maxWidth: w - 2 * m,
+    );
+  }
+
+  @override
+  bool shouldRepaint(SeasonCardPainter old) =>
+      old.stats != stats || old.photo != photo;
+}
+
+/// Vytvorí obrázok sezóny a otvorí zdieľanie.
+Future<void> shareSeason(BuildContext context, SeasonStats stats) async {
+  final repo = AppScope.of(context);
+  final me = repo.currentAngler;
+  if (me == null) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final box = context.findRenderObject() as RenderBox?;
+  final best = stats.seasonBest;
+  try {
+    final photo = best?.photoPath == null
+        ? null
+        : await resolveImage(imageProvider(best!.photoPath!));
+    final rec = ui.PictureRecorder();
+    SeasonCardPainter(
+      stats: stats,
+      angler: me.name,
+      photo: photo,
+      bestFish: best == null ? null : repo.maybeFish(best.fishId)?.name,
+    ).paint(Canvas(rec), const Size(shareWidth, shareHeight));
+    final img = await rec.endRecording().toImage(
+      shareWidth.toInt(),
+      shareHeight.toInt(),
+    );
+    final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
+    photo?.dispose();
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/supina-sezona-${stats.year}.png');
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: 'image/png')],
+        text:
+            'Moja sezóna ${stats.year}: ${stats.catches.length} úlovkov, '
+            '${stats.distinctFish} rôznych rýb. $shareHashtags',
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Sezónu sa nepodarilo zdieľať: $e')),
+    );
+  }
+}

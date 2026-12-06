@@ -112,7 +112,16 @@ class _FeedCardState extends State<FeedCard>
                 fit: StackFit.expand,
                 children: [
                   if (c.photoPath != null)
-                    Hero(tag: 'photo-${c.id}', child: photoImage(c.photoPath!))
+                    Hero(
+                      tag: 'photo-${c.id}',
+                      child: photoImage(
+                        c.photoPath!,
+                        cacheWidth: thumbWidth(
+                          context,
+                          MediaQuery.sizeOf(context).width,
+                        ),
+                      ),
+                    )
                   else
                     ColoredBox(
                       color: scheme.primaryContainer,

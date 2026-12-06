@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
+import '../share/share_card.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/ui.dart';
@@ -114,6 +115,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ),
                     title: Text(text),
                     subtitle: Text(relativeTime(n.createdAt)),
+                    // Moja ryba sa vrátila: pochváliť sa je najlepšia reklama.
+                    trailing:
+                        n.kind == NotificationKind.recatch &&
+                            repo.catchById(n.catchId) != null
+                        ? Builder(
+                            builder: (ctx) => IconButton(
+                              tooltip: 'Zdieľať: ${fish.name} sa vrátila',
+                              icon: const Icon(Icons.ios_share),
+                              onPressed: () => shareCatch(
+                                ctx,
+                                repo.catchById(n.catchId)!,
+                                returned: true,
+                              ),
+                            ),
+                          )
+                        : null,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => CatchScreen(catchId: n.catchId),

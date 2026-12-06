@@ -183,4 +183,41 @@ void main() {
     expect(w.pressureTrend, 3); // 1014 − 1011
     expect(WeatherService.parseHourly(j, DateTime.utc(2026, 6, 2, 12)), isNull);
   });
+
+  test('stará fotka z galérie: dátum a miesto z EXIF', () async {
+    final photo = img.Image(width: 64, height: 32);
+    photo.exif.exifIfd['DateTimeOriginal'] = img.IfdValueAscii(
+      '2025:06:14 05:42:10',
+    );
+    photo.exif.gpsIfd['GPSLatitudeRef'] = img.IfdValueAscii('N');
+    photo.exif.gpsIfd['GPSLatitude'] = img.IfdValueRational.list([
+      img.Rational(48, 1),
+      img.Rational(9, 1),
+      img.Rational(0, 1),
+    ]);
+    photo.exif.gpsIfd['GPSLongitudeRef'] = img.IfdValueAscii('E');
+    photo.exif.gpsIfd['GPSLongitude'] = img.IfdValueRational.list([
+      img.Rational(17, 1),
+      img.Rational(6, 1),
+      img.Rational(36, 1),
+    ]);
+    final dir = Directory.systemTemp.createTempSync('supina');
+    final path = '${dir.path}/stara.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(photo));
+    final m = await readPhotoMeta(path);
+    expect(m.takenAt, DateTime(2025, 6, 14, 5, 42, 10));
+    expect(m.lat, closeTo(48.15, 0.001));
+    expect(m.lon, closeTo(17.11, 0.001));
+    dir.deleteSync(recursive: true);
+  });
+
+  test('fotka bez EXIF nič neprezradí', () async {
+    final dir = Directory.systemTemp.createTempSync('supina');
+    final path = '${dir.path}/nova.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(img.Image(width: 8, height: 8)));
+    final m = await readPhotoMeta(path);
+    expect(m.takenAt, isNull);
+    expect(m.lat, isNull);
+    dir.deleteSync(recursive: true);
+  });
 }

@@ -15,17 +15,24 @@ String measures(Catch c) => [
 ].join(' · ');
 
 /// Obrázok zo siete (URL) alebo zo súboru v telefóne.
-Widget photoImage(String path, {BoxFit fit = BoxFit.cover}) =>
+/// Fotka úlovku. [cacheWidth] = šírka v pixeloch, na ktorú sa fotka
+/// dekóduje: náhľad nemusí držať v pamäti celú 2400 px fotku.
+Widget photoImage(String path, {BoxFit fit = BoxFit.cover, int? cacheWidth}) =>
     path.startsWith('http')
     ? Image.network(
         path,
         fit: fit,
+        cacheWidth: cacheWidth,
         errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
         loadingBuilder: (_, child, progress) => progress == null
             ? child
             : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       )
-    : Image.file(File(path), fit: fit);
+    : Image.file(File(path), fit: fit, cacheWidth: cacheWidth);
+
+/// Šírka v pixeloch pre náhľad danej logickej šírky.
+int thumbWidth(BuildContext context, double logical) =>
+    (logical * MediaQuery.devicePixelRatioOf(context)).round();
 
 ImageProvider imageProvider(String path) => path.startsWith('http')
     ? NetworkImage(path)
@@ -44,7 +51,7 @@ class CatchPhoto extends StatelessWidget {
       child: SizedBox.square(
         dimension: size,
         child: p != null
-            ? photoImage(p)
+            ? photoImage(p, cacheWidth: thumbWidth(context, size))
             : ColoredBox(
                 color: Theme.of(context).colorScheme.primaryContainer,
                 child: const Icon(Icons.set_meal),
@@ -65,7 +72,13 @@ class AnglerAvatar extends StatelessWidget {
     final url = angler.avatarUrl;
     return CircleAvatar(
       radius: radius,
-      backgroundImage: url != null ? imageProvider(url) : null,
+      backgroundImage: url != null
+          ? ResizeImage(
+              imageProvider(url),
+              width: thumbWidth(context, radius * 2),
+              policy: ResizeImagePolicy.fit,
+            )
+          : null,
       child: url == null
           ? Text(
               angler.name.isEmpty ? '?' : angler.name[0].toUpperCase(),

@@ -163,11 +163,23 @@ class MockRepository extends SupinaRepository {
         weightKg: 18.5,
         lengthCm: 110,
       ),
+      // Marek chytil Petrovho Jazveca (Peter dostane upozornenie).
+      Catch(
+        id: 'c5',
+        fishId: 'f2',
+        anglerId: 'a3',
+        caughtAt: now.subtract(const Duration(hours: 5)),
+        side: FishSide.right,
+        weightKg: 11.6,
+        lengthCm: 77,
+        extras: const CatchExtras(released: true),
+      ),
     ]) {
       catchCache[c.id] = c;
     }
     // Peter chytil Jozefovu Matildu; Marek dal lajk a Jozef komentár Petrovi.
     _notifyRecatch(catchCache['c2']!);
+    _notifyRecatch(catchCache['c5']!);
     likeCache['c3'] = {'a3'};
     _notify(
       'a2',

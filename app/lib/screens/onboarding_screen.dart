@@ -35,6 +35,12 @@ const _pages = [
     'Ak rybu ešte nikto nechytil, dáš jej meno. Sleduj, kto ju chytil po '
         'tebe, koľko pribrala a kto vedie rebríček revíru.',
   ),
+  _Page(
+    Icons.lock_outline,
+    'Tvoje miesta ostanú tvoje',
+    'Z fotky odstránime GPS súradnice skôr, než opustí telefón. Ostatní '
+        'vidia len názov revíru. Úlovok môžeš nechať aj „Len pre mňa“.',
+  ),
 ];
 
 class _OnboardingScreenState extends State<OnboardingScreen> {

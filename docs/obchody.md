@@ -42,7 +42,8 @@ a s rybou zaobchádzaj šetrne.
 
 - **Ikona:** `app/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png`
   (Google Play chce 512 × 512, zmenši ju).
-- **Obrazovky:** `store/screenshots/` (1080 × 2340, ukážkové dáta).
+- **Obrazovky:** `store/screenshots/` (1080 × 2340, ukážkové dáta);
+  s popiskom hore sú v `store/screenshots/popis/` (tie odporúčam do obchodu).
   Znova ich vyrobíš príkazom:
 
   ```bash
@@ -95,10 +96,20 @@ keyAlias=supina
 keyPassword=tvoje-heslo
 ```
 
-Balík pre Google Play zostavíš takto:
+Balík pre Google Play zostavíš takto (`--obfuscate` zmenší a zneprehľadní
+kód; súbory v `build/symbols` si odlož, sú potrebné na čítanie hlásení o
+pádoch):
 
 ```bash
-cd app && flutter build appbundle --release --dart-define=CONTACT_EMAIL=tvoj@email.sk
+cd app && flutter build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=CONTACT_EMAIL=tvoj@email.sk
+```
+
+Bez podpisového kľúča tento príkaz zámerne zlyhá. Google Play z balíka sám
+pripraví menšie APK pre každý typ telefónu. Na skúšanie mimo obchodu zostav
+menšie APK pre bežné telefóny (64-bit ARM):
+
+```bash
+cd app && flutter build apk --release --split-per-abi --target-platform android-arm64
 ```
 
 Výsledok je v `app/build/app/outputs/bundle/release/app-release.aab`.

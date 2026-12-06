@@ -112,10 +112,20 @@ void main() {
 
     // Cudzí úlovok (c1 je Jozefov) zmazať nejde.
     expect(() => repo.deleteCatch('c1'), throwsStateError);
-    // Petrov jediný úlovok Jazveca (c3): zmizne úlovok aj ryba.
+    // Jazveca chytil aj Marek: po zmazaní Petrovho úlovku ryba ostane.
     await repo.deleteCatch('c3');
     expect(repo.catchById('c3'), isNull);
-    expect(repo.maybeFish('f2'), isNull);
+    expect(repo.maybeFish('f2'), isNotNull);
+    // Úlovok novej ryby, ktorú nikto iný nechytil: zmizne aj ryba.
+    final f = await repo.addNewFish(
+      name: 'Samotár',
+      species: 'Amur',
+      waterId: 'w1',
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+    );
+    await repo.deleteCatch(repo.catchesOfFish(f.id).single.id);
+    expect(repo.maybeFish(f.id), isNull);
   });
 
   test('štatistiky a rebríček', () async {
@@ -127,11 +137,14 @@ void main() {
     expect(s.record!.weightKg, 15.8);
 
     final board = waterLeaderboard(repo, 'w1');
-    expect(board.totalCatches, 3);
+    expect(board.totalCatches, 4);
     expect(board.heaviest.first.weightKg, 15.8); // Matildin rekord
     expect(board.heaviest, hasLength(2)); // každá ryba raz
     expect(board.topAnglers.first.angler.name, 'Peter');
-    expect(board.mostCaught.single.fish.name, 'Matilda');
+    expect(
+      board.mostCaught.map((x) => x.fish.name),
+      containsAll(['Matilda', 'Jazvec']),
+    );
   });
 
   testWidgets('detail úlovku: lajk a komentár', (tester) async {
@@ -500,9 +513,38 @@ void main() {
 
     // Peter: lajk a komentár; zablokovaný rybár zmizne.
     await repo.signIn(email: 'peter@example.com', password: 'x');
-    expect(repo.unreadNotifications, 2);
+    expect(
+      repo.unreadNotifications,
+      3,
+    ); // Marek chytil Jazveca + lajk + komentár
     await repo.setBlocked('a3', true);
     expect(repo.unreadNotifications, 1);
     expect(repo.notifications.single.kind, NotificationKind.comment);
+  });
+
+  testWidgets('moja ryba sa vrátila: zdieľanie a prvé kroky', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Upozornenia').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Marek chytil Jazvec!'), findsOneWidget);
+    expect(find.byTooltip('Zdieľať: Jazvec sa vrátila'), findsOneWidget);
+    // Len pri „chytil tvoju rybu“, nie pri lajku či komentári.
+    expect(find.byIcon(Icons.ios_share), findsOneWidget);
+
+    // Nový rybár bez úlovkov vidí prvé kroky.
+    await repo.signUp(email: 'novy@example.com', password: 'x', name: 'Nový');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sezóna'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prvé kroky'), findsOneWidget);
+    expect(find.text('Pridať prvý úlovok'), findsOneWidget);
   });
 }
