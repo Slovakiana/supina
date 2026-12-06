@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 import streamlit as st
+import core_dashboard
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from supina_brain import features as F
 from supina_brain.verify import inliers
@@ -69,14 +70,18 @@ st.markdown("""<style>
 [data-testid="stHeader"]{background:transparent}
 [data-testid="stMetric"]{border:1px solid #22434b;border-radius:12px;padding:14px;background:#10232d}
 [data-testid="stMetricValue"]{color:#58ead3;font-family:monospace}
+.corelabel{font-family:monospace;font-size:12px;letter-spacing:2px;color:#58ead3;margin:18px 0}
+[data-testid="stAppViewContainer"] .main .block-container{max-width:1150px}
+[data-testid="stTabs"] button{font-family:monospace}
 .brainhero{border:1px solid #245661;border-radius:16px;padding:24px;background:radial-gradient(ellipse at top right,#164b50,#0c202a 62%);margin-bottom:20px}
 .brainhero h1{font-size:clamp(24px,5vw,44px);color:#e5fff7;margin:4px 0}
 .brainhero small{color:#60dfc5;letter-spacing:3px;font-family:monospace}
 .brainhero p{color:#a7c7d0}
-</style><div class="brainhero"><small>ŠUPINA / FISH RE-IDENTIFICATION</small><h1>BRAIN LAB</h1><p>Vizuálna biometria rýb · RootSIFT + RANSAC</p></div>""",unsafe_allow_html=True)
+</style><div class="brainhero"><small>ŠUPINA / FISH RE-IDENTIFICATION</small><h1>ŠUPINA AI CORE</h1><p>IDENTITY INTELLIGENCE / VISION · MEMORY · VALIDATION</p></div>""",unsafe_allow_html=True)
 
 def public_preview():
     st.caption("Verejný náhľad · súkromné dáta nie sú prístupné")
+    core_dashboard.render()
     st.subheader("Scale intelligence")
     a,b,c=st.columns(3)
     a.metric("Detektor","SIFT")
@@ -226,7 +231,9 @@ with connect() as db:
         "SELECT count(*) FROM photos WHERE fish_id IS NULL")]
 a,b,c = st.columns(3)
 a.metric("Jedince",n); b.metric("Fotografie",p); c.metric("Na overenie",u)
-upload,review,analytics,research_tab,export = st.tabs(["01 · Import","02 · Identity scan","03 · Learning analytics","04 · Research","05 · Export"])
+core,upload,review,analytics,research_tab,export = st.tabs(["00 · AI CORE","01 · Import","02 · Identity scan","03 · Learning analytics","04 · Research","05 · Export"])
+with core:
+    core_dashboard.render()
 with research_tab:
     import research
     research.render(fingerprint_gray,match_view)
