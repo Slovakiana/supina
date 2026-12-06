@@ -1,0 +1,83 @@
+"""Data-driven research dashboard. Public research only, no private gallery data."""
+import base64
+import json
+from pathlib import Path
+import math
+import pandas as pd
+import altair as alt
+import streamlit as st
+
+REPORT=Path(__file__).parent/"results"/"latest.json"
+TEAL="#5af0d2"
+BLUE="#829cdb"
+BG="#091923"
+
+def graph(df):
+    # Radial topology is an identity/session diagram, not an embedding projection.
+    ids=sorted(df.fish.astype(str).unique())
+    sessions=sorted(df.session.astype(str).unique())
+    if not ids: return
+    nodes=[]; edges=[]
+    for i,fid in enumerate(ids):
+        a=2*math.pi*i/len(ids)-math.pi/2
+        x,y=math.cos(a),math.sin(a)
+        nodes.append(dict(x=x*.54,y=y*.54,kind="Identita",label=fid,size=110))
+        for j,s in enumerate(sessions):
+            row=df[(df.fish.astype(str)==fid)&(df.session.astype(str)==s)]
+            if row.empty: continue
+            score=float(row.score.max())
+            radius=.72+.27*(j+1)/len(sessions)
+            xx,yy=x*radius,y*radius
+            nodes.append(dict(x=xx,y=yy,kind="Správna zhoda" if bool(row.correct.iloc[0]) else "Chyba",label=f"{fid} / {s} / {score:g} bodov",size=35+min(score,180)))
+            edges.append(dict(x=x*.54,y=y*.54,x2=xx,y2=yy,score=score))
+    nodes.append(dict(x=0,y=0,kind="Výskumné jadro",label="ROOTSIFT / RANSAC",size=440))
+    for n in nodes:
+        if n["kind"]=="Identita": edges.append(dict(x=0,y=0,x2=n["x"],y2=n["y"],score=0))
+    axis=alt.Scale(domain=[-1.12,1.12])
+    line=alt.Chart(pd.DataFrame(edges)).mark_rule(color=TEAL,opacity=.28).encode(x=alt.X("x:Q",scale=axis,axis=None),y=alt.Y("y:Q",scale=axis,axis=None),x2="x2:Q",y2="y2:Q")
+    dots=alt.Chart(pd.DataFrame(nodes)).mark_circle(stroke="#b3fff0",strokeWidth=.5,opacity=.9).encode(x=alt.X("x:Q",scale=axis,axis=None),y=alt.Y("y:Q",scale=axis,axis=None),size=alt.Size("size:Q",scale=None,legend=None),color=alt.Color("kind:N",scale=alt.Scale(domain=["Identita","Správna zhoda","Chyba","Výskumné jadro"],range=[BLUE,TEAL,"#ff786c","#f1fff8"]),legend=alt.Legend(orient="bottom",title=None)),tooltip=["kind:N","label:N"])
+    st.altair_chart((line+dots).properties(height=420).configure_view(stroke=None).configure(background=BG).configure_legend(labelColor="#b9d8e1"),use_container_width=True)
+    st.caption("Stred = algoritmus; vnútorné uzly = označené ryby; vonkajšie uzly = testy v jednotlivých obdobiach. Veľkosť testovacieho uzla vyjadruje skóre. Poloha je schematická, nie meraná podobnosť ani neurónová sieť.")
+
+def render():
+    st.markdown('<div class="corelabel">01 / CORE TELEMETRY · VERIFIED RESEARCH</div>',unsafe_allow_html=True)
+    if not REPORT.exists():
+        st.info("Výskumné výsledky zatiaľ neboli publikované.")
+        return
+    try:
+        report=json.loads(REPORT.read_text(encoding="utf-8"))
+        df=pd.DataFrame(report["rows"])
+        if "roi" in df:
+            zone=st.radio("Výskumná zóna",sorted(df.roi.unique()),horizontal=True,key="core_zone")
+            df=df[df.roi==zone]
+        else:
+            zone=report["roi"]
+        grow=df[df.method=="Rastúca galéria"].copy()
+        if grow.empty: raise ValueError("Chýbajú testovacie výsledky")
+        ids=grow.fish.nunique()
+        st.caption("POSLEDNÝ PUBLIKOVANÝ VÝPOČET · "+report["created"]+" · "+zone)
+        a,b=st.columns(2)
+        a.metric("TOP-1 / známe identity",f"{100*grow.correct.mean():.1f} %")
+        b.metric("Testovacie dopyty",len(grow))
+        c,d=st.columns(2)
+        c.metric("Výskumné identity",ids)
+        d.metric("Priemer zhôd",f"{grow.score.mean():.1f}")
+        st.subheader("Identity network")
+        graph(grow)
+        st.subheader("Scale vision / geometric evidence")
+        if report.get("example") and zone=="ROI1":
+            e=report["example"]
+            st.image(base64.b64decode(e["image"]),caption=f"Identita {e['actual']} → {e['predicted']} · {e['verified']} geometrických spojení")
+        else:
+            st.caption("Pre túto zónu nie je publikovaný obrazový príklad.")
+        st.subheader("Memory evolution")
+        score=df.groupby(["session","method"],as_index=False).score.mean()
+        chart=alt.Chart(score).mark_line(point=True,strokeWidth=3).encode(x=alt.X("session:O",title="Obdobie"),y=alt.Y("score:Q",title="Priemer geometrických bodov"),color=alt.Color("method:N",scale=alt.Scale(domain=["Pôvodná galéria","Rastúca galéria"],range=[BLUE,TEAL]),legend=alt.Legend(orient="bottom",title=None)),tooltip=["session","method",alt.Tooltip("score:Q",format=".1f")]).properties(height=240)
+        st.altair_chart(chart,use_container_width=True)
+        if report.get("zones"):
+            st.subheader("Unknown rejection / validation")
+            st.dataframe(pd.DataFrame(report["zones"]),hide_index=True)
+        st.caption("Výskumné dáta: označené výrezy šupín, uzavretá galéria. Výsledky nie sú odhadom presnosti v teréne. RootSIFT nemá trénované neurónové váhy.")
+        st.markdown("[Zdroj dát · Zenodo CC BY 4.0](https://zenodo.org/records/7654255) · [Výpočet a logy](https://github.com/Slovakiana/supina/actions/runs/"+str(int(report["run_id"]))+")")
+    except Exception as e:
+        st.error("Výskumný report nie je dostupný: "+str(e))
