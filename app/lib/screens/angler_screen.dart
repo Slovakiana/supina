@@ -7,6 +7,7 @@ import '../widgets/moderation.dart';
 import 'settings_screen.dart';
 import '../data/stats.dart';
 import '../widgets/catch_tile.dart';
+import '../l10n.dart';
 
 /// Profil rybára: fotka, meno, štatistiky a jeho úlovky.
 /// Pri vlastnom profile sa dá upraviť meno a fotka a odhlásiť sa.
@@ -31,11 +32,11 @@ class AnglerScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: !isTab,
-        title: Text(isMe ? 'Môj profil' : angler.name),
+        title: Text(isMe ? tr('Môj profil') : angler.name),
         actions: [
           if (isMe) ...[
             IconButton(
-              tooltip: 'Upraviť profil',
+              tooltip: tr('Upraviť profil'),
               icon: const Icon(Icons.edit),
               onPressed: () => showDialog<void>(
                 context: context,
@@ -43,7 +44,7 @@ class AnglerScreen extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Nastavenia',
+              tooltip: tr('Nastavenia'),
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
@@ -51,7 +52,7 @@ class AnglerScreen extends StatelessWidget {
             ),
           ] else if (repo.currentAngler != null)
             PopupMenuButton<String>(
-              tooltip: 'Ďalšie',
+              tooltip: tr('Ďalšie'),
               onSelected: (v) => switch (v) {
                 'report' => showReportDialog(context, anglerId: anglerId),
                 'block' => confirmBlock(context, angler),
@@ -59,27 +60,27 @@ class AnglerScreen extends StatelessWidget {
                 _ => null,
               },
               itemBuilder: (_) => [
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'report',
                   child: ListTile(
                     leading: Icon(Icons.flag_outlined),
-                    title: Text('Nahlásiť rybára'),
+                    title: Text(tr('Nahlásiť rybára')),
                   ),
                 ),
                 if (repo.isBlocked(anglerId))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'unblock',
                     child: ListTile(
                       leading: Icon(Icons.check_circle_outline),
-                      title: Text('Odblokovať'),
+                      title: Text(tr('Odblokovať')),
                     ),
                   )
                 else
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'block',
                     child: ListTile(
                       leading: Icon(Icons.block),
-                      title: Text('Zablokovať'),
+                      title: Text(tr('Zablokovať')),
                     ),
                   ),
               ],
@@ -102,8 +103,11 @@ class AnglerScreen extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
                 children: [
-                  _Stat(label: 'úlovkov', value: '${stats.catches}'),
-                  _Stat(label: 'rôznych rýb', value: '${stats.distinctFish}'),
+                  _Stat(label: tr('úlovkov'), value: '${stats.catches}'),
+                  _Stat(
+                    label: tr('rôznych rýb'),
+                    value: '${stats.distinctFish}',
+                  ),
                   _Stat(label: 'pomenoval', value: '${stats.namedFish}'),
                   _Stat(label: 'lajkov', value: '${stats.likesReceived}'),
                 ],
@@ -114,9 +118,11 @@ class AnglerScreen extends StatelessWidget {
                 margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: ListTile(
                   leading: const Icon(Icons.emoji_events, color: Colors.amber),
-                  title: Text('Osobný rekord: ${dec(record.weightKg!, 1)} kg'),
+                  title: Text(
+                    trf('Osobný rekord: {0} kg', [dec(record.weightKg!, 1)]),
+                  ),
                   subtitle: Text(
-                    '${recordFish.name} · ${recordFish.species} · '
+                    '${recordFish.name} · ${speciesLabel(recordFish.species)} · '
                     '${dateFmt.format(record.caughtAt)}',
                   ),
                 ),
@@ -124,14 +130,14 @@ class AnglerScreen extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
               child: Text(
-                isMe ? 'Moje úlovky' : 'Úlovky',
+                isMe ? tr('Moje úlovky') : tr('Úlovky'),
                 style: theme.textTheme.titleMedium,
               ),
             ),
             if (catches.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('Zatiaľ žiadny úlovok.'),
+                child: Text(tr('Zatiaľ žiadny úlovok.')),
               ),
             for (final c in catches) CatchTile(c: c),
           ],
@@ -201,7 +207,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     final repo = AppScope.of(context);
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Meno nesmie byť prázdne');
+      setState(() => _error = tr('Meno nesmie byť prázdne'));
       return;
     }
     setState(() {
@@ -218,7 +224,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Nepodarilo sa uložiť: $e';
+          _error = trf('Nepodarilo sa uložiť: {0}', [e]);
         });
       }
     }
@@ -228,7 +234,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   Widget build(BuildContext context) {
     final me = AppScope.of(context).currentAngler!;
     return AlertDialog(
-      title: const Text('Upraviť profil'),
+      title: Text(tr('Upraviť profil')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -245,14 +251,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
             TextButton.icon(
               onPressed: _pickAvatar,
               icon: const Icon(Icons.photo_library),
-              label: const Text('Zmeniť fotku'),
+              label: Text(tr('Zmeniť fotku')),
             ),
             TextField(
               controller: _name,
               maxLength: 40,
-              decoration: const InputDecoration(
-                labelText: 'Meno alebo prezývka',
-              ),
+              decoration: InputDecoration(labelText: tr('Meno alebo prezývka')),
             ),
             if (_error != null)
               Text(
@@ -265,7 +269,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
@@ -274,7 +278,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Uložiť'),
+              : Text(tr('Uložiť')),
         ),
       ],
     );

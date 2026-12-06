@@ -1,12 +1,14 @@
 /// Dátové modely aplikácie Šupina.
 library;
 
+import 'l10n.dart';
+
 enum WaterType { private, union }
 
 extension WaterTypeLabel on WaterType {
   String get label => switch (this) {
-    WaterType.private => 'Súkromný revír',
-    WaterType.union => 'Zväzová voda',
+    WaterType.private => tr('Súkromný revír'),
+    WaterType.union => tr('Zväzová voda'),
   };
 }
 
@@ -16,19 +18,30 @@ enum FishSide { left, right }
 
 extension FishSideLabel on FishSide {
   String get label => switch (this) {
-    FishSide.left => 'Ľavý bok',
-    FishSide.right => 'Pravý bok',
+    FishSide.left => tr('Ľavý bok'),
+    FishSide.right => tr('Pravý bok'),
   };
 }
 
+/// Druhy rýb. Ukladajú sa po slovensky (spoločné meno v databáze);
+/// na obrazovke ich prekladá [speciesLabel].
 const fishSpecies = <String>[
   'Kapor lysec',
   'Kapor šupináč',
   'Kapor hladký',
+  'Sazan',
+  'Koi',
   'Amur',
   'Jeseter',
+  'Jeseter malý',
+  'Jeseter sibírsky',
+  'Jeseter ruský',
+  'Vyza veľká',
   'Sumec',
 ];
+
+/// Názov druhu v jazyku appky.
+String speciesLabel(String species) => tr(species);
 
 class Angler {
   const Angler({required this.id, required this.name, this.avatarUrl});
@@ -248,21 +261,21 @@ class Weather {
   }
 
   String get moonLabel => switch (moonPhase) {
-    < 0.03 || >= 0.97 => 'Nov',
-    < 0.22 => 'Dorastá',
-    < 0.28 => 'Prvá štvrť',
-    < 0.47 => 'Dorastá',
-    < 0.53 => 'Spln',
-    < 0.72 => 'Cúva',
-    < 0.78 => 'Posledná štvrť',
-    _ => 'Cúva',
+    < 0.03 || >= 0.97 => tr('Nov'),
+    < 0.22 => tr('Dorastá'),
+    < 0.28 => tr('Prvá štvrť'),
+    < 0.47 => tr('Dorastá'),
+    < 0.53 => tr('Spln'),
+    < 0.72 => tr('Cúva'),
+    < 0.78 => tr('Posledná štvrť'),
+    _ => tr('Cúva'),
   };
 
   String get pressureTrendLabel => switch (pressureTrend) {
     null => '',
-    < -1 => 'klesá',
-    > 1 => 'stúpa',
-    _ => 'stály',
+    < -1 => tr('klesá'),
+    > 1 => tr('stúpa'),
+    _ => tr('stály'),
   };
 
   String get windDirLabel {

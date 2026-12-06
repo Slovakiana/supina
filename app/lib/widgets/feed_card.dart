@@ -9,6 +9,7 @@ import '../screens/fish_screen.dart';
 import '../theme.dart';
 import 'catch_tile.dart';
 import 'ui.dart';
+import '../l10n.dart';
 
 /// Karta úlovku vo feede: rybár, veľká fotka (dvojklik = páči sa mi),
 /// miery na fotke, ryba a akcie.
@@ -44,8 +45,9 @@ class _FeedCardState extends State<FeedCard>
       await repo.toggleLike(widget.c.id);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Nepodarilo sa: $e')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(trf('Nepodarilo sa: {0}', [e]))));
       }
     }
   }
@@ -168,7 +170,7 @@ class _FeedCardState extends State<FeedCard>
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
-                          'Nová ryba!',
+                          tr('Nová ryba!'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: Colors.black,
                             fontWeight: FontWeight.w800,
@@ -223,9 +225,18 @@ class _FeedCardState extends State<FeedCard>
                         Text(fish.name, style: theme.textTheme.titleLarge),
                         Text(
                           isFirst
-                              ? '${fish.species} · pomenoval ${angler.name}'
-                              : '${fish.species} · chytená '
-                                    '${fishCatches.length}×',
+                              ? trf('{0} · pomenoval {1}', [
+                                  speciesLabel(fish.species),
+                                  angler.name,
+                                ])
+                              : trf(
+                                  '{0} · chytená '
+                                  '{1}×',
+                                  [
+                                    speciesLabel(fish.species),
+                                    fishCatches.length,
+                                  ],
+                                ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -244,7 +255,7 @@ class _FeedCardState extends State<FeedCard>
             child: Row(
               children: [
                 IconButton(
-                  tooltip: liked ? 'Už sa mi nepáči' : 'Páči sa mi',
+                  tooltip: liked ? tr('Už sa mi nepáči') : tr('Páči sa mi'),
                   onPressed: _like,
                   icon: AnimatedSwitcher(
                     duration: const Duration(milliseconds: 200),
@@ -260,7 +271,7 @@ class _FeedCardState extends State<FeedCard>
                 Text('$likes'),
                 const SizedBox(width: 8),
                 IconButton(
-                  tooltip: 'Komentáre',
+                  tooltip: tr('Komentáre'),
                   onPressed: () => _push(CatchScreen(catchId: c.id)),
                   icon: const Icon(Icons.chat_bubble_outline),
                 ),

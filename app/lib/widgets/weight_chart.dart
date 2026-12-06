@@ -5,6 +5,7 @@ import '../app_scope.dart';
 import '../data/stats.dart';
 import '../models.dart';
 import '../screens/catch_screen.dart';
+import '../l10n.dart';
 
 String _num(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
 
@@ -58,9 +59,9 @@ class _GrowthChartState extends State<GrowthChart> {
           Padding(
             padding: const EdgeInsets.only(left: 8, bottom: 8),
             child: SegmentedButton<_Metric>(
-              segments: const [
-                ButtonSegment(value: _Metric.weight, label: Text('Váha')),
-                ButtonSegment(value: _Metric.length, label: Text('Dĺžka')),
+              segments: [
+                ButtonSegment(value: _Metric.weight, label: Text(tr('Váha'))),
+                ButtonSegment(value: _Metric.length, label: Text(tr('Dĺžka'))),
               ],
               selected: {metric},
               onSelectionChanged: (s) => setState(() {
@@ -102,10 +103,12 @@ class _GrowthChartState extends State<GrowthChart> {
           contentPadding: const EdgeInsets.only(left: 8),
           title: Text(
             '${_num(selValue, digits)} $unit · '
-            '${DateFormat('d. M. yyyy', 'sk').format(selCatch.caughtAt)}',
+            '${DateFormat('d. M. yyyy', dateLocale).format(selCatch.caughtAt)}',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
-          subtitle: Text('Chytil ${repo.anglerById(selCatch.anglerId).name}'),
+          subtitle: Text(
+            trf('Chytil {0}', [repo.anglerById(selCatch.anglerId).name]),
+          ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -116,10 +119,16 @@ class _GrowthChartState extends State<GrowthChart> {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
           child: Text(
-            'Od prvého merania $sign${_num(growth.delta.abs(), digits)} $unit '
-            'za ${growth.days} dní'
-            '${perYear == null ? '' : ' (asi ${perYear >= 0 ? '+' : '−'}'
-                      '${_num(perYear.abs(), digits)} $unit za rok)'}.',
+            trf('Od prvého merania {0} za {1} dní', [
+                  '$sign${_num(growth.delta.abs(), digits)} $unit',
+                  growth.days,
+                ]) +
+                (perYear == null
+                    ? '.'
+                    : trf(' (asi {0} za rok).', [
+                        '${perYear >= 0 ? '+' : '−'}'
+                            '${_num(perYear.abs(), digits)} $unit',
+                      ])),
             style: theme.textTheme.bodyMedium,
           ),
         ),
@@ -146,7 +155,7 @@ class _ChartPainter extends CustomPainter {
   final Color grid;
   final TextStyle label;
 
-  static final _dateFmt = DateFormat('M/yy', 'sk');
+  static DateFormat get _dateFmt => DateFormat('M/yy', dateLocale);
   static const _left = 48.0, _bottom = 22.0, _top = 10.0, _right = 12.0;
 
   late double _minV, _maxV, _t0, _span;

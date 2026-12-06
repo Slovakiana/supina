@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models.dart';
 import 'offline_queue.dart';
 import 'weather.dart';
+import '../l10n.dart';
 
 /// Rozhranie k dátam appky.
 ///
@@ -385,7 +386,7 @@ abstract class SupinaRepository extends ChangeNotifier {
   Fish fishById(String id) => fishCache[id]!;
 
   Angler anglerById(String id) =>
-      anglerCache[id] ?? Angler(id: id, name: 'Rybár');
+      anglerCache[id] ?? Angler(id: id, name: tr('Rybár'));
 
   List<Catch> _sorted(Iterable<Catch> c) =>
       c.toList()..sort((a, b) => b.caughtAt.compareTo(a.caughtAt));

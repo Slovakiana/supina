@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/fish_shape.dart';
 
 import '../models.dart';
+import '../l10n.dart';
 
 /// Výsledok fotenia: cesta k fotke a bok ryby.
 class CapturedPhoto {
@@ -61,7 +62,7 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
-        setState(() => _error = 'Telefón nemá dostupný fotoaparát.');
+        setState(() => _error = tr('Telefón nemá dostupný fotoaparát.'));
         return;
       }
       final back = cameras.firstWhere(
@@ -85,13 +86,17 @@ class _CameraScreenState extends State<CameraScreen>
       _denied = e.code.contains('Access');
       setState(
         () => _error = e.code.contains('Access')
-            ? 'Appka nemá povolenie používať fotoaparát. '
-                  'Povoľ ho v nastaveniach telefónu.'
-            : 'Fotoaparát sa nepodarilo spustiť (${e.code}).',
+            ? tr(
+                'Appka nemá povolenie používať fotoaparát. '
+                'Povoľ ho v nastaveniach telefónu.',
+              )
+            : trf('Fotoaparát sa nepodarilo spustiť ({0}).', [e.code]),
       );
     } on Exception catch (e) {
       if (mounted) {
-        setState(() => _error = 'Fotoaparát sa nepodarilo spustiť ($e).');
+        setState(
+          () => _error = trf('Fotoaparát sa nepodarilo spustiť ({0}).', [e]),
+        );
       }
     } finally {
       _starting = false;
@@ -173,7 +178,9 @@ class _CameraScreenState extends State<CameraScreen>
       if (!mounted) return;
       setState(() => _taking = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fotku sa nepodarilo urobiť (${e.code}).')),
+        SnackBar(
+          content: Text(trf('Fotku sa nepodarilo urobiť ({0}).', [e.code])),
+        ),
       );
     }
   }
@@ -196,17 +203,19 @@ class _CameraScreenState extends State<CameraScreen>
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: ink,
-          title: const Text('Odfoť rybu'),
+          title: Text(tr('Odfoť rybu')),
           actions: [
             IconButton(
-              tooltip: _night ? 'Vypnúť nočný režim' : 'Nočný režim',
+              tooltip: _night ? tr('Vypnúť nočný režim') : tr('Nočný režim'),
               isSelected: _night,
               icon: const Icon(Icons.dark_mode_outlined),
               selectedIcon: const Icon(Icons.dark_mode),
               onPressed: () => setState(() => _night = !_night),
             ),
             IconButton(
-              tooltip: _delay == 0 ? 'Samospúšť' : 'Samospúšť $_delay s',
+              tooltip: _delay == 0
+                  ? tr('Samospúšť')
+                  : trf('Samospúšť {0} s', [_delay]),
               icon: Icon(switch (_delay) {
                 3 => Icons.timer_3,
                 10 => Icons.timer_10,
@@ -222,7 +231,7 @@ class _CameraScreenState extends State<CameraScreen>
             ),
             if (c != null)
               IconButton(
-                tooltip: 'Svetlo',
+                tooltip: tr('Svetlo'),
                 icon: Icon(
                   _flash == FlashMode.off ? Icons.flash_off : Icons.flash_on,
                 ),
@@ -246,7 +255,7 @@ class _CameraScreenState extends State<CameraScreen>
                         const SizedBox(height: 16),
                         FilledButton.tonal(
                           onPressed: () => Geolocator.openAppSettings(),
-                          child: const Text('Otvoriť nastavenia'),
+                          child: Text(tr('Otvoriť nastavenia')),
                         ),
                       ],
                     ],
@@ -334,10 +343,14 @@ class _Controls extends StatelessWidget {
           children: [
             Text(
               sideLight
-                  ? 'Čelovku drž z boku, nie pri telefóne: šupiny potom '
-                        'neodrážajú a vzor je lepšie vidieť.'
-                  : 'Zarovnaj celú rybu do obrysu, foť kolmo zboku.\n'
-                        'Spúšť je aj na tlačidle hlasitosti.',
+                  ? tr(
+                      'Čelovku drž z boku, nie pri telefóne: šupiny potom '
+                      'neodrážajú a vzor je lepšie vidieť.',
+                    )
+                  : tr(
+                      'Zarovnaj celú rybu do obrysu, foť kolmo zboku.\n'
+                      'Spúšť je aj na tlačidle hlasitosti.',
+                    ),
               textAlign: TextAlign.center,
               style: TextStyle(color: ink.withValues(alpha: 0.75)),
             ),
@@ -349,15 +362,15 @@ class _Controls extends StatelessWidget {
                 selectedBackgroundColor: ink,
                 side: BorderSide(color: ink.withValues(alpha: 0.5)),
               ),
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: FishSide.left,
-                  label: Text('Ľavý bok'),
+                  label: Text(tr('Ľavý bok')),
                   icon: Icon(Icons.west),
                 ),
                 ButtonSegment(
                   value: FishSide.right,
-                  label: Text('Pravý bok'),
+                  label: Text(tr('Pravý bok')),
                   icon: Icon(Icons.east),
                 ),
               ],
@@ -379,7 +392,7 @@ class _Controls extends StatelessWidget {
                     : Icon(
                         counting ? Icons.close : Icons.camera_alt,
                         size: 32,
-                        semanticLabel: counting ? 'Zrušiť' : 'Odfotiť',
+                        semanticLabel: counting ? tr('Zrušiť') : tr('Odfotiť'),
                       ),
               ),
             ),

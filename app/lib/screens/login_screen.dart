@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../app_scope.dart';
 import 'settings_screen.dart';
+import '../l10n.dart';
 
 /// Prihlásenie a registrácia e-mailom a heslom.
 class LoginScreen extends StatefulWidget {
@@ -36,9 +37,10 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_form.currentState!.validate()) return;
     if (_register && !_consent) {
       setState(
-        () => _error =
-            'Na registráciu potrebujeme tvoj súhlas s podmienkami a '
-            'zásadami ochrany súkromia.',
+        () => _error = tr(
+          'Na registráciu potrebujeme tvoj súhlas s podmienkami a '
+          'zásadami ochrany súkromia.',
+        ),
       );
       return;
     }
@@ -58,9 +60,10 @@ class _LoginScreenState extends State<LoginScreen> {
         if (!signedIn && mounted) {
           setState(() {
             _register = false;
-            _info =
-                'Poslali sme ti e-mail. Potvrď registráciu kliknutím na odkaz '
-                'a potom sa prihlás.';
+            _info = tr(
+              'Poslali sme ti e-mail. Potvrď registráciu kliknutím na odkaz '
+              'a potom sa prihlás.',
+            );
           });
         }
       } else {
@@ -69,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = _translate(e.message));
     } catch (e) {
-      if (mounted) setState(() => _error = 'Niečo sa pokazilo: $e');
+      if (mounted) setState(() => _error = trf('Niečo sa pokazilo: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -77,15 +80,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   String _translate(String msg) {
     final m = msg.toLowerCase();
-    if (m.contains('invalid login')) return 'Nesprávny e-mail alebo heslo.';
+    if (m.contains('invalid login')) return tr('Nesprávny e-mail alebo heslo.');
     if (m.contains('not confirmed')) {
-      return 'E-mail ešte nie je potvrdený. Klikni na odkaz v e-maile.';
+      return tr('E-mail ešte nie je potvrdený. Klikni na odkaz v e-maile.');
     }
     if (m.contains('already registered')) {
-      return 'Tento e-mail je už zaregistrovaný. Prihlás sa.';
+      return tr('Tento e-mail je už zaregistrovaný. Prihlás sa.');
     }
     if (m.contains('rate limit')) {
-      return 'Príliš veľa pokusov. Skús to o chvíľu znova.';
+      return tr('Príliš veľa pokusov. Skús to o chvíľu znova.');
     }
     return msg;
   }
@@ -133,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         Text('Šupina', style: theme.textTheme.displaySmall),
                         const SizedBox(height: 8),
                         Text(
-                          'Odfoť úlovok a zisti, kto už túto rybu chytil.',
+                          tr('Odfoť úlovok a zisti, kto už túto rybu chytil.'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: scheme.onSurfaceVariant,
@@ -143,14 +146,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: SegmentedButton<bool>(
-                            segments: const [
+                            segments: [
                               ButtonSegment(
                                 value: false,
-                                label: Text('Prihlásenie'),
+                                label: Text(tr('Prihlásenie')),
                               ),
                               ButtonSegment(
                                 value: true,
-                                label: Text('Registrácia'),
+                                label: Text(tr('Registrácia')),
                               ),
                             ],
                             selected: {_register},
@@ -173,12 +176,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                     autofillHints: const [
                                       AutofillHints.nickname,
                                     ],
-                                    decoration: const InputDecoration(
-                                      labelText: 'Meno alebo prezývka',
+                                    decoration: InputDecoration(
+                                      labelText: tr('Meno alebo prezývka'),
                                       prefixIcon: Icon(Icons.person_outline),
                                     ),
                                     validator: (v) => (v ?? '').trim().isEmpty
-                                        ? 'Zadaj meno'
+                                        ? tr('Zadaj meno')
                                         : null,
                                   ),
                                 )
@@ -194,7 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           validator: (v) => (v ?? '').contains('@')
                               ? null
-                              : 'Zadaj platný e-mail',
+                              : tr('Zadaj platný e-mail'),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
@@ -206,12 +209,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : AutofillHints.password,
                           ],
                           decoration: InputDecoration(
-                            labelText: 'Heslo',
+                            labelText: tr('Heslo'),
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
                               tooltip: _hidePassword
-                                  ? 'Zobraziť heslo'
-                                  : 'Skryť heslo',
+                                  ? tr('Zobraziť heslo')
+                                  : tr('Skryť heslo'),
                               icon: Icon(
                                 _hidePassword
                                     ? Icons.visibility_outlined
@@ -223,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           validator: (v) => (v ?? '').length < 6
-                              ? 'Heslo musí mať aspoň 6 znakov'
+                              ? tr('Heslo musí mať aspoň 6 znakov')
                               : null,
                           onFieldSubmitted: (_) => _submit(),
                         ),
@@ -235,9 +238,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             value: _consent,
                             onChanged: (v) =>
                                 setState(() => _consent = v ?? false),
-                            title: const Text(
-                              'Mám aspoň 16 rokov a súhlasím s podmienkami '
-                              'používania a zásadami ochrany súkromia.',
+                            title: Text(
+                              tr(
+                                'Mám aspoň 16 rokov a súhlasím s podmienkami '
+                                'používania a zásadami ochrany súkromia.',
+                              ),
                             ),
                           ),
                           Wrap(
@@ -250,7 +255,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         const LegalScreen(privacy: false),
                                   ),
                                 ),
-                                child: const Text('Podmienky'),
+                                child: Text(tr('Podmienky')),
                               ),
                               TextButton(
                                 onPressed: () => Navigator.of(context).push(
@@ -259,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         const LegalScreen(privacy: true),
                                   ),
                                 ),
-                                child: const Text('Zásady súkromia'),
+                                child: Text(tr('Zásady súkromia')),
                               ),
                             ],
                           ),
@@ -296,8 +301,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   )
                                 : Text(
                                     _register
-                                        ? 'Zaregistrovať sa'
-                                        : 'Prihlásiť',
+                                        ? tr('Zaregistrovať sa')
+                                        : tr('Prihlásiť'),
                                   ),
                           ),
                         ),

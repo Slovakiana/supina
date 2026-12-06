@@ -11,6 +11,7 @@ import '../widgets/weight_chart.dart';
 import 'angler_screen.dart';
 import 'art_screen.dart';
 import 'catch_screen.dart';
+import '../l10n.dart';
 
 /// Premenovanie ryby (môže len ten, kto ju pomenoval).
 Future<void> _rename(BuildContext context, Fish fish) async {
@@ -20,23 +21,23 @@ Future<void> _rename(BuildContext context, Fish fish) async {
   final name = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Premenovať rybu'),
+      title: Text(tr('Premenovať rybu')),
       content: TextField(
         controller: ctrl,
         autofocus: true,
         maxLength: 40,
         textCapitalization: TextCapitalization.words,
-        decoration: const InputDecoration(labelText: 'Nové meno'),
+        decoration: InputDecoration(labelText: tr('Nové meno')),
         onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-          child: const Text('Uložiť'),
+          child: Text(tr('Uložiť')),
         ),
       ],
     ),
@@ -46,7 +47,9 @@ Future<void> _rename(BuildContext context, Fish fish) async {
   try {
     await repo.renameFish(fish.id, name);
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Nepodarilo sa: $e')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(trf('Nepodarilo sa: {0}', [e]))),
+    );
   }
 }
 
@@ -63,10 +66,10 @@ class FishScreen extends StatelessWidget {
     if (fish == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
+        body: Center(
           child: EmptyState(
             icon: Icons.set_meal,
-            title: 'Táto ryba už v appke nie je',
+            title: tr('Táto ryba už v appke nie je'),
           ),
         ),
       );
@@ -101,14 +104,14 @@ class FishScreen extends StatelessWidget {
             actions: [
               Builder(
                 builder: (ctx) => IconButton(
-                  tooltip: 'Pozvať parťáka',
+                  tooltip: tr('Pozvať parťáka'),
                   icon: const Icon(Icons.person_add_alt),
                   onPressed: () => shareInvite(ctx, fish: fish),
                 ),
               ),
               if (repo.canRename(fish))
                 IconButton(
-                  tooltip: 'Premenovať',
+                  tooltip: tr('Premenovať'),
                   icon: const Icon(Icons.edit_outlined),
                   onPressed: () => _rename(context, fish),
                 ),
@@ -159,7 +162,7 @@ class FishScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${fish.species} · ${water.name}',
+                    '${speciesLabel(fish.species)} · ${water.name}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -180,7 +183,7 @@ class FishScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Text.rich(
                             TextSpan(
-                              text: 'Pomenoval ',
+                              text: tr('Pomenoval '),
                               children: [
                                 TextSpan(
                                   text: namedBy.name,
@@ -201,13 +204,13 @@ class FishScreen extends StatelessWidget {
                       _StatCard(
                         icon: Icons.repeat,
                         value: '${catches.length}×',
-                        label: 'chytená',
+                        label: tr('chytená'),
                       ),
                       const SizedBox(width: 8),
                       _StatCard(
                         icon: Icons.groups_outlined,
                         value: '$anglers',
-                        label: anglers == 1 ? 'rybár' : 'rybári',
+                        label: anglers == 1 ? tr('rybár') : tr('rybári'),
                       ),
                       const SizedBox(width: 8),
                       _StatCard(
@@ -232,7 +235,7 @@ class FishScreen extends StatelessWidget {
                             ),
                           ),
                     icon: const Icon(Icons.palette_outlined),
-                    label: const Text('Šupina Art – obraz na tričko'),
+                    label: Text(tr('Šupina Art – obraz na tričko')),
                   ),
                 ],
               ),
@@ -240,7 +243,7 @@ class FishScreen extends StatelessWidget {
           ),
           if (withPhoto.length > 1) ...[
             SliverToBoxAdapter(
-              child: SectionHeader('Fotky (${withPhoto.length})'),
+              child: SectionHeader(trf('Fotky ({0})', [withPhoto.length])),
             ),
             SliverToBoxAdapter(
               child: SizedBox(
@@ -263,7 +266,7 @@ class FishScreen extends StatelessWidget {
             ),
           ],
           if (measured) ...[
-            const SliverToBoxAdapter(child: SectionHeader('Ako rastie')),
+            SliverToBoxAdapter(child: SectionHeader(tr('Ako rastie'))),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -276,7 +279,7 @@ class FishScreen extends StatelessWidget {
               ),
             ),
           ],
-          const SliverToBoxAdapter(child: SectionHeader('História úlovkov')),
+          SliverToBoxAdapter(child: SectionHeader(tr('História úlovkov'))),
           SliverList.list(
             children: [
               for (final c in catches) CatchTile(c: c, showFish: false),

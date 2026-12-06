@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 import '../widgets/fish_shape.dart';
+import '../l10n.dart';
+import '../models.dart' show speciesLabel;
 
 /// Šupina Art: z fotky ryby vytvorí obraz na potlač (tričko, mikina…)
 /// s menom ryby, mierami, kto ju chytil a kedy.
@@ -20,8 +22,9 @@ enum ArtStyle {
   halftone('Raster', Icons.grain),
   engraving('Rytina', Icons.waves);
 
-  const ArtStyle(this.label, this.icon);
-  final String label;
+  const ArtStyle(this._label, this.icon);
+  final String _label;
+  String get label => tr(_label);
   final IconData icon;
 }
 
@@ -31,8 +34,9 @@ enum ArtBackground {
   darkShirt('Na tmavé tričko', null, Color(0xFFF3E9D2)),
   lightShirt('Na svetlé tričko', null, Color(0xFF13211D));
 
-  const ArtBackground(this.label, this.paper, this.ink);
-  final String label;
+  const ArtBackground(this._label, this.paper, this.ink);
+  final String _label;
+  String get label => tr(_label);
 
   /// Farba pozadia; `null` = priehľadné (na potlač).
   final Color? paper;
@@ -285,7 +289,7 @@ class ScaleArtPainter extends CustomPainter {
     // Hlavička
     _text(
       canvas,
-      'ŠUPINA  ·  ${data.waterName.toUpperCase()}',
+      trf('ŠUPINA  ·  {0}', [data.waterName.toUpperCase()]),
       cx: w / 2,
       top: 56 * u,
       size: 22 * u,
@@ -377,7 +381,7 @@ class ScaleArtPainter extends CustomPainter {
     y += 14 * u;
     y += _text(
       canvas,
-      data.species,
+      speciesLabel(data.species),
       cx: w / 2,
       top: y,
       size: 40 * u,
@@ -405,9 +409,15 @@ class ScaleArtPainter extends CustomPainter {
     // Miery
     y += 46 * u;
     final stats = [
-      ('VÁHA', data.weightKg == null ? '–' : '${_num(data.weightKg!, 1)} kg'),
-      ('DĹŽKA', data.lengthCm == null ? '–' : '${_num(data.lengthCm!, 0)} cm'),
-      ('CHYTENÁ', _date(data.caughtAt)),
+      (
+        tr('VÁHA'),
+        data.weightKg == null ? '–' : '${_num(data.weightKg!, 1)} kg',
+      ),
+      (
+        tr('DĹŽKA'),
+        data.lengthCm == null ? '–' : '${_num(data.lengthCm!, 0)} cm',
+      ),
+      (tr('CHYTENÁ'), _date(data.caughtAt)),
     ];
     var statH = 0.0;
     for (final (i, (label, value)) in stats.indexed) {
@@ -441,8 +451,8 @@ class ScaleArtPainter extends CustomPainter {
     y += _text(
       canvas,
       same
-          ? 'Chytil a pomenoval ${data.anglerName}'
-          : 'Chytil ${data.anglerName}',
+          ? trf('Chytil a pomenoval {0}', [data.anglerName])
+          : trf('Chytil {0}', [data.anglerName]),
       cx: w / 2,
       top: y,
       size: 36 * u,
@@ -453,7 +463,7 @@ class ScaleArtPainter extends CustomPainter {
     if (!same) {
       _text(
         canvas,
-        'Pomenoval ${data.namedByName}',
+        trf('Pomenoval {0}', [data.namedByName]),
         cx: w / 2,
         top: y + 10 * u,
         size: 26 * u,

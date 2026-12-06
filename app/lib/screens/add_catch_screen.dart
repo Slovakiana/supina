@@ -15,6 +15,7 @@ import '../widgets/ui.dart';
 import 'camera_screen.dart';
 import 'fish_screen.dart';
 import 'waters_screen.dart';
+import '../l10n.dart';
 
 /// Údaje o úlovku zadané pred rozpoznaním.
 class CatchDraft {
@@ -90,7 +91,7 @@ Future<String?> showWaterPicker(BuildContext context, {String? selected}) {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
               child: Text(
-                'Kde si ju chytil?',
+                tr('Kde si ju chytil?'),
                 style: Theme.of(ctx).textTheme.titleLarge,
               ),
             ),
@@ -111,7 +112,7 @@ Future<String?> showWaterPicker(BuildContext context, {String? selected}) {
               ),
             ListTile(
               leading: const Icon(Icons.add_location_alt),
-              title: const Text('Pridať nový revír'),
+              title: Text(tr('Pridať nový revír')),
               onTap: () async {
                 final w = await showAddWaterDialog(ctx);
                 if (w != null && ctx.mounted) Navigator.pop(ctx, w.id);
@@ -190,16 +191,16 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Zahodiť úlovok?'),
-        content: const Text('Fotka a zadané údaje sa neuložia.'),
+        title: Text(tr('Zahodiť úlovok?')),
+        content: Text(tr('Fotka a zadané údaje sa neuložia.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Pokračovať'),
+            child: Text(tr('Pokračovať')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Zahodiť'),
+            child: Text(tr('Zahodiť')),
           ),
         ],
       ),
@@ -390,8 +391,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
     final scheme = theme.colorScheme;
     final water = _waterId == null ? null : repo.waterById(_waterId!);
     final missing = [
-      if (_photoPath == null) 'fotku',
-      if (_waterId == null) 'revír',
+      if (_photoPath == null) tr('fotku'),
+      if (_waterId == null) tr('revír'),
     ];
     final ready = missing.isEmpty && !_busy;
 
@@ -401,7 +402,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
         if (!didPop) _confirmLeave();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Nový úlovok')),
+        appBar: AppBar(title: Text(tr('Nový úlovok'))),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
@@ -419,15 +420,15 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               _QualityWarning(problems: q.problems, onRetake: _shoot),
             const SizedBox(height: 8),
             SegmentedButton<FishSide>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: FishSide.left,
-                  label: Text('Ľavý bok'),
+                  label: Text(tr('Ľavý bok')),
                   icon: Icon(Icons.west),
                 ),
                 ButtonSegment(
                   value: FishSide.right,
-                  label: Text('Pravý bok'),
+                  label: Text(tr('Pravý bok')),
                   icon: Icon(Icons.east),
                 ),
               ],
@@ -437,7 +438,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
               child: Text(
-                'Ľavý bok = hlava ryby na fotke vľavo.',
+                tr('Ľavý bok = hlava ryby na fotke vľavo.'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -453,8 +454,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Váha',
+                    decoration: InputDecoration(
+                      labelText: tr('Váha'),
                       suffixText: 'kg',
                       prefixIcon: Icon(Icons.scale),
                     ),
@@ -468,8 +469,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Dĺžka',
+                    decoration: InputDecoration(
+                      labelText: tr('Dĺžka'),
                       suffixText: 'cm',
                       prefixIcon: Icon(Icons.straighten),
                     ),
@@ -484,19 +485,22 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               leading: const Icon(Icons.event),
               title: Text(
                 _caughtAt == null
-                    ? 'Práve teraz'
-                    : DateFormat('d. M. yyyy, H:mm', 'sk').format(_caughtAt!),
+                    ? tr('Práve teraz')
+                    : DateFormat(
+                        'd. M. yyyy, H:mm',
+                        dateLocale,
+                      ).format(_caughtAt!),
               ),
               subtitle: Text(
                 _caughtAt == null
-                    ? 'Starší úlovok? Zmeň dátum.'
-                    : 'Dátum úlovku (z fotky alebo zadaný)',
+                    ? tr('Starší úlovok? Zmeň dátum.')
+                    : tr('Dátum úlovku (z fotky alebo zadaný)'),
               ),
               trailing: const Icon(Icons.edit_calendar),
               onTap: _pickDate,
             ),
 
-            const SectionHeader('Revír a druh'),
+            SectionHeader(tr('Revír a druh')),
             Card(
               child: ListTile(
                 leading: Icon(
@@ -506,8 +510,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                       ? Icons.lock
                       : Icons.groups,
                 ),
-                title: Text(water?.name ?? 'Vyber revír'),
-                subtitle: Text(water?.type.label ?? 'Kde si ju chytil?'),
+                title: Text(water?.name ?? tr('Vyber revír')),
+                subtitle: Text(water?.type.label ?? tr('Kde si ju chytil?')),
                 trailing: const Icon(Icons.unfold_more),
                 onTap: _chooseWater,
               ),
@@ -519,36 +523,38 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
               children: [
                 for (final s in fishSpecies)
                   ChoiceChip(
-                    label: Text(s),
+                    label: Text(speciesLabel(s)),
                     selected: _species == s,
                     onSelected: (_) => setState(() => _species = s),
                   ),
               ],
             ),
 
-            const SectionHeader('Starostlivosť o rybu'),
+            SectionHeader(tr('Starostlivosť o rybu')),
             FishCareFields(controller: _journal),
 
-            const SectionHeader('Denník'),
+            SectionHeader(tr('Denník')),
             Card(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: switch ((_journal.weather, _weatherLoading)) {
                   (final w?, _) => WeatherSummary(w),
-                  (null, true) => const Row(
+                  (null, true) => Row(
                     children: [
                       SizedBox.square(
                         dimension: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                       SizedBox(width: 12),
-                      Text('Zisťujem počasie…'),
+                      Text(tr('Zisťujem počasie…')),
                     ],
                   ),
                   (null, false) => Text(
                     _place != null
-                        ? 'Bez signálu: počasie sa doplní pri odoslaní.'
-                        : 'Počasie sa nepodarilo zistiť (poloha alebo signál).',
+                        ? tr('Bez signálu: počasie sa doplní pri odoslaní.')
+                        : tr(
+                            'Počasie sa nepodarilo zistiť (poloha alebo signál).',
+                          ),
                     style: theme.textTheme.bodySmall,
                   ),
                 },
@@ -558,8 +564,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               leading: const Icon(Icons.menu_book_outlined),
-              title: const Text('Nástraha, montáž, hĺbka, poznámka'),
-              subtitle: const Text('Ryba má prednosť: doplníš aj neskôr'),
+              title: Text(tr('Nástraha, montáž, hĺbka, poznámka')),
+              subtitle: Text(tr('Ryba má prednosť: doplníš aj neskôr')),
               childrenPadding: const EdgeInsets.only(bottom: 8),
               children: [
                 JournalFields(controller: _journal),
@@ -570,8 +576,8 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   minLines: 1,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
-                  decoration: const InputDecoration(
-                    labelText: 'Poznámka',
+                  decoration: InputDecoration(
+                    labelText: tr('Poznámka'),
                     prefixIcon: Icon(Icons.notes),
                   ),
                 ),
@@ -580,11 +586,11 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               secondary: Icon(_private ? Icons.lock : Icons.public),
-              title: const Text('Len pre mňa'),
+              title: Text(tr('Len pre mňa')),
               subtitle: Text(
                 _private
-                    ? 'Úlovok uvidíš len ty. Nikto nedostane upozornenie.'
-                    : 'Úlovok uvidia ostatní rybári v appke.',
+                    ? tr('Úlovok uvidíš len ty. Nikto nedostane upozornenie.')
+                    : tr('Úlovok uvidia ostatní rybári v appke.'),
               ),
               value: _private,
               onChanged: (v) => setState(() => _private = v),
@@ -601,7 +607,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Text(
-                      'Ešte pridaj ${missing.join(' a ')}.',
+                      trf('Ešte pridaj {0}.', [missing.join(tr(' a '))]),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -617,7 +623,9 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.search),
-                    label: Text(_busy ? 'Hľadám zhodu…' : 'Rozpoznať rybu'),
+                    label: Text(
+                      _busy ? tr('Hľadám zhodu…') : tr('Rozpoznať rybu'),
+                    ),
                   ),
                 ),
               ],
@@ -652,7 +660,7 @@ class _QualityWarning extends StatelessWidget {
                 Icon(Icons.warning_amber, color: scheme.onErrorContainer),
                 const SizedBox(width: 8),
                 Text(
-                  'Mozog z tejto fotky rybu ťažko spozná',
+                  tr('Mozog z tejto fotky rybu ťažko spozná'),
                   style: TextStyle(
                     color: scheme.onErrorContainer,
                     fontWeight: FontWeight.w600,
@@ -674,7 +682,7 @@ class _QualityWarning extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: onRetake,
                 icon: const Icon(Icons.camera_alt),
-                label: const Text('Odfotiť znova'),
+                label: Text(tr('Odfotiť znova')),
               ),
             ),
           ],
@@ -716,13 +724,13 @@ class _PhotoPicker extends StatelessWidget {
                         FilledButton.tonalIcon(
                           onPressed: onGallery,
                           icon: const Icon(Icons.photo_library),
-                          label: const Text('Galéria'),
+                          label: Text(tr('Galéria')),
                         ),
                         const SizedBox(width: 8),
                         FilledButton.icon(
                           onPressed: onShoot,
                           icon: const Icon(Icons.refresh),
-                          label: const Text('Znova'),
+                          label: Text(tr('Znova')),
                         ),
                       ],
                     ),
@@ -738,12 +746,15 @@ class _PhotoPicker extends StatelessWidget {
                     children: [
                       Icon(Icons.add_a_photo, size: 56, color: scheme.primary),
                       const SizedBox(height: 12),
-                      Text('Odfotiť rybu', style: theme.textTheme.titleMedium),
+                      Text(
+                        tr('Odfotiť rybu'),
+                        style: theme.textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 4),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Text(
-                          'Celý bok, kolmo zboku, bez prstov cez šupiny',
+                          tr('Celý bok, kolmo zboku, bez prstov cez šupiny'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
@@ -753,7 +764,7 @@ class _PhotoPicker extends StatelessWidget {
                       TextButton.icon(
                         onPressed: onGallery,
                         icon: const Icon(Icons.photo_library),
-                        label: const Text('Z galérie'),
+                        label: Text(tr('Z galérie')),
                       ),
                     ],
                   ),
@@ -820,10 +831,12 @@ class _MatchScreenState extends State<MatchScreen> {
         final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).popUntil((r) => r.isFirst);
         messenger.showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Nie je signál. Úlovok je uložený v telefóne a odošlem ho, '
-              'keď bude spojenie.',
+              tr(
+                'Nie je signál. Úlovok je uložený v telefóne a odošlem ho, '
+                'keď bude spojenie.',
+              ),
             ),
           ),
         );
@@ -831,7 +844,7 @@ class _MatchScreenState extends State<MatchScreen> {
       }
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Úlovok sa nepodarilo uložiť: $e')),
+        SnackBar(content: Text(trf('Úlovok sa nepodarilo uložiť: {0}', [e]))),
       );
     }
   }
@@ -861,7 +874,7 @@ class _MatchScreenState extends State<MatchScreen> {
         );
         return fish.id;
       },
-      'Úlovok zapísaný k rybe ${fish.name}',
+      trf('Úlovok zapísaný k rybe {0}', [fish.name]),
       offline: d.pending(fishId: fish.id),
     );
   }
@@ -898,7 +911,7 @@ class _MatchScreenState extends State<MatchScreen> {
         );
         return fish.id;
       },
-      'Gratulujeme! $name je tvoja ryba.',
+      trf('Gratulujeme! {0} je tvoja ryba.', [name]),
       offline: d.pending(newFishName: name),
     );
   }
@@ -914,24 +927,30 @@ class _MatchScreenState extends State<MatchScreen> {
       MatchResult(:final problem?) => (Icons.warning_amber, problem),
       MatchResult(isDemo: true) => (
         Icons.science_outlined,
-        'Rozpoznávanie je zatiaľ skúšobné. Porovnaj vzor šupín na '
-            'fotkách a rozhodni sám.',
+        tr(
+          'Rozpoznávanie je zatiaľ skúšobné. Porovnaj vzor šupín na '
+          'fotkách a rozhodni sám.',
+        ),
       ),
       _ when result.brainSaidNew => (
         Icons.psychology_outlined,
-        'Mozog Šupiny žiadnu z týchto rýb nepotvrdil. Ak je to predsa '
-            'ona, potvrď ju – mozog sa to naučí.',
+        tr(
+          'Mozog Šupiny žiadnu z týchto rýb nepotvrdil. Ak je to predsa '
+          'ona, potvrď ju – mozog sa to naučí.',
+        ),
       ),
       _ => (
         Icons.psychology_outlined,
-        'Mozog Šupiny porovnal vzor šupín. Skontroluj fotky a potvrď – '
-            'každé potvrdenie ho zlepší.',
+        tr(
+          'Mozog Šupiny porovnal vzor šupín. Skontroluj fotky a potvrď – '
+          'každé potvrdenie ho zlepší.',
+        ),
       ),
     };
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isNew ? 'Nová ryba?' : 'Je to niektorá z nich?'),
+        title: Text(isNew ? tr('Nová ryba?') : tr('Je to niektorá z nich?')),
       ),
       body: AbsorbPointer(
         absorbing: _saving,
@@ -940,25 +959,29 @@ class _MatchScreenState extends State<MatchScreen> {
                 child: SingleChildScrollView(
                   child: EmptyState(
                     icon: Icons.emoji_events,
-                    title: 'Túto rybu tu ešte nikto nechytil',
+                    title: tr('Túto rybu tu ešte nikto nechytil'),
                     message: result.isDemo || matches.isEmpty
-                        ? 'V tomto revíri sme podobnú rybu nenašli. '
-                              'Si prvý, môžeš ju pomenovať!'
-                        : 'Mozog Šupiny porovnal vzor šupín s rybami '
-                              'v revíri a žiadna nesedí. Si prvý, môžeš '
-                              'ju pomenovať!',
+                        ? tr(
+                            'V tomto revíri sme podobnú rybu nenašli. '
+                            'Si prvý, môžeš ju pomenovať!',
+                          )
+                        : tr(
+                            'Mozog Šupiny porovnal vzor šupín s rybami '
+                            'v revíri a žiadna nesedí. Si prvý, môžeš '
+                            'ju pomenovať!',
+                          ),
                     action: Column(
                       children: [
                         FilledButton.icon(
                           onPressed: _newFish,
                           icon: const Icon(Icons.edit),
-                          label: const Text('Pomenovať rybu'),
+                          label: Text(tr('Pomenovať rybu')),
                         ),
                         if (matches.isNotEmpty)
                           TextButton(
                             onPressed: () =>
                                 setState(() => _showNearest = true),
-                            child: const Text('Ukáž najbližšie ryby'),
+                            child: Text(tr('Ukáž najbližšie ryby')),
                           ),
                       ],
                     ),
@@ -1006,8 +1029,11 @@ class _MatchScreenState extends State<MatchScreen> {
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
-                        'Kandidát ${_page + 1} z ${matches.length} · '
-                        'potiahni pre ďalšieho',
+                        trf(
+                          'Kandidát {0} z {1} · '
+                          'potiahni pre ďalšieho',
+                          [_page + 1, matches.length],
+                        ),
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -1022,7 +1048,7 @@ class _MatchScreenState extends State<MatchScreen> {
                 child: OutlinedButton.icon(
                   onPressed: _saving ? null : _newFish,
                   icon: const Icon(Icons.fiber_new),
-                  label: const Text('Žiadna z nich – nová ryba'),
+                  label: Text(tr('Žiadna z nich – nová ryba')),
                 ),
               ),
             ),
@@ -1057,9 +1083,9 @@ class _CompareCard extends StatelessWidget {
     final pct = (match.score * 100).round();
     final manual = match.points == null && match.score == 0;
     final detail = switch (match.points) {
-      final p? => 'istota $pct % · $p bodov šupín',
-      null when manual => 'vyber ručne',
-      null => 'podobnosť $pct %',
+      final p? => trf('istota {0} % · {1} bodov šupín', [pct, p]),
+      null when manual => tr('vyber ručne'),
+      null => trf('podobnosť {0} %', [pct]),
     };
 
     Widget photo(String? path, String label) => Expanded(
@@ -1089,7 +1115,7 @@ class _CompareCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Column(
           children: [
-            photo(draft.photoPath, 'Tvoj úlovok'),
+            photo(draft.photoPath, tr('Tvoj úlovok')),
             const SizedBox(height: 8),
             photo(
               ref?.photoPath,
@@ -1106,7 +1132,7 @@ class _CompareCard extends StatelessWidget {
                     children: [
                       Text(match.fish.name, style: theme.textTheme.titleLarge),
                       Text(
-                        'Chytená ${catches.length}× · $detail',
+                        trf('Chytená {0}× · {1}', [catches.length, detail]),
                         style: theme.textTheme.bodySmall,
                       ),
                       if (!manual) ...[
@@ -1125,7 +1151,7 @@ class _CompareCard extends StatelessWidget {
                 const SizedBox(width: 12),
                 FilledButton(
                   onPressed: onConfirm,
-                  child: const Text('To je ona'),
+                  child: Text(tr('To je ona')),
                 ),
               ],
             ),
@@ -1156,18 +1182,18 @@ class _NameDialogState extends State<_NameDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       icon: const Icon(Icons.emoji_events, size: 40),
-      title: const Text('Si prvý, kto ju chytil!'),
+      title: Text(tr('Si prvý, kto ju chytil!')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Daj jej meno. Ostane pri nej navždy aj s tvojím menom.'),
+          Text(tr('Daj jej meno. Ostane pri nej navždy aj s tvojím menom.')),
           const SizedBox(height: 16),
           TextField(
             controller: _c,
             autofocus: true,
             maxLength: 40,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Meno ryby'),
+            decoration: InputDecoration(labelText: tr('Meno ryby')),
             onSubmitted: (v) => Navigator.pop(context, v.trim()),
           ),
         ],
@@ -1175,11 +1201,11 @@ class _NameDialogState extends State<_NameDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _c.text.trim()),
-          child: const Text('Pomenovať'),
+          child: Text(tr('Pomenovať')),
         ),
       ],
     );

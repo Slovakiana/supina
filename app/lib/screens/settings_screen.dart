@@ -5,6 +5,7 @@ import '../legal.dart';
 import '../share/share_card.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/ui.dart';
+import '../l10n.dart';
 
 /// Nastavenia: zablokovaní rybári, zásady, odhlásenie, zmazanie účtu.
 class SettingsScreen extends StatelessWidget {
@@ -23,11 +24,11 @@ class SettingsScreen extends StatelessWidget {
       await repo.deleteAccount();
       nav.popUntil((r) => r.isFirst);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Účet a tvoje údaje sú zmazané.')),
+        SnackBar(content: Text(tr('Účet a tvoje údaje sú zmazané.'))),
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Účet sa nepodarilo zmazať: $e')),
+        SnackBar(content: Text(trf('Účet sa nepodarilo zmazať: {0}', [e]))),
       );
     }
   }
@@ -37,23 +38,23 @@ class SettingsScreen extends StatelessWidget {
     final repo = AppScope.of(context);
     final blocked = repo.blockedAnglers;
     return Scaffold(
-      appBar: AppBar(title: const Text('Nastavenia')),
+      appBar: AppBar(title: Text(tr('Nastavenia'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
           ListTile(
             leading: const Icon(Icons.group_add),
-            title: const Text('Pozvať parťáka'),
+            title: Text(tr('Pozvať parťáka')),
             onTap: () => shareInvite(context),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: SectionHeader('Zablokovaní rybári'),
+            child: SectionHeader(tr('Zablokovaní rybári')),
           ),
           if (blocked.isEmpty)
-            const ListTile(
+            ListTile(
               leading: Icon(Icons.block),
-              title: Text('Nikoho nemáš zablokovaného'),
+              title: Text(tr('Nikoho nemáš zablokovaného')),
             )
           else
             for (final a in blocked)
@@ -62,16 +63,22 @@ class SettingsScreen extends StatelessWidget {
                 title: Text(a.name),
                 trailing: TextButton(
                   onPressed: () => repo.setBlocked(a.id, false),
-                  child: const Text('Odblokovať'),
+                  child: Text(tr('Odblokovať')),
                 ),
               ),
-          const Padding(
+          ListTile(
+            leading: const Icon(Icons.translate),
+            title: Text(tr('Jazyk')),
+            subtitle: Text(appLang.label),
+            onTap: () => _chooseLang(context),
+          ),
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: SectionHeader('Súkromie a pravidlá'),
+            child: SectionHeader(tr('Súkromie a pravidlá')),
           ),
           ListTile(
             leading: const Icon(Icons.privacy_tip_outlined),
-            title: const Text('Zásady ochrany súkromia'),
+            title: Text(tr('Zásady ochrany súkromia')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const LegalScreen(privacy: true),
@@ -80,39 +87,42 @@ class SettingsScreen extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(Icons.gavel_outlined),
-            title: const Text('Podmienky používania'),
+            title: Text(tr('Podmienky používania')),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => const LegalScreen(privacy: false),
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
-            child: SectionHeader('Účet'),
+            child: SectionHeader(tr('Účet')),
           ),
           ListTile(
             leading: const Icon(Icons.logout),
-            title: const Text('Odhlásiť sa'),
+            title: Text(tr('Odhlásiť sa')),
             onTap: () async {
               final nav = Navigator.of(context);
               if (repo.pending.isNotEmpty) {
                 final ok = await showDialog<bool>(
                   context: context,
                   builder: (ctx) => AlertDialog(
-                    title: const Text('Máš neodoslané úlovky'),
+                    title: Text(tr('Máš neodoslané úlovky')),
                     content: Text(
-                      'V telefóne čaká ${repo.pending.length} úlovkov bez '
-                      'signálu. Po odhlásení sa zahodia.',
+                      trf(
+                        'V telefóne čaká {0} úlovkov bez '
+                        'signálu. Po odhlásení sa zahodia.',
+                        [repo.pending.length],
+                      ),
                     ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Zostať'),
+                        child: Text(tr('Zostať')),
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(ctx, true),
-                        child: const Text('Odhlásiť a zahodiť'),
+                        child: Text(tr('Odhlásiť a zahodiť')),
                       ),
                     ],
                   ),
@@ -129,10 +139,10 @@ class SettingsScreen extends StatelessWidget {
               color: Theme.of(context).colorScheme.error,
             ),
             title: Text(
-              'Zmazať účet',
+              tr('Zmazať účet'),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            subtitle: const Text('Natrvalo zmaže tvoje úlovky, fotky a profil'),
+            subtitle: Text(tr('Natrvalo zmaže tvoje úlovky, fotky a profil')),
             onTap: () => _deleteAccount(context),
           ),
         ],
@@ -159,24 +169,26 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final ok = _ctrl.text.trim().toUpperCase() == 'ZMAZAŤ';
+    final ok = _ctrl.text.trim().toUpperCase() == tr('ZMAZAŤ');
     return AlertDialog(
-      title: const Text('Zmazať účet natrvalo?'),
+      title: Text(tr('Zmazať účet natrvalo?')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Zmažú sa všetky tvoje úlovky, fotky, komentáre, lajky a profil. '
-            'Ryby, ktoré si pomenoval a chytili ich aj iní, zostanú s menom. '
-            'Toto sa nedá vrátiť.',
+          Text(
+            tr(
+              'Zmažú sa všetky tvoje úlovky, fotky, komentáre, lajky a profil. '
+              'Ryby, ktoré si pomenoval a chytili ich aj iní, zostanú s menom. '
+              'Toto sa nedá vrátiť.',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _ctrl,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Na potvrdenie napíš ZMAZAŤ',
+            decoration: InputDecoration(
+              labelText: tr('Na potvrdenie napíš ZMAZAŤ'),
             ),
           ),
         ],
@@ -184,14 +196,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
           onPressed: ok ? () => Navigator.pop(context, true) : null,
-          child: const Text('Zmazať účet'),
+          child: Text(tr('Zmazať účet')),
         ),
       ],
     );
@@ -210,13 +222,16 @@ class LegalScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          privacy ? 'Zásady ochrany súkromia' : 'Podmienky používania',
+          privacy ? tr('Zásady ochrany súkromia') : tr('Podmienky používania'),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text('Platné od $legalVersion', style: theme.textTheme.bodySmall),
+          Text(
+            trf('Platné od {0}', [legalVersion]),
+            style: theme.textTheme.bodySmall,
+          ),
           for (final (title, body) in sections) ...[
             const SizedBox(height: 20),
             Text(title, style: theme.textTheme.titleMedium),
@@ -227,4 +242,35 @@ class LegalScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _chooseLang(BuildContext context) async {
+  final current = await savedAppLang();
+  if (!context.mounted) return;
+  // null = podľa telefónu; '' = zrušené
+  final picked = await showDialog<Object>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(tr('Jazyk')),
+      children: [
+        RadioGroup<Object>(
+          groupValue: current ?? 'system',
+          onChanged: (v) => Navigator.pop(ctx, v),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RadioListTile<Object>(
+                value: 'system',
+                title: Text(tr('Podľa telefónu')),
+              ),
+              for (final l in AppLang.values)
+                RadioListTile<Object>(value: l, title: Text(l.label)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+  if (picked == null) return;
+  await saveAppLang(picked is AppLang ? picked : null);
 }

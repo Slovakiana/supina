@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/ui.dart';
 import 'catch_screen.dart';
+import '../l10n.dart';
 
 /// Zvonček s počtom neprečítaných upozornení (do lišty obrazovky).
 class NotificationBell extends StatelessWidget {
@@ -16,7 +17,7 @@ class NotificationBell extends StatelessWidget {
   Widget build(BuildContext context) {
     final unread = AppScope.of(context).unreadNotifications;
     return IconButton(
-      tooltip: 'Upozornenia',
+      tooltip: tr('Upozornenia'),
       icon: Badge(
         isLabelVisible: unread > 0,
         label: Text(unread > 9 ? '9+' : '$unread'),
@@ -62,19 +63,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final items = repo.notifications;
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Upozornenia')),
+      appBar: AppBar(title: Text(tr('Upozornenia'))),
       body: RefreshIndicator(
         onRefresh: repo.refresh,
         child: items.isEmpty
             ? ListView(
-                children: const [
+                children: [
                   SizedBox(height: 80),
                   EmptyState(
                     icon: Icons.notifications_none,
-                    title: 'Zatiaľ ticho',
-                    message:
-                        'Keď niekto chytí tvoju rybu, okomentuje alebo '
-                        'označí tvoj úlovok, dozvieš sa to tu.',
+                    title: tr('Zatiaľ ticho'),
+                    message: tr(
+                      'Keď niekto chytí tvoju rybu, okomentuje alebo '
+                      'označí tvoj úlovok, dozvieš sa to tu.',
+                    ),
                   ),
                 ],
               )
@@ -90,17 +92,23 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     NotificationKind.recatch => (
                       Icons.replay,
                       Brand.amber,
-                      '${actor.name} chytil ${fish.name}!',
+                      trf('{0} chytil {1}!', [actor.name, fish.name]),
                     ),
                     NotificationKind.comment => (
                       Icons.chat_bubble,
                       scheme.primary,
-                      '${actor.name} okomentoval tvoj úlovok ${fish.name}',
+                      trf('{0} okomentoval tvoj úlovok {1}', [
+                        actor.name,
+                        fish.name,
+                      ]),
                     ),
                     NotificationKind.like => (
                       Icons.favorite,
                       Colors.redAccent,
-                      '${actor.name} sa páči tvoj úlovok ${fish.name}',
+                      trf('{0} sa páči tvoj úlovok {1}', [
+                        actor.name,
+                        fish.name,
+                      ]),
                     ),
                   };
                   return ListTile(
@@ -121,7 +129,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             repo.catchById(n.catchId) != null
                         ? Builder(
                             builder: (ctx) => IconButton(
-                              tooltip: 'Zdieľať: ${fish.name} sa vrátila',
+                              tooltip: trf('Zdieľať: {0} sa vrátila', [
+                                fish.name,
+                              ]),
                               icon: const Icon(Icons.ios_share),
                               onPressed: () => shareCatch(
                                 ctx,

@@ -6,8 +6,9 @@ import 'package:intl/intl.dart';
 import '../app_scope.dart';
 import '../models.dart';
 import '../screens/catch_screen.dart';
+import '../l10n.dart';
 
-final dateFmt = DateFormat('d. M. yyyy', 'sk');
+DateFormat get dateFmt => DateFormat('d. M. yyyy', dateLocale);
 
 String measures(Catch c) => [
   if (c.weightKg != null) '${dec(c.weightKg!, 1)} kg',
@@ -107,7 +108,9 @@ class CatchTile extends StatelessWidget {
     final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     return ListTile(
       leading: CatchPhoto(path: c.photoPath),
-      title: Text(showFish ? '${fish.name} · ${fish.species}' : angler.name),
+      title: Text(
+        showFish ? '${fish.name} · ${speciesLabel(fish.species)}' : angler.name,
+      ),
       subtitle: Text(
         [
           if (showFish) angler.name,

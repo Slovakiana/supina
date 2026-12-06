@@ -14,6 +14,7 @@ import '../models.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/fish_shape.dart';
+import '../l10n.dart';
 
 /// Spoločné kreslenie kariet na zdieľanie (text, logo, štítok).
 mixin _CardKit {
@@ -141,13 +142,20 @@ class ShareCardData {
 
   /// Text k obrázku pri zdieľaní.
   String get message => switch ((returned, timesCaught)) {
-    (true, _) =>
-      '$fishName sa vrátila! Tentoraz ju chytil $anglerName ($waterName), '
-          'už po $timesCaught. raz. Spoznala ju appka Šupina. $shareHashtags',
-    (false, > 1) =>
-      'Chytil som $fishName ($waterName), už po $timesCaught. raz! '
-          'Spoznala ju appka Šupina. $shareHashtags',
-    _ => 'Chytil som novú rybu a pomenoval som ju $fishName! $shareHashtags',
+    (true, _) => trf(
+      '{0} sa vrátila! Tentoraz ju chytil {1} ({2}), '
+      'už po {3}. raz. Spoznala ju appka Šupina. {4}',
+      [fishName, anglerName, waterName, timesCaught, shareHashtags],
+    ),
+    (false, > 1) => trf(
+      'Chytil som {0} ({1}), už po {2}. raz! '
+      'Spoznala ju appka Šupina. {3}',
+      [fishName, waterName, timesCaught, shareHashtags],
+    ),
+    _ => trf('Chytil som novú rybu a pomenoval som ju {0}! {1}', [
+      fishName,
+      shareHashtags,
+    ]),
   };
 }
 
@@ -213,13 +221,18 @@ class ShareCardPainter extends CustomPainter with _CardKit {
 
     var y = h * 0.62;
     if (data.returned) {
-      _pill(canvas, 'SA VRÁTILA!', Offset(70 * u, y), u);
+      _pill(canvas, tr('SA VRÁTILA!'), Offset(70 * u, y), u);
       y += 90 * u;
     } else if (data.timesCaught > 1) {
-      _pill(canvas, 'CHYTENÁ ${data.timesCaught}×', Offset(70 * u, y), u);
+      _pill(
+        canvas,
+        trf('CHYTENÁ {0}×', [data.timesCaught]),
+        Offset(70 * u, y),
+        u,
+      );
       y += 90 * u;
     } else {
-      _pill(canvas, 'NOVÁ RYBA', Offset(70 * u, y), u);
+      _pill(canvas, tr('NOVÁ RYBA'), Offset(70 * u, y), u);
       y += 90 * u;
     }
     y += _text(
@@ -233,7 +246,7 @@ class ShareCardPainter extends CustomPainter with _CardKit {
     y += 8 * u;
     y += _text(
       canvas,
-      '${data.species} · ${data.waterName}',
+      '${speciesLabel(data.species)} · ${data.waterName}',
       Offset(70 * u, y),
       size: 40 * u,
       color: const Color(0xCCFFFFFF),
@@ -243,9 +256,9 @@ class ShareCardPainter extends CustomPainter with _CardKit {
 
     String n(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
     final stats = <(String, String)>[
-      if (data.weightKg != null) ('VÁHA', '${n(data.weightKg!, 1)} kg'),
-      if (data.lengthCm != null) ('DĹŽKA', '${n(data.lengthCm!, 0)} cm'),
-      ('DÁTUM', DateFormat('d. M. yyyy', 'sk').format(data.caughtAt)),
+      if (data.weightKg != null) (tr('VÁHA'), '${n(data.weightKg!, 1)} kg'),
+      if (data.lengthCm != null) (tr('DĹŽKA'), '${n(data.lengthCm!, 0)} cm'),
+      (tr('DÁTUM'), DateFormat('d. M. yyyy', dateLocale).format(data.caughtAt)),
     ];
     final colW = (w - 140 * u) / stats.length;
     for (final (i, (label, value)) in stats.indexed) {
@@ -272,8 +285,11 @@ class ShareCardPainter extends CustomPainter with _CardKit {
     _text(
       canvas,
       data.returned
-          ? 'Tentoraz ju chytil ${data.anglerName} · ${data.timesCaught}. raz'
-          : 'Chytil ${data.anglerName}',
+          ? trf('Tentoraz ju chytil {0} · {1}. raz', [
+              data.anglerName,
+              data.timesCaught,
+            ])
+          : trf('Chytil {0}', [data.anglerName]),
       Offset(70 * u, y),
       size: 40 * u,
       color: const Color(0xCCFFFFFF),
@@ -291,7 +307,7 @@ class ShareCardPainter extends CustomPainter with _CardKit {
     );
     _text(
       canvas,
-      'Chytil si ju aj ty? Šupina ju spozná podľa šupín.',
+      tr('Chytil si ju aj ty? Šupina ju spozná podľa šupín.'),
       Offset(70 * u, fy),
       size: 34 * u,
       color: const Color(0xB3FFFFFF),
@@ -348,7 +364,7 @@ Future<void> shareCatch(
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Úlovok sa nepodarilo zdieľať: $e')),
+      SnackBar(content: Text(trf('Úlovok sa nepodarilo zdieľať: {0}', [e]))),
     );
   }
 }
@@ -357,15 +373,21 @@ Future<void> shareCatch(
 Future<void> shareInvite(BuildContext context, {Fish? fish, Water? water}) {
   final box = context.findRenderObject() as RenderBox?;
   final text = switch ((fish, water)) {
-    (final f?, _) =>
-      'Chytil som ${f.name} – si na rade! Pridaj sa do Šupiny a uvidíš, '
-          'kto ju ešte chytil: $inviteUrl',
-    (_, final w?) =>
-      'Rybárime na ${w.name}. Pridaj sa do Šupiny, nech vieme, ktoré '
-          'ryby tu plávajú: $inviteUrl',
-    _ =>
+    (final f?, _) => trf(
+      'Chytil som {0} – si na rade! Pridaj sa do Šupiny a uvidíš, '
+      'kto ju ešte chytil: {1}',
+      [f.name, inviteUrl],
+    ),
+    (_, final w?) => trf(
+      'Rybárime na {0}. Pridaj sa do Šupiny, nech vieme, ktoré '
+      'ryby tu plávajú: {1}',
+      [w.name, inviteUrl],
+    ),
+    _ => trf(
       'Skús Šupinu – appku, ktorá spozná konkrétnu rybu podľa šupín a '
-          'ukáže, kto ju už chytil: $inviteUrl',
+      'ukáže, kto ju už chytil: {0}',
+      [inviteUrl],
+    ),
   };
   return SharePlus.instance.share(
     ShareParams(
@@ -447,7 +469,7 @@ class SeasonCardPainter extends CustomPainter with _CardKit {
 
     final m = 70 * u;
     var y = h * 0.40;
-    _pill(canvas, 'MOJA SEZÓNA ${stats.year}', Offset(m, y), u);
+    _pill(canvas, trf('MOJA SEZÓNA {0}', [stats.year]), Offset(m, y), u);
     y += 100 * u;
     y += _text(
       canvas,
@@ -461,10 +483,10 @@ class SeasonCardPainter extends CustomPainter with _CardKit {
 
     String n(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
     final cells = <(String, String)>[
-      ('ÚLOVKOV', '${stats.catches.length}'),
-      ('RÔZNYCH RÝB', '${stats.distinctFish}'),
-      ('POMENOVANÝCH', '${stats.namedFish}'),
-      ('KG SPOLU', n(stats.totalKg, 0)),
+      (tr('ÚLOVKOV'), '${stats.catches.length}'),
+      (tr('RÔZNYCH RÝB'), '${stats.distinctFish}'),
+      (tr('POMENOVANÝCH'), '${stats.namedFish}'),
+      (tr('KG SPOLU'), n(stats.totalKg, 0)),
     ];
     final colW = (w - 2 * m) / 2;
     for (final (i, (label, value)) in cells.indexed) {
@@ -493,7 +515,7 @@ class SeasonCardPainter extends CustomPainter with _CardKit {
     if (best?.weightKg case final kg?) {
       _text(
         canvas,
-        'REKORD SEZÓNY',
+        tr('REKORD SEZÓNY'),
         Offset(m, y),
         size: 28 * u,
         color: Brand.amber,
@@ -521,7 +543,7 @@ class SeasonCardPainter extends CustomPainter with _CardKit {
     );
     _text(
       canvas,
-      'Každá ryba má svoje meno. Šupina ju spozná podľa šupín.',
+      tr('Každá ryba má svoje meno. Šupina ju spozná podľa šupín.'),
       Offset(m, fy),
       size: 34 * u,
       color: const Color(0xB3FFFFFF),
@@ -566,9 +588,11 @@ Future<void> shareSeason(BuildContext context, SeasonStats stats) async {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'image/png')],
-        text:
-            'Moja sezóna ${stats.year}: ${stats.catches.length} úlovkov, '
-            '${stats.distinctFish} rôznych rýb. $shareHashtags',
+        text: trf(
+          'Moja sezóna {0}: {1} úlovkov, '
+          '{2} rôznych rýb. {3}',
+          [stats.year, stats.catches.length, stats.distinctFish, shareHashtags],
+        ),
         sharePositionOrigin: box == null
             ? null
             : box.localToGlobal(Offset.zero) & box.size,
@@ -576,7 +600,7 @@ Future<void> shareSeason(BuildContext context, SeasonStats stats) async {
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Sezónu sa nepodarilo zdieľať: $e')),
+      SnackBar(content: Text(trf('Sezónu sa nepodarilo zdieľať: {0}', [e]))),
     );
   }
 }

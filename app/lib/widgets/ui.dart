@@ -1,20 +1,22 @@
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n.dart';
+
 /// Relatívny čas po slovensky: „práve teraz“, „pred 5 min“, „včera“…
 String relativeTime(DateTime t, {DateTime? now}) {
   final n = now ?? DateTime.now();
   final d = n.difference(t);
-  if (d.inMinutes < 1) return 'práve teraz';
-  if (d.inMinutes < 60) return 'pred ${d.inMinutes} min';
-  if (d.inHours < 24 && n.day == t.day) return 'pred ${d.inHours} h';
+  if (d.inMinutes < 1) return tr('práve teraz');
+  if (d.inMinutes < 60) return trf('pred {0} min', [d.inMinutes]);
+  if (d.inHours < 24 && n.day == t.day) return trf('pred {0} h', [d.inHours]);
   final today = DateTime(n.year, n.month, n.day);
   final day = DateTime(t.year, t.month, t.day);
   final days = today.difference(day).inDays;
-  if (days == 1) return 'včera';
-  if (days < 7) return 'pred $days dňami';
-  if (t.year == n.year) return DateFormat('d. MMMM', 'sk').format(t);
-  return DateFormat('d. M. yyyy', 'sk').format(t);
+  if (days == 1) return tr('včera');
+  if (days < 7) return trf('pred {0} dňami', [days]);
+  if (t.year == n.year) return DateFormat('d. MMMM', dateLocale).format(t);
+  return DateFormat('d. M. yyyy', dateLocale).format(t);
 }
 
 /// Slovenské skloňovanie podľa počtu: 1 úlovok, 2–4 úlovky, 5+ úlovkov.

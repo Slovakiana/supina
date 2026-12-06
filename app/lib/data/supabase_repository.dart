@@ -11,6 +11,7 @@ import '../config.dart';
 import '../models.dart';
 import 'photo_upload.dart';
 import 'repository.dart';
+import '../l10n.dart';
 
 /// Ostrá implementácia nad Supabase (databáza, prihlásenie, fotky).
 class SupabaseRepository extends SupinaRepository {
@@ -44,7 +45,7 @@ class SupabaseRepository extends SupinaRepository {
 
   Future<void> _loadSession() async {
     await refresh();
-    _current = anglerCache[_uid] ?? Angler(id: _uid, name: 'Rybár');
+    _current = anglerCache[_uid] ?? Angler(id: _uid, name: tr('Rybár'));
     notifyListeners();
     await loadPending(); // fronta tohto rybára
   }
@@ -677,12 +678,16 @@ class SupabaseRepository extends SupinaRepository {
       );
       if (res.statusCode == 422) {
         return manual(
-          'Na fotke som nenašiel rybu. Vyber rybu ručne alebo odfoť '
-          'celý bok ryby v rámčeku.',
+          tr(
+            'Na fotke som nenašiel rybu. Vyber rybu ručne alebo odfoť '
+            'celý bok ryby v rámčeku.',
+          ),
         );
       }
       if (res.statusCode != 200) {
-        return manual('Mozog Šupiny teraz neodpovedá (${res.statusCode}).');
+        return manual(
+          trf('Mozog Šupiny teraz neodpovedá ({0}).', [res.statusCode]),
+        );
       }
       final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
       final candidates = <MatchCandidate>[];
@@ -706,7 +711,7 @@ class SupabaseRepository extends SupinaRepository {
       );
     } on Exception catch (e) {
       debugPrint('mozog: $e');
-      return manual('Mozog Šupiny je nedostupný, skontroluj pripojenie.');
+      return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
     }
   }
 

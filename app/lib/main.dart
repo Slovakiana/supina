@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_scope.dart';
 import 'config.dart';
+import 'l10n.dart';
 import 'data/mock_repository.dart';
 import 'data/offline_queue.dart';
 import 'data/weather.dart';
@@ -20,7 +21,9 @@ const _onboardingKey = 'onboarding_done_v1';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('sk');
+  await initializeDateFormatting('cs');
   final prefs = await SharedPreferences.getInstance();
+  await loadAppLang(prefs);
   final SupinaRepository repo;
   if (demoMode) {
     repo = MockRepository();
@@ -86,31 +89,39 @@ class _SupinaAppState extends State<SupinaApp> {
 
   @override
   Widget build(BuildContext context) {
-    return AppScope(
-      repo: widget.repo,
-      child: MaterialApp(
-        title: 'Šupina',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        themeMode: ThemeMode.system,
-        home: Builder(
-          builder: (context) {
-            if (_onboarding) {
-              return OnboardingScreen(
-                onDone: () {
-                  widget.onOnboardingDone?.call();
-                  setState(() => _onboarding = false);
-                },
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: appLangChanged,
+      builder: (context, lang, _) => AppScope(
+        repo: widget.repo,
+        child: MaterialApp(
+          // Nový kľúč = celá appka sa prekreslí v novom jazyku.
+          key: ValueKey(lang),
+          title: 'Šupina',
+          locale: lang.locale,
+          supportedLocales: [for (final l in AppLang.values) l.locale],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: ThemeMode.system,
+          home: Builder(
+            builder: (context) {
+              if (_onboarding) {
+                return OnboardingScreen(
+                  onDone: () {
+                    widget.onOnboardingDone?.call();
+                    setState(() => _onboarding = false);
+                  },
+                );
+              }
+              return AnimatedSwitcher(
+                duration: const Duration(milliseconds: 300),
+                child: AppScope.of(context).currentAngler == null
+                    ? const LoginScreen()
+                    : const HomeScreen(),
               );
-            }
-            return AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              child: AppScope.of(context).currentAngler == null
-                  ? const LoginScreen()
-                  : const HomeScreen(),
-            );
-          },
+            },
+          ),
         ),
       ),
     );

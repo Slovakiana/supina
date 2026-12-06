@@ -9,6 +9,7 @@ import '../art/scale_art.dart';
 import '../models.dart';
 import '../widgets/catch_tile.dart';
 import '../widgets/fish_shape.dart';
+import '../l10n.dart';
 
 /// Šupina Art: náhľad obrazu z úlovku, výber štýlu a pozadia, export
 /// v rozlíšení na potlač.
@@ -115,14 +116,16 @@ class _ArtScreenState extends State<ArtScreen> {
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png')],
-          title: 'Šupina Art – ${data.fishName}',
+          title: trf('Šupina Art – {0}', [data.fishName]),
           sharePositionOrigin: box == null
               ? null
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Export zlyhal: $e')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(trf('Export zlyhal: {0}', [e]))),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,14 +137,14 @@ class _ArtScreenState extends State<ArtScreen> {
     if (c == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Úlovok už neexistuje.')),
+        body: Center(child: Text(tr('Úlovok už neexistuje.'))),
       );
     }
     final theme = Theme.of(context);
     final photo = _photo;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Šupina Art')),
+      appBar: AppBar(title: Text(tr('Šupina Art'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -180,7 +183,7 @@ class _ArtScreenState extends State<ArtScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          Text('Štýl', style: theme.textTheme.titleSmall),
+          Text(tr('Štýl'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           SegmentedButton<ArtStyle>(
             segments: [
@@ -195,7 +198,7 @@ class _ArtScreenState extends State<ArtScreen> {
             onSelectionChanged: (v) => setState(() => _style = v.first),
           ),
           const SizedBox(height: 20),
-          Text('Pozadie', style: theme.textTheme.titleSmall),
+          Text(tr('Pozadie'), style: theme.textTheme.titleSmall),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -214,7 +217,7 @@ class _ArtScreenState extends State<ArtScreen> {
             OutlinedButton.icon(
               onPressed: () => _editCrop(path),
               icon: const Icon(Icons.crop),
-              label: const Text('Upraviť výrez ryby'),
+              label: Text(tr('Upraviť výrez ryby')),
             ),
           ],
           const SizedBox(height: 12),
@@ -226,22 +229,27 @@ class _ArtScreenState extends State<ArtScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.ios_share),
-            label: Text(_busy ? 'Pripravujem…' : 'Exportovať na potlač'),
+            label: Text(
+              _busy ? tr('Pripravujem…') : tr('Exportovať na potlač'),
+            ),
           ),
           const SizedBox(height: 8),
           Text(
-            'PNG $artPrintWidth × ${(artPrintWidth * artAspect).round()} px '
-            '(15 × 18″ pri 300 DPI) – štandard na potlač tričiek a mikín. '
-            'Možnosti „Na tričko“ majú priehľadné pozadie.',
+            trf(
+              'PNG {0} × {1} px '
+              '(15 × 18″ pri 300 DPI) – štandard na potlač tričiek a mikín. '
+              'Možnosti „Na tričko“ majú priehľadné pozadie.',
+              [artPrintWidth, (artPrintWidth * artAspect).round()],
+            ),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 16),
-          const OutlinedButton(
+          OutlinedButton(
             onPressed: null,
-            child: Text('Objednať na tričko alebo mikinu · čoskoro'),
+            child: Text(tr('Objednať na tričko alebo mikinu · čoskoro')),
           ),
         ],
       ),
@@ -340,21 +348,23 @@ class _FishCropScreenState extends State<FishCropScreen> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: const Text('Výrez ryby'),
+        title: Text(tr('Výrez ryby')),
         actions: [
           TextButton(
             onPressed: image == null ? null : _done,
-            child: const Text('Hotovo'),
+            child: Text(tr('Hotovo')),
           ),
         ],
       ),
       body: Column(
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Posuň a priblíž fotku tak, aby ryba vyplnila obrys. '
-              'Hlava má byť vpravo.',
+              tr(
+                'Posuň a priblíž fotku tak, aby ryba vyplnila obrys. '
+                'Hlava má byť vpravo.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70),
             ),
@@ -423,7 +433,7 @@ class _FishCropScreenState extends State<FishCropScreen> {
               style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () => setState(() => _mirror = !_mirror),
               icon: const Icon(Icons.flip),
-              label: const Text('Otočiť fotku'),
+              label: Text(tr('Otočiť fotku')),
             ),
           ),
         ],

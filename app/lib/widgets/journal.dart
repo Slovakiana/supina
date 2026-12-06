@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../models.dart';
+import '../l10n.dart';
 
 /// Polia rybárskeho denníka (nástraha, montáž, hĺbka, pustená späť).
 class JournalController {
@@ -62,22 +63,22 @@ class JournalController {
 }
 
 /// Časté nástrahy a montáže kaprárov (návrhy pri písaní).
-const baitSuggestions = [
-  'Boilie',
-  'Pop-up',
-  'Wafter',
-  'Kukurica',
-  'Tigrí orech',
-  'Pelety',
-  'Partikel',
+List<String> get baitSuggestions => [
+  tr('Boilie'),
+  tr('Pop-up'),
+  tr('Wafter'),
+  tr('Kukurica'),
+  tr('Tigrí orech'),
+  tr('Pelety'),
+  tr('Partikel'),
 ];
-const rigSuggestions = [
-  'Method feeder',
-  'Chod',
-  'Ronnie rig',
-  'Hair rig',
-  'Zig rig',
-  'PVA vrecko',
+List<String> get rigSuggestions => [
+  tr('Method feeder'),
+  tr('Chod'),
+  tr('Ronnie rig'),
+  tr('Hair rig'),
+  tr('Zig rig'),
+  tr('PVA vrecko'),
 ];
 
 class JournalFields extends StatefulWidget {
@@ -111,8 +112,8 @@ class _JournalFieldsState extends State<JournalFields> {
           controller: j.bait,
           maxLength: 80,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Nástraha',
+          decoration: InputDecoration(
+            labelText: tr('Nástraha'),
             prefixIcon: Icon(Icons.set_meal_outlined),
             counterText: '',
           ),
@@ -123,8 +124,8 @@ class _JournalFieldsState extends State<JournalFields> {
           controller: j.rig,
           maxLength: 80,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Montáž',
+          decoration: InputDecoration(
+            labelText: tr('Montáž'),
             prefixIcon: Icon(Icons.phishing),
             counterText: '',
           ),
@@ -134,8 +135,8 @@ class _JournalFieldsState extends State<JournalFields> {
         TextField(
           controller: j.depth,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Hĺbka',
+          decoration: InputDecoration(
+            labelText: tr('Hĺbka'),
             suffixText: 'm',
             prefixIcon: Icon(Icons.water),
           ),
@@ -163,15 +164,15 @@ class _FishCareFieldsState extends State<FishCareFields> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           secondary: const Icon(Icons.waves),
-          title: const Text('Pustená späť'),
+          title: Text(tr('Pustená späť')),
           value: j.released ?? false,
           onChanged: (v) => setState(() => j.released = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           secondary: const Icon(Icons.healing),
-          title: const Text('Ošetrená'),
-          subtitle: const Text('Rany po háčiku vydezinfikované'),
+          title: Text(tr('Ošetrená')),
+          subtitle: Text(tr('Rany po háčiku vydezinfikované')),
           value: j.treated ?? false,
           onChanged: (v) => setState(() => j.treated = v),
         ),
@@ -179,9 +180,9 @@ class _FishCareFieldsState extends State<FishCareFields> {
           controller: j.injury,
           maxLength: 200,
           textCapitalization: TextCapitalization.sentences,
-          decoration: const InputDecoration(
-            labelText: 'Zranenie (ak má)',
-            hintText: 'Napr. natrhnutá pera, chýba šupina pri chvoste',
+          decoration: InputDecoration(
+            labelText: tr('Zranenie (ak má)'),
+            hintText: tr('Napr. natrhnutá pera, chýba šupina pri chvoste'),
             prefixIcon: Icon(Icons.medical_information_outlined),
             counterText: '',
           ),
@@ -241,18 +242,20 @@ class _OutOfWaterTimerState extends State<OutOfWaterTimer> {
           color: color,
         ),
         title: Text(
-          running ? 'Mimo vody $time' : 'Vo vode po $time',
+          running
+              ? trf('Mimo vody {0}', [time])
+              : trf('Vo vode po {0}', [time]),
           style: TextStyle(color: color, fontWeight: FontWeight.w600),
           semanticsLabel: running
-              ? 'Ryba je mimo vody ${s ~/ 60} minút ${s % 60} sekúnd'
+              ? trf('Ryba je mimo vody {0} minút {1} sekúnd', [s ~/ 60, s % 60])
               : null,
         ),
         subtitle: Text(
           running
               ? (s >= 60
-                    ? 'Polej rybu vodou a fotku dokonči neskôr.'
-                    : 'Fotka, váha a hneď späť. Zvyšok doplníš potom.')
-              : 'Čas sa uloží k úlovku.',
+                    ? tr('Polej rybu vodou a fotku dokonči neskôr.')
+                    : tr('Fotka, váha a hneď späť. Zvyšok doplníš potom.'))
+              : tr('Čas sa uloží k úlovku.'),
         ),
         trailing: running
             ? FilledButton.tonal(
@@ -260,7 +263,7 @@ class _OutOfWaterTimerState extends State<OutOfWaterTimer> {
                   _watch.stop();
                   _update();
                 },
-                child: const Text('Je vo vode'),
+                child: Text(tr('Je vo vode')),
               )
             : TextButton(
                 onPressed: () {
@@ -269,7 +272,7 @@ class _OutOfWaterTimerState extends State<OutOfWaterTimer> {
                     ..start();
                   _update();
                 },
-                child: const Text('Znova'),
+                child: Text(tr('Znova')),
               ),
       ),
     );

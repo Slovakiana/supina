@@ -9,10 +9,21 @@ import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
 import 'notifications_screen.dart';
+import '../l10n.dart';
 
-const _months = [
-  'január', 'február', 'marec', 'apríl', 'máj', 'jún', //
-  'júl', 'august', 'september', 'október', 'november', 'december',
+List<String> get _months => [
+  tr('január'),
+  tr('február'),
+  tr('marec'),
+  tr('apríl'),
+  tr('máj'),
+  tr('jún'), //
+  tr('júl'),
+  tr('august'),
+  tr('september'),
+  tr('október'),
+  tr('november'),
+  tr('december'),
 ];
 
 String _kg(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
@@ -49,11 +60,11 @@ class _SeasonScreenState extends State<SeasonScreen> {
         child: CustomScrollView(
           slivers: [
             SliverAppBar.large(
-              title: Text('Sezóna $_year'),
+              title: Text(trf('Sezóna {0}', [_year])),
               actions: [
                 if (years.length > 1)
                   PopupMenuButton<int>(
-                    tooltip: 'Iný rok',
+                    tooltip: tr('Iný rok'),
                     icon: const Icon(Icons.calendar_month),
                     onSelected: (y) => setState(() => _year = y),
                     itemBuilder: (_) => [
@@ -64,7 +75,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                 if (s.catches.isNotEmpty)
                   Builder(
                     builder: (ctx) => IconButton(
-                      tooltip: 'Zdieľať sezónu',
+                      tooltip: tr('Zdieľať sezónu'),
                       icon: const Icon(Icons.ios_share),
                       onPressed: () => shareSeason(ctx, s),
                     ),
@@ -84,14 +95,15 @@ class _SeasonScreenState extends State<SeasonScreen> {
                   else if (s.catches.isEmpty)
                     EmptyState(
                       icon: Icons.phishing,
-                      title: 'Sezóna sa ešte nezačala',
-                      message:
-                          'Pridaj prvý úlovok. Šupina k nemu zapíše počasie, '
-                          'a ak rybu ešte nikto nechytil, pomenuješ ju ty.',
+                      title: tr('Sezóna sa ešte nezačala'),
+                      message: tr(
+                        'Pridaj prvý úlovok. Šupina k nemu zapíše počasie, '
+                        'a ak rybu ešte nikto nechytil, pomenuješ ju ty.',
+                      ),
                       action: FilledButton.icon(
                         onPressed: _addCatch,
                         icon: const Icon(Icons.add_a_photo),
-                        label: const Text('Pridať úlovok'),
+                        label: Text(tr('Pridať úlovok')),
                       ),
                     )
                   else ...[
@@ -100,17 +112,17 @@ class _SeasonScreenState extends State<SeasonScreen> {
                         _Stat(
                           icon: Icons.set_meal,
                           value: '${s.catches.length}',
-                          label: 'úlovkov',
+                          label: tr('úlovkov'),
                         ),
                         _Stat(
                           icon: Icons.fingerprint,
                           value: '${s.distinctFish}',
-                          label: 'rôznych rýb',
+                          label: tr('rôznych rýb'),
                         ),
                         _Stat(
                           icon: Icons.edit,
                           value: '${s.namedFish}',
-                          label: 'pomenovaných',
+                          label: tr('pomenovaných'),
                           color: Brand.amber,
                         ),
                       ],
@@ -120,7 +132,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                         _Stat(
                           icon: Icons.replay,
                           value: '${s.recaptures}',
-                          label: 'znovu chytených',
+                          label: tr('znovu chytených'),
                         ),
                         _Stat(
                           icon: Icons.scale,
@@ -137,12 +149,12 @@ class _SeasonScreenState extends State<SeasonScreen> {
                             0 => '–',
                             final n => '${(100 * s.released / n).round()} %',
                           },
-                          label: 'pustených',
+                          label: tr('pustených'),
                         ),
                       ],
                     ),
                     _Insights(stats: s),
-                    const SectionHeader('Moje úlovky'),
+                    SectionHeader(tr('Moje úlovky')),
                     for (final c in s.catches.take(10))
                       Card(
                         margin: const EdgeInsets.only(bottom: 8),
@@ -153,9 +165,11 @@ class _SeasonScreenState extends State<SeasonScreen> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.group_add),
-                      title: const Text('Pozvi parťáka'),
-                      subtitle: const Text(
-                        'Šupina je lepšia, keď vidíš, kto ešte chytil tvoje ryby.',
+                      title: Text(tr('Pozvi parťáka')),
+                      subtitle: Text(
+                        tr(
+                          'Šupina je lepšia, keď vidíš, kto ešte chytil tvoje ryby.',
+                        ),
                       ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => shareInvite(context),
@@ -199,8 +213,8 @@ class _Hero extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               best == null
-                  ? 'Tento rok zatiaľ bez úlovku'
-                  : 'Najväčšia ryba sezóny: ${_kg(best.weightKg!)} kg',
+                  ? tr('Tento rok zatiaľ bez úlovku')
+                  : trf('Najväčšia ryba sezóny: {0} kg', [_kg(best.weightKg!)]),
               style: theme.textTheme.headlineSmall?.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.w800,
@@ -209,7 +223,7 @@ class _Hero extends StatelessWidget {
             if (pb != null) ...[
               const SizedBox(height: 4),
               Text(
-                'Osobný rekord: ${_kg(pb.weightKg!)} kg',
+                trf('Osobný rekord: {0} kg', [_kg(pb.weightKg!)]),
                 style: const TextStyle(color: Colors.white70),
               ),
             ],
@@ -217,8 +231,11 @@ class _Hero extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 toClub == null || pb == null
-                    ? 'Cieľ: klub ${stats.nextClub} kg'
-                    : 'Ešte ${_kg(toClub)} kg do klubu ${stats.nextClub} kg',
+                    ? trf('Cieľ: klub {0} kg', [stats.nextClub])
+                    : trf('Ešte {0} kg do klubu {1} kg', [
+                        _kg(toClub),
+                        stats.nextClub,
+                      ]),
                 style: const TextStyle(
                   color: Brand.amber,
                   fontWeight: FontWeight.w700,
@@ -252,30 +269,32 @@ class _Insights extends StatelessWidget {
     final w = stats.weather;
     final rows = <(IconData, String, String)>[
       if (stats.topBait case (final bait, final n))
-        (Icons.set_meal_outlined, 'Najlepšia nástraha', '$bait ($n×)'),
+        (Icons.set_meal_outlined, tr('Najlepšia nástraha'), '$bait ($n×)'),
       if (stats.bestMonth case (final m, final n))
-        (Icons.event, 'Najlepší mesiac', '${_months[m - 1]} ($n×)'),
+        (Icons.event, tr('Najlepší mesiac'), '${_months[m - 1]} ($n×)'),
       if (w != null) ...[
         (
           Icons.speed,
-          'Tlak pri úlovkoch',
+          tr('Tlak pri úlovkoch'),
           '${w.avgPressure.round()} hPa'
               '${w.trend.isEmpty ? '' : ', najčastejšie ${w.trend}'}',
         ),
         (
           Icons.thermostat,
-          'Priemerná teplota',
+          tr('Priemerná teplota'),
           '${w.avgTemp.toStringAsFixed(0)} °C',
         ),
-        (Icons.nightlight_round, 'Mesiac', w.moon),
+        (Icons.nightlight_round, tr('Mesiac'), w.moon),
       ],
     ];
     if (rows.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Text(
-          'Zapisuj nástrahu a nechaj appku zistiť počasie. Po pár úlovkoch '
-          'tu uvidíš, kedy a na čo ti beru.',
+          tr(
+            'Zapisuj nástrahu a nechaj appku zistiť počasie. Po pár úlovkoch '
+            'tu uvidíš, kedy a na čo ti beru.',
+          ),
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
@@ -283,7 +302,7 @@ class _Insights extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeader('Kedy a na čo beru'),
+        SectionHeader(tr('Kedy a na čo beru')),
         Card(
           child: Column(
             children: [
@@ -304,7 +323,7 @@ class _Insights extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Z ${w.samples} úlovkov s počasím.',
+              trf('Z {0} úlovkov s počasím.', [w.samples]),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -399,15 +418,15 @@ class _FirstStepsState extends State<FirstSteps> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text('Prvé kroky', style: theme.textTheme.titleLarge),
+              child: Text(tr('Prvé kroky'), style: theme.textTheme.titleLarge),
             ),
             step(
               1,
               water != null,
-              water?.name ?? 'Kde rybáriš?',
+              water?.name ?? tr('Kde rybáriš?'),
               water == null
-                  ? 'Vyber revír. Ryby sa porovnávajú v rámci revíru.'
-                  : 'Úlovky sa budú porovnávať s rybami odtiaľto.',
+                  ? tr('Vyber revír. Ryby sa porovnávajú v rámci revíru.')
+                  : tr('Úlovky sa budú porovnávať s rybami odtiaľto.'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () async {
                 final id = await showWaterPicker(context, selected: _waterId);
@@ -417,15 +436,17 @@ class _FirstStepsState extends State<FirstSteps> {
             step(
               2,
               true,
-              'Dozvieš sa, keď ju niekto chytí',
-              'Keď niekto chytí rybu, ktorú si pomenoval, uvidíš to pod '
-                  'zvončekom hore. Nič netreba povoľovať.',
+              tr('Dozvieš sa, keď ju niekto chytí'),
+              tr(
+                'Keď niekto chytí rybu, ktorú si pomenoval, uvidíš to pod '
+                'zvončekom hore. Nič netreba povoľovať.',
+              ),
             ),
             step(
               3,
               false,
-              'Pridaj prvý úlovok',
-              'Aj starší z galérie: dátum sa načíta z fotky.',
+              tr('Pridaj prvý úlovok'),
+              tr('Aj starší z galérie: dátum sa načíta z fotky.'),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -436,7 +457,7 @@ class _FirstStepsState extends State<FirstSteps> {
                   ),
                 ),
                 icon: const Icon(Icons.add_a_photo),
-                label: const Text('Pridať prvý úlovok'),
+                label: Text(tr('Pridať prvý úlovok')),
               ),
             ),
           ],

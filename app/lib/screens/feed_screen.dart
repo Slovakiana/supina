@@ -6,6 +6,7 @@ import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
 import 'notifications_screen.dart';
+import '../l10n.dart';
 
 /// Domovská záložka: najnovšie úlovky s filtrom podľa revíru.
 class FeedScreen extends StatefulWidget {
@@ -57,7 +58,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: const Text('Všetky revíry'),
+                          label: Text(tr('Všetky revíry')),
                           selected: _waterId == null,
                           onSelected: (_) => setState(() => _waterId = null),
                         ),
@@ -81,10 +82,11 @@ class _FeedScreenState extends State<FeedScreen> {
                 child: Center(
                   child: EmptyState(
                     icon: Icons.photo_camera,
-                    title: 'Zatiaľ žiadne úlovky',
-                    message:
-                        'Odfoť svoju prvú rybu. Ak ju ešte nikto nechytil, '
-                        'môžeš ju pomenovať.',
+                    title: tr('Zatiaľ žiadne úlovky'),
+                    message: tr(
+                      'Odfoť svoju prvú rybu. Ak ju ešte nikto nechytil, '
+                      'môžeš ju pomenovať.',
+                    ),
                     action: FilledButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -92,7 +94,7 @@ class _FeedScreenState extends State<FeedScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.add_a_photo),
-                      label: const Text('Pridať úlovok'),
+                      label: Text(tr('Pridať úlovok')),
                     ),
                   ),
                 ),

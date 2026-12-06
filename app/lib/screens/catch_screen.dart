@@ -11,8 +11,9 @@ import 'angler_screen.dart';
 import 'art_screen.dart';
 import 'edit_catch_screen.dart';
 import 'fish_screen.dart';
+import '../l10n.dart';
 
-final _timeFmt = DateFormat('d. M. yyyy HH:mm', 'sk');
+DateFormat get _timeFmt => DateFormat('d. M. yyyy HH:mm', dateLocale);
 
 /// Detail úlovku: veľká fotka, údaje, „páči sa mi“ a komentáre.
 class CatchScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _CatchScreenState extends State<CatchScreen> {
       _commentCtrl.clear();
       if (mounted) setState(() => _comments = [...?_comments, c]);
     } catch (e) {
-      if (mounted) _snack('Komentár sa nepodarilo odoslať: $e');
+      if (mounted) _snack(trf('Komentár sa nepodarilo odoslať: {0}', [e]));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -75,7 +76,7 @@ class _CatchScreenState extends State<CatchScreen> {
         setState(() => _comments = [...?_comments]..remove(c));
       }
     } catch (e) {
-      if (mounted) _snack('Komentár sa nepodarilo zmazať: $e');
+      if (mounted) _snack(trf('Komentár sa nepodarilo zmazať: {0}', [e]));
     }
   }
 
@@ -83,7 +84,7 @@ class _CatchScreenState extends State<CatchScreen> {
     try {
       await AppScope.of(context).toggleLike(widget.catchId);
     } catch (e) {
-      if (mounted) _snack('Nepodarilo sa: $e');
+      if (mounted) _snack(trf('Nepodarilo sa: {0}', [e]));
     }
   }
 
@@ -92,19 +93,21 @@ class _CatchScreenState extends State<CatchScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Zmazať úlovok?'),
-        content: const Text(
-          'Úlovok, jeho fotka aj komentáre sa natrvalo zmažú. Ak je to '
-          'jediný úlovok tejto ryby, zmizne aj ryba.',
+        title: Text(tr('Zmazať úlovok?')),
+        content: Text(
+          tr(
+            'Úlovok, jeho fotka aj komentáre sa natrvalo zmažú. Ak je to '
+            'jediný úlovok tejto ryby, zmizne aj ryba.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Zrušiť'),
+            child: Text(tr('Zrušiť')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Zmazať'),
+            child: Text(tr('Zmazať')),
           ),
         ],
       ),
@@ -115,7 +118,7 @@ class _CatchScreenState extends State<CatchScreen> {
       await repo.deleteCatch(widget.catchId);
       nav.pop();
     } catch (e) {
-      if (mounted) _snack('Úlovok sa nepodarilo zmazať: $e');
+      if (mounted) _snack(trf('Úlovok sa nepodarilo zmazať: {0}', [e]));
     }
   }
 
@@ -143,7 +146,7 @@ class _CatchScreenState extends State<CatchScreen> {
     if (c == null || fish == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(child: Text('Úlovok už neexistuje.')),
+        body: Center(child: Text(tr('Úlovok už neexistuje.'))),
       );
     }
     final me = repo.currentAngler;
@@ -159,20 +162,20 @@ class _CatchScreenState extends State<CatchScreen> {
         actions: [
           Builder(
             builder: (ctx) => IconButton(
-              tooltip: 'Zdieľať',
+              tooltip: tr('Zdieľať'),
               icon: const Icon(Icons.share_outlined),
               onPressed: () => shareCatch(ctx, c),
             ),
           ),
           IconButton(
-            tooltip: 'Šupina Art',
+            tooltip: tr('Šupina Art'),
             icon: const Icon(Icons.palette_outlined),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => ArtScreen(catchId: c.id)),
             ),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Ďalšie',
+            tooltip: tr('Ďalšie'),
             onSelected: (v) => switch (v) {
               'edit' => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -185,34 +188,34 @@ class _CatchScreenState extends State<CatchScreen> {
               _ => null,
             },
             itemBuilder: (_) => [
-              if (isMine) ...const [
+              if (isMine) ...[
                 PopupMenuItem(
                   value: 'edit',
                   child: ListTile(
                     leading: Icon(Icons.edit_outlined),
-                    title: Text('Upraviť úlovok'),
+                    title: Text(tr('Upraviť úlovok')),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'delete',
                   child: ListTile(
                     leading: Icon(Icons.delete_outline),
-                    title: Text('Zmazať úlovok'),
+                    title: Text(tr('Zmazať úlovok')),
                   ),
                 ),
               ] else ...[
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: 'report',
                   child: ListTile(
                     leading: Icon(Icons.flag_outlined),
-                    title: Text('Nahlásiť úlovok'),
+                    title: Text(tr('Nahlásiť úlovok')),
                   ),
                 ),
                 PopupMenuItem(
                   value: 'block',
                   child: ListTile(
                     leading: const Icon(Icons.block),
-                    title: Text('Zablokovať ${angler.name}'),
+                    title: Text(trf('Zablokovať {0}', [angler.name])),
                   ),
                 ),
               ],
@@ -262,7 +265,9 @@ class _CatchScreenState extends State<CatchScreen> {
                     children: [
                       ActionChip(
                         avatar: const Icon(Icons.set_meal, size: 18),
-                        label: Text('${fish.name} · ${fish.species}'),
+                        label: Text(
+                          '${fish.name} · ${speciesLabel(fish.species)}',
+                        ),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => FishScreen(fishId: fish.id),
@@ -275,9 +280,9 @@ class _CatchScreenState extends State<CatchScreen> {
                         Chip(label: Text('${dec(c.lengthCm!, 0)} cm')),
                       Chip(label: Text(c.side.label)),
                       if (c.isPrivate)
-                        const Chip(
+                        Chip(
                           avatar: Icon(Icons.lock, size: 16),
-                          label: Text('Len pre mňa'),
+                          label: Text(tr('Len pre mňa')),
                         ),
                     ],
                   ),
@@ -293,7 +298,9 @@ class _CatchScreenState extends State<CatchScreen> {
                   child: Row(
                     children: [
                       IconButton(
-                        tooltip: liked ? 'Už sa mi nepáči' : 'Páči sa mi',
+                        tooltip: liked
+                            ? tr('Už sa mi nepáči')
+                            : tr('Páči sa mi'),
                         icon: Icon(
                           liked ? Icons.favorite : Icons.favorite_border,
                           color: liked ? Colors.red : null,
@@ -313,7 +320,9 @@ class _CatchScreenState extends State<CatchScreen> {
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Komentáre sa nepodarilo načítať: $_commentsError',
+                      trf('Komentáre sa nepodarilo načítať: {0}', [
+                        _commentsError,
+                      ]),
                     ),
                   )
                 else if (_comments == null)
@@ -325,7 +334,7 @@ class _CatchScreenState extends State<CatchScreen> {
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Zatiaľ bez komentárov. Napíš prvý!',
+                      tr('Zatiaľ bez komentárov. Napíš prvý!'),
                       style: TextStyle(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -356,8 +365,8 @@ class _CatchScreenState extends State<CatchScreen> {
                       maxLines: 4,
                       maxLength: 500,
                       textCapitalization: TextCapitalization.sentences,
-                      decoration: const InputDecoration(
-                        hintText: 'Napíš komentár…',
+                      decoration: InputDecoration(
+                        hintText: tr('Napíš komentár…'),
                         counterText: '',
                         border: OutlineInputBorder(),
                         isDense: true,
@@ -365,7 +374,7 @@ class _CatchScreenState extends State<CatchScreen> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Odoslať',
+                    tooltip: tr('Odoslať'),
                     icon: _sending
                         ? const SizedBox.square(
                             dimension: 20,
@@ -396,13 +405,13 @@ class _JournalCard extends StatelessWidget {
       if (e.bait != null) (Icons.set_meal_outlined, e.bait!),
       if (e.rig != null) (Icons.phishing, e.rig!),
       if (depth != null) (Icons.water, '$depth m'),
-      if (e.released == true) (Icons.waves, 'Pustená späť'),
+      if (e.released == true) (Icons.waves, tr('Pustená späť')),
       if (e.outOfWaterS case final s?)
         (
           Icons.timer_outlined,
           'Mimo vody ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}',
         ),
-      if (e.treated == true) (Icons.healing, 'Ošetrená'),
+      if (e.treated == true) (Icons.healing, tr('Ošetrená')),
       if (e.injury case final i?) (Icons.medical_information_outlined, i),
     ];
     return Card(
@@ -459,7 +468,7 @@ class _CommentTile extends StatelessWidget {
           : null,
       trailing: canDelete
           ? IconButton(
-              tooltip: 'Zmazať komentár',
+              tooltip: tr('Zmazať komentár'),
               icon: const Icon(Icons.close, size: 18),
               onPressed: onDelete,
             )

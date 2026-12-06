@@ -6,6 +6,7 @@ import 'feed_screen.dart';
 import 'profile_screen.dart';
 import 'season_screen.dart';
 import 'waters_screen.dart';
+import '../l10n.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -46,31 +47,31 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         icon: const Icon(Icons.add_a_photo),
-        label: const Text('Úlovok'),
+        label: Text(tr('Úlovok')),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
-            label: 'Úlovky',
+            label: tr('Úlovky'),
           ),
           NavigationDestination(
             icon: Icon(Icons.insights_outlined),
             selectedIcon: Icon(Icons.insights),
-            label: 'Sezóna',
+            label: tr('Sezóna'),
           ),
           NavigationDestination(
             icon: Icon(Icons.water_outlined),
             selectedIcon: Icon(Icons.water),
-            label: 'Revíry',
+            label: tr('Revíry'),
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'Profil',
+            label: tr('Profil'),
           ),
         ],
       ),

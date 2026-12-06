@@ -9,6 +9,7 @@ import '../widgets/ui.dart';
 import 'angler_screen.dart';
 import 'catch_screen.dart';
 import 'fish_screen.dart';
+import '../l10n.dart';
 
 class WatersScreen extends StatelessWidget {
   const WatersScreen({super.key});
@@ -23,10 +24,10 @@ class WatersScreen extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           SliverAppBar.large(
-            title: const Text('Revíry'),
+            title: Text(tr('Revíry')),
             actions: [
               IconButton(
-                tooltip: 'Pridať revír',
+                tooltip: tr('Pridať revír'),
                 icon: const Icon(Icons.add_location_alt_outlined),
                 onPressed: () => showAddWaterDialog(context),
               ),
@@ -38,14 +39,15 @@ class WatersScreen extends StatelessWidget {
               child: Center(
                 child: EmptyState(
                   icon: Icons.water,
-                  title: 'Zatiaľ žiadny revír',
-                  message:
-                      'Pridaj jazero, štrkovisko alebo rieku, '
-                      'kde chytáš.',
+                  title: tr('Zatiaľ žiadny revír'),
+                  message: tr(
+                    'Pridaj jazero, štrkovisko alebo rieku, '
+                    'kde chytáš.',
+                  ),
                   action: FilledButton.icon(
                     onPressed: () => showAddWaterDialog(context),
                     icon: const Icon(Icons.add_location_alt),
-                    label: const Text('Pridať revír'),
+                    label: Text(tr('Pridať revír')),
                   ),
                 ),
               ),
@@ -102,7 +104,12 @@ class WatersScreen extends StatelessWidget {
                                     [
                                       w.type.label,
                                       if (w.location.isNotEmpty) w.location,
-                                      plural(fishCount, 'ryba', 'ryby', 'rýb'),
+                                      plural(
+                                        fishCount,
+                                        'ryba',
+                                        'ryby',
+                                        tr('rýb'),
+                                      ),
                                     ].join(' · '),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
@@ -164,21 +171,26 @@ class WaterScreen extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       InfoPill(
-                        label: plural(fish.length, 'ryba', 'ryby', 'rýb'),
+                        label: plural(fish.length, 'ryba', 'ryby', tr('rýb')),
                         icon: Icons.set_meal,
                       ),
                       const SizedBox(width: 6),
                       InfoPill(
-                        label: plural(catches, 'úlovok', 'úlovky', 'úlovkov'),
+                        label: plural(
+                          catches,
+                          tr('úlovok'),
+                          tr('úlovky'),
+                          tr('úlovkov'),
+                        ),
                         icon: Icons.photo_camera_outlined,
                       ),
                     ],
                   ),
                 ),
-                const TabBar(
+                TabBar(
                   tabs: [
-                    Tab(text: 'Ryby'),
-                    Tab(text: 'Rebríček'),
+                    Tab(text: tr('Ryby')),
+                    Tab(text: tr('Rebríček')),
                   ],
                 ),
               ],
@@ -188,13 +200,14 @@ class WaterScreen extends StatelessWidget {
         body: TabBarView(
           children: [
             fish.isEmpty
-                ? const Center(
+                ? Center(
                     child: EmptyState(
                       icon: Icons.set_meal,
-                      title: 'Zatiaľ tu nikto nič nechytil',
-                      message:
-                          'Prvý úlovok z tohto revíru si môžeš '
-                          'pomenovať ty.',
+                      title: tr('Zatiaľ tu nikto nič nechytil'),
+                      message: tr(
+                        'Prvý úlovok z tohto revíru si môžeš '
+                        'pomenovať ty.',
+                      ),
                     ),
                   )
                 : ListView(
@@ -218,8 +231,8 @@ class WaterScreen extends StatelessWidget {
                               title: Text(f.name),
                               subtitle: Text(
                                 [
-                                  f.species,
-                                  'chytená ${catches.length}×',
+                                  speciesLabel(f.species),
+                                  trf('chytená {0}×', [catches.length]),
                                   if (record != null)
                                     '${dec(record.weightKg!, 1)} kg',
                                 ].join(' · '),
@@ -253,11 +266,11 @@ class _Leaderboard extends StatelessWidget {
     final board = waterLeaderboard(repo, waterId);
     final theme = Theme.of(context);
     if (board.totalCatches == 0) {
-      return const Center(
+      return Center(
         child: EmptyState(
           icon: Icons.emoji_events_outlined,
-          title: 'Rebríček je zatiaľ prázdny',
-          message: 'Naplní sa prvými úlovkami.',
+          title: tr('Rebríček je zatiaľ prázdny'),
+          message: tr('Naplní sa prvými úlovkami.'),
         ),
       );
     }
@@ -277,7 +290,7 @@ class _Leaderboard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 32),
       children: [
         if (board.heaviest.isNotEmpty) ...[
-          heading('Najťažšie ryby'),
+          heading(tr('Najťažšie ryby')),
           for (final (i, c) in board.heaviest.indexed)
             ListTile(
               leading: rank(i),
@@ -297,17 +310,17 @@ class _Leaderboard extends StatelessWidget {
               ),
             ),
         ],
-        heading('Najaktívnejší rybári'),
+        heading(tr('Najaktívnejší rybári')),
         for (final (i, a) in board.topAnglers.indexed)
           ListTile(
             leading: rank(i),
             title: Text(a.angler.name),
             trailing: Text(
               '${a.count} ${a.count == 1
-                  ? 'úlovok'
+                  ? tr('úlovok')
                   : a.count < 5
-                  ? 'úlovky'
-                  : 'úlovkov'}',
+                  ? tr('úlovky')
+                  : tr('úlovkov')}',
             ),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
@@ -316,12 +329,12 @@ class _Leaderboard extends StatelessWidget {
             ),
           ),
         if (board.mostCaught.isNotEmpty) ...[
-          heading('Najčastejšie chytené ryby'),
+          heading(tr('Najčastejšie chytené ryby')),
           for (final (i, f) in board.mostCaught.indexed)
             ListTile(
               leading: rank(i),
               title: Text(f.fish.name),
-              subtitle: Text(f.fish.species),
+              subtitle: Text(speciesLabel(f.fish.species)),
               trailing: Text('${f.count}×'),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(
@@ -365,7 +378,7 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
   Future<void> _save() async {
     final name = _name.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Zadaj názov revíru');
+      setState(() => _error = tr('Zadaj názov revíru'));
       return;
     }
     setState(() {
@@ -380,7 +393,7 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Nepodarilo sa uložiť: $e';
+          _error = trf('Nepodarilo sa uložiť: {0}', [e]);
         });
       }
     }
@@ -389,7 +402,7 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Nový revír'),
+      title: Text(tr('Nový revír')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -397,20 +410,23 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
             TextField(
               controller: _name,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Názov'),
+              decoration: InputDecoration(labelText: tr('Názov')),
             ),
             TextField(
               controller: _location,
-              decoration: const InputDecoration(labelText: 'Obec / lokalita'),
+              decoration: InputDecoration(labelText: tr('Obec / lokalita')),
             ),
             const SizedBox(height: 16),
             SegmentedButton<WaterType>(
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: WaterType.private,
-                  label: Text('Súkromný'),
+                  label: Text(tr('Súkromný')),
                 ),
-                ButtonSegment(value: WaterType.union, label: Text('Zväzový')),
+                ButtonSegment(
+                  value: WaterType.union,
+                  label: Text(tr('Zväzový')),
+                ),
               ],
               selected: {_type},
               onSelectionChanged: (v) => setState(() => _type = v.first),
@@ -428,11 +444,11 @@ class _AddWaterDialogState extends State<_AddWaterDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           onPressed: _busy ? null : _save,
-          child: const Text('Uložiť'),
+          child: Text(tr('Uložiť')),
         ),
       ],
     );

@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../models.dart';
+import '../l10n.dart';
 
-const _reasons = [
-  'Nevhodná alebo urážlivá fotka',
-  'Urážanie, obťažovanie',
-  'Spam alebo reklama',
-  'Nie je to ryba / falošný úlovok',
-  'Iné',
+List<String> get _reasons => [
+  tr('Nevhodná alebo urážlivá fotka'),
+  tr('Urážanie, obťažovanie'),
+  tr('Spam alebo reklama'),
+  tr('Nie je to ryba / falošný úlovok'),
+  tr('Iné'),
 ];
 
 /// Nahlásenie úlovku, komentára alebo rybára (pravidlá obchodov).
@@ -33,13 +34,15 @@ Future<void> showReportDialog(
       reason: reason,
     );
     messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Ďakujeme, nahlásenie skontrolujeme do 24 hodín.'),
+      SnackBar(
+        content: Text(tr('Ďakujeme, nahlásenie skontrolujeme do 24 hodín.')),
       ),
     );
   } catch (e) {
     messenger.showSnackBar(
-      SnackBar(content: Text('Nahlásenie sa nepodarilo odoslať: $e')),
+      SnackBar(
+        content: Text(trf('Nahlásenie sa nepodarilo odoslať: {0}', [e])),
+      ),
     );
   }
 }
@@ -63,7 +66,7 @@ class _ReportDialogState extends State<_ReportDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nahlásiť'),
+    title: Text(tr('Nahlásiť')),
     content: SingleChildScrollView(
       child: RadioGroup<String>(
         groupValue: _reason,
@@ -80,8 +83,8 @@ class _ReportDialogState extends State<_ReportDialog> {
             TextField(
               controller: _detail,
               maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Podrobnosti (voliteľné)',
+              decoration: InputDecoration(
+                labelText: tr('Podrobnosti (voliteľné)'),
               ),
             ),
           ],
@@ -91,7 +94,7 @@ class _ReportDialogState extends State<_ReportDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Zrušiť'),
+        child: Text(tr('Zrušiť')),
       ),
       FilledButton(
         onPressed: _reason == null
@@ -100,7 +103,7 @@ class _ReportDialogState extends State<_ReportDialog> {
                 final d = _detail.text.trim();
                 Navigator.pop(context, d.isEmpty ? _reason : '$_reason: $d');
               },
-        child: const Text('Nahlásiť'),
+        child: Text(tr('Nahlásiť')),
       ),
     ],
   );
@@ -113,19 +116,21 @@ Future<void> confirmBlock(BuildContext context, Angler angler) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('Zablokovať ${angler.name}?'),
-      content: const Text(
-        'Jeho úlovky a komentáre sa ti prestanú zobrazovať. Odblokovať ho '
-        'môžeš v profile v časti Zablokovaní rybári.',
+      title: Text(trf('Zablokovať {0}?', [angler.name])),
+      content: Text(
+        tr(
+          'Jeho úlovky a komentáre sa ti prestanú zobrazovať. Odblokovať ho '
+          'môžeš v profile v časti Zablokovaní rybári.',
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Zrušiť'),
+          child: Text(tr('Zrušiť')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Zablokovať'),
+          child: Text(tr('Zablokovať')),
         ),
       ],
     ),
@@ -134,9 +139,11 @@ Future<void> confirmBlock(BuildContext context, Angler angler) async {
   try {
     await repo.setBlocked(angler.id, true);
     messenger.showSnackBar(
-      SnackBar(content: Text('${angler.name} je zablokovaný.')),
+      SnackBar(content: Text(trf('{0} je zablokovaný.', [angler.name]))),
     );
   } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text('Nepodarilo sa: $e')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(trf('Nepodarilo sa: {0}', [e]))),
+    );
   }
 }

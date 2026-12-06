@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/offline_queue.dart';
+import '../l10n.dart';
+import '../models.dart' show speciesLabel;
 
 /// Pruh nad zoznamom: bez signálu a/alebo úlovky čakajúce na odoslanie.
 class OfflineBanner extends StatelessWidget {
@@ -19,9 +21,9 @@ class OfflineBanner extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final waiting = pending.length - failed;
     final parts = [
-      if (repo.offline) 'Si bez signálu, ukazujem uložené dáta.',
-      if (waiting > 0) '${_count(waiting)} čaká na odoslanie.',
-      if (failed > 0) '${_count(failed)} sa nepodarilo odoslať.',
+      if (repo.offline) tr('Si bez signálu, ukazujem uložené dáta.'),
+      if (waiting > 0) trf('{0} čaká na odoslanie.', [_count(waiting)]),
+      if (failed > 0) trf('{0} sa nepodarilo odoslať.', [_count(failed)]),
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -50,9 +52,9 @@ class OfflineBanner extends StatelessWidget {
   }
 
   static String _count(int n) => switch (n) {
-    1 => '1 úlovok',
-    < 5 => '$n úlovky',
-    _ => '$n úlovkov',
+    1 => tr('1 úlovok'),
+    < 5 => trf('{0} úlovky', [n]),
+    _ => trf('{0} úlovkov', [n]),
   };
 }
 
@@ -84,10 +86,10 @@ class _PendingSheetState extends State<_PendingSheet> {
       SnackBar(
         content: Text(
           sent > 0
-              ? 'Odoslané: $sent'
+              ? trf('Odoslané: {0}', [sent])
               : repo.pending.any((p) => p.error == null)
-              ? 'Stále nie je signál. Skúsim to znova sám.'
-              : 'Nepodarilo sa odoslať.',
+              ? tr('Stále nie je signál. Skúsim to znova sám.')
+              : tr('Nepodarilo sa odoslať.'),
         ),
       ),
     );
@@ -98,16 +100,16 @@ class _PendingSheetState extends State<_PendingSheet> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Zahodiť úlovok?'),
-        content: const Text('Úlovok sa neodošle a fotka sa zmaže z appky.'),
+        title: Text(tr('Zahodiť úlovok?')),
+        content: Text(tr('Úlovok sa neodošle a fotka sa zmaže z appky.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Nechať'),
+            child: Text(tr('Nechať')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Zahodiť'),
+            child: Text(tr('Zahodiť')),
           ),
         ],
       ),
@@ -124,7 +126,7 @@ class _PendingSheetState extends State<_PendingSheet> {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context);
     final theme = Theme.of(context);
-    final fmt = DateFormat('d. M. H:mm', 'sk');
+    final fmt = DateFormat('d. M. H:mm', dateLocale);
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -132,12 +134,15 @@ class _PendingSheetState extends State<_PendingSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Čakajúce úlovky', style: theme.textTheme.titleLarge),
+            child: Text(
+              tr('Čakajúce úlovky'),
+              style: theme.textTheme.titleLarge,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text(
-              'Sú uložené v telefóne. Keď bude signál, odošlem ich samé.',
+              tr('Sú uložené v telefóne. Keď bude signál, odošlem ich samé.'),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -158,12 +163,12 @@ class _PendingSheetState extends State<_PendingSheet> {
                     ),
                     title: Text(
                       p.isNewFish
-                          ? 'Nová ryba ${p.newFishName}'
-                          : repo.maybeFish(p.fishId!)?.name ?? 'Úlovok',
+                          ? trf('Nová ryba {0}', [p.newFishName])
+                          : repo.maybeFish(p.fishId!)?.name ?? tr('Úlovok'),
                     ),
                     subtitle: Text(
                       p.error == null
-                          ? '${p.species} · ${fmt.format(p.caughtAt)}'
+                          ? '${speciesLabel(p.species)} · ${fmt.format(p.caughtAt)}'
                           : 'Chyba: ${p.error}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -172,7 +177,7 @@ class _PendingSheetState extends State<_PendingSheet> {
                           : TextStyle(color: theme.colorScheme.error),
                     ),
                     trailing: IconButton(
-                      tooltip: 'Zahodiť',
+                      tooltip: tr('Zahodiť'),
                       icon: const Icon(Icons.delete_outline),
                       onPressed: () => _discard(p),
                     ),
@@ -190,7 +195,7 @@ class _PendingSheetState extends State<_PendingSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.cloud_upload),
-              label: const Text('Odoslať teraz'),
+              label: Text(tr('Odoslať teraz')),
             ),
           ),
         ],

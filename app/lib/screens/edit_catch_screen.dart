@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../data/weather.dart';
 import '../widgets/journal.dart';
 import '../widgets/ui.dart';
+import '../l10n.dart';
 
 /// Úprava vlastného úlovku: miery, poznámka a denník.
 class EditCatchScreen extends StatefulWidget {
@@ -44,8 +45,10 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     });
     if (w == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Počasie sa nepodarilo zistiť (poloha alebo signál).'),
+        SnackBar(
+          content: Text(
+            tr('Počasie sa nepodarilo zistiť (poloha alebo signál).'),
+          ),
         ),
       );
     }
@@ -86,7 +89,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
         (l != null && (l <= 0 || l >= 400))) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Skontroluj váhu a dĺžku.')));
+      ).showSnackBar(SnackBar(content: Text(tr('Skontroluj váhu a dĺžku.'))));
       return;
     }
     setState(() => _saving = true);
@@ -105,9 +108,9 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Zmeny sa nepodarilo uložiť: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(trf('Zmeny sa nepodarilo uložiť: {0}', [e]))),
+      );
     }
   }
 
@@ -116,18 +119,18 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     final weather = _journal.weather;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Upraviť úlovok'),
+        title: Text(tr('Upraviť úlovok')),
         actions: [
           TextButton(
             onPressed: _saving ? null : _save,
-            child: const Text('Uložiť'),
+            child: Text(tr('Uložiť')),
           ),
         ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          const SectionHeader('Miery a poznámka'),
+          SectionHeader(tr('Miery a poznámka')),
           Row(
             children: [
               Expanded(
@@ -136,8 +139,8 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Váha',
+                  decoration: InputDecoration(
+                    labelText: tr('Váha'),
                     suffixText: 'kg',
                     prefixIcon: Icon(Icons.scale),
                   ),
@@ -150,8 +153,8 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Dĺžka',
+                  decoration: InputDecoration(
+                    labelText: tr('Dĺžka'),
                     suffixText: 'cm',
                     prefixIcon: Icon(Icons.straighten),
                   ),
@@ -166,12 +169,12 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
             minLines: 1,
             maxLines: 4,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Poznámka',
+            decoration: InputDecoration(
+              labelText: tr('Poznámka'),
               prefixIcon: Icon(Icons.notes),
             ),
           ),
-          const SectionHeader('Denník'),
+          SectionHeader(tr('Denník')),
           if (weather != null) ...[
             WeatherSummary(weather),
             const SizedBox(height: 12),
@@ -186,13 +189,13 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.cloud_download_outlined),
-                label: const Text('Doplniť počasie z času úlovku'),
+                label: Text(tr('Doplniť počasie z času úlovku')),
               ),
             ),
             const SizedBox(height: 12),
           ],
           JournalFields(controller: _journal),
-          const SectionHeader('Starostlivosť o rybu'),
+          SectionHeader(tr('Starostlivosť o rybu')),
           if (_journal.outOfWaterS case final s?)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
@@ -204,8 +207,8 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             secondary: Icon(_private ? Icons.lock : Icons.public),
-            title: const Text('Len pre mňa'),
-            subtitle: const Text('Ostatní rybári úlovok neuvidia.'),
+            title: Text(tr('Len pre mňa')),
+            subtitle: Text(tr('Ostatní rybári úlovok neuvidia.')),
             value: _private,
             onChanged: (v) => setState(() => _private = v),
           ),

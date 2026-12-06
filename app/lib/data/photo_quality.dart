@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import '../l10n.dart';
+
 /// Rýchla kontrola fotky ešte pri vode, kým je ryba v podložke.
 ///
 /// Mozog potrebuje ostrý vzor šupín bez odleskov. Prahy sú nastavené na
@@ -30,12 +32,14 @@ class PhotoQuality {
 
   List<String> get problems => [
     if (sharpness < minSharpness)
-      'Fotka je rozmazaná. Podrž telefón pevne a počkaj, kým zaostrí.',
+      tr('Fotka je rozmazaná. Podrž telefón pevne a počkaj, kým zaostrí.'),
     if (glarePct > maxGlarePct)
-      'Na rybe sú silné odlesky. Natoč ju alebo seba, aby slnko '
-          'ani blesk nesvietili priamo na šupiny.',
+      tr(
+        'Na rybe sú silné odlesky. Natoč ju alebo seba, aby slnko '
+        'ani blesk nesvietili priamo na šupiny.',
+      ),
     if (brightness < minBrightness)
-      'Fotka je príliš tmavá. Posvieť si čelovkou zboku, nie spredu.',
+      tr('Fotka je príliš tmavá. Posvieť si čelovkou zboku, nie spredu.'),
   ];
 
   bool get ok => problems.isEmpty;

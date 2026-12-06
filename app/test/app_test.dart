@@ -270,7 +270,7 @@ void main() {
 
     await scrollTo(tester, commentsOf('Matilda'));
     await open(commentsOf('Matilda').first); // detail úlovku
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Matilda'));
     await open(find.text('Matilda').first); // ryba + graf
@@ -282,7 +282,7 @@ void main() {
     await tester.pumpAndSettle();
     await open(find.text('Dĺžka'));
     expect(find.textContaining('+2 cm'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
     await open(find.text('Profil'));
     await open(find.byIcon(Icons.edit)); // úprava profilu
@@ -296,7 +296,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
     expect(find.text('Odfoť rybu'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton).last);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 300));
     }
@@ -404,7 +404,7 @@ void main() {
     await tester.tap(find.text('Zásady ochrany súkromia'));
     await tester.pumpAndSettle();
     expect(find.text('Poloha'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byType(BackButton).last);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Zmazať účet'));

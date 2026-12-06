@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n.dart';
+
 /// Úvodné obrazovky pri prvom spustení.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone});
@@ -16,30 +18,38 @@ class _Page {
   final String text;
 }
 
-const _pages = [
+List<_Page> get _pages => [
   _Page(
     Icons.set_meal,
-    'Každá ryba má svoj odtlačok',
-    'Vzor šupín je jedinečný ako odtlačok prsta. Šupina podľa neho spozná, '
-        'či tvoj úlovok už niekto chytil.',
+    tr('Každá ryba má svoj odtlačok'),
+    tr(
+      'Vzor šupín je jedinečný ako odtlačok prsta. Šupina podľa neho spozná, '
+      'či tvoj úlovok už niekto chytil.',
+    ),
   ),
   _Page(
     Icons.photo_camera,
-    'Odfoť celý bok ryby',
-    'Zarovnaj rybu do obrysu vo foťáku, foť kolmo zboku a bez prstov '
-        'cez šupiny. Čím lepšia fotka, tým presnejšie rozpoznanie.',
+    tr('Odfoť celý bok ryby'),
+    tr(
+      'Zarovnaj rybu do obrysu vo foťáku, foť kolmo zboku a bez prstov '
+      'cez šupiny. Čím lepšia fotka, tým presnejšie rozpoznanie.',
+    ),
   ),
   _Page(
     Icons.emoji_events,
-    'Pomenuj ju ako prvý',
-    'Ak rybu ešte nikto nechytil, dáš jej meno. Sleduj, kto ju chytil po '
-        'tebe, koľko pribrala a kto vedie rebríček revíru.',
+    tr('Pomenuj ju ako prvý'),
+    tr(
+      'Ak rybu ešte nikto nechytil, dáš jej meno. Sleduj, kto ju chytil po '
+      'tebe, koľko pribrala a kto vedie rebríček revíru.',
+    ),
   ),
   _Page(
     Icons.lock_outline,
-    'Tvoje miesta ostanú tvoje',
-    'Z fotky odstránime GPS súradnice skôr, než opustí telefón. Ostatní '
-        'vidia len názov revíru. Úlovok môžeš nechať aj „Len pre mňa“.',
+    tr('Tvoje miesta ostanú tvoje'),
+    tr(
+      'Z fotky odstránime GPS súradnice skôr, než opustí telefón. Ostatní '
+      'vidia len názov revíru. Úlovok môžeš nechať aj „Len pre mňa“.',
+    ),
   ),
 ];
 
@@ -77,7 +87,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: widget.onDone,
-                child: const Text('Preskočiť'),
+                child: Text(tr('Preskočiť')),
               ),
             ),
             Expanded(
@@ -156,7 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _next,
-                  child: Text(last ? 'Začať' : 'Ďalej'),
+                  child: Text(last ? tr('Začať') : tr('Ďalej')),
                 ),
               ),
             ),
