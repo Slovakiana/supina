@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageOps
 import streamlit as st
 import core_dashboard
+import presentation
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from supina_brain import features as F
 from supina_brain.verify import inliers
@@ -81,16 +82,10 @@ st.markdown("""<style>
 
 def public_preview():
     st.caption("Verejný náhľad · súkromné dáta nie sú prístupné")
-    core_dashboard.render()
-    st.subheader("Scale intelligence")
-    a,b,c=st.columns(3)
-    a.metric("Detektor","SIFT")
-    b.metric("Deskriptor","128D")
-    c.metric("Overenie","RANSAC")
-    st.write("Výrez boku → CLAHE → RootSIFT → geometrická zhoda → potvrdená identita")
-    st.caption("Reálne mapy šupín a štatistiky vzniknú po importe. Žiadne simulované výsledky.")
-    import research
-    research.render(fingerprint_gray,match_view)
+    presentation.render()
+    with st.expander("Deep research telemetry"):
+        core_dashboard.render()
+    st.caption("Private workspace is protected by login. Public preview uses published research only.")
 
 
 # Community Cloud: require a configured password before accessing any data.
@@ -233,7 +228,9 @@ a,b,c = st.columns(3)
 a.metric("Jedince",n); b.metric("Fotografie",p); c.metric("Na overenie",u)
 core,upload,review,analytics,research_tab,export = st.tabs(["00 · AI CORE","01 · Import","02 · Identity scan","03 · Learning analytics","04 · Research","05 · Export"])
 with core:
-    core_dashboard.render()
+    presentation.render()
+    with st.expander("Deep research telemetry"):
+        core_dashboard.render()
 with research_tab:
     import research
     research.render(fingerprint_gray,match_view)
