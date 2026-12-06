@@ -270,3 +270,17 @@ def memory_observations(identity:UUID,limit:int=100,offset:int=0,authorization:s
         return {"items":store.observations(owner,identity,limit,offset)}
     except MemoryUnavailable as e:
         raise HTTPException(503,"Persistent memory unavailable") from e
+
+
+class ConfirmObservation(BaseModel):
+    identity_id: UUID | None = None
+
+@app.post("/v1/memory/observations/{observation}/confirm")
+def memory_confirm(observation:UUID,body:ConfirmObservation,authorization:str|None=Header(None)):
+    if os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")!="1":
+        raise HTTPException(503,"Memory writes not enabled")
+    store,owner=_memory(authorization)
+    try:
+        return {"identity_id":store.confirm(owner,observation,body.identity_id)}
+    except MemoryUnavailable as e:
+        raise HTTPException(409,"Observation cannot be confirmed") from e
