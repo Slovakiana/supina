@@ -62,7 +62,10 @@ class _SupinaAppState extends State<SupinaApp> {
   /// Po návrate do appky skús odoslať čakajúce úlovky.
   late final _lifecycle = AppLifecycleListener(
     onResume: () {
-      if (widget.repo.pending.isNotEmpty) widget.repo.syncPending();
+      final repo = widget.repo;
+      if (repo.currentAngler == null) return;
+      // Nové upozornenia a úlovky; refresh odošle aj čakajúce úlovky.
+      repo.refresh().catchError((Object e) => debugPrint('refresh: $e'));
     },
   );
 

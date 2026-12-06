@@ -14,6 +14,7 @@ Appku Šupina prevádzkuje jej autor (ďalej „my“). Kontakt: (kontaktný e-m
 - Meno alebo prezývku a profilovú fotku, ak ju pridáš.
 - Úlovky: fotku ryby, revír, druh, bok, váhu, dĺžku, poznámku, nástrahu, montáž, hĺbku a počasie v čase úlovku.
 - Lajky, komentáre, nahlásenia a zoznam zablokovaných rybárov.
+- Upozornenia pre teba (kto chytil tvoju rybu, komentár, lajk).
 - Pri rozpoznávaní: čo appka navrhla a čo si vybral (na zlepšenie rozpoznávania).
 
 ### Poloha

@@ -5,6 +5,7 @@ import '../widgets/feed_card.dart';
 import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
+import 'notifications_screen.dart';
 
 /// Domovská záložka: najnovšie úlovky s filtrom podľa revíru.
 class FeedScreen extends StatefulWidget {
@@ -42,6 +43,7 @@ class _FeedScreenState extends State<FeedScreen> {
                   const Text('Šupina'),
                 ],
               ),
+              actions: const [NotificationBell()],
             ),
             const SliverToBoxAdapter(child: OfflineBanner()),
             if (waters.length > 1)

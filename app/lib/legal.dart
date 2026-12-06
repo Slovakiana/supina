@@ -31,6 +31,7 @@ const privacySections = <(String, String)>[
         '• Úlovky: fotku ryby, revír, druh, bok, váhu, dĺžku, poznámku, '
         'nástrahu, montáž, hĺbku a počasie v čase úlovku.\n'
         '• Lajky, komentáre, nahlásenia a zoznam zablokovaných rybárov.\n'
+        '• Upozornenia pre teba (kto chytil tvoju rybu, komentár, lajk).\n'
         '• Pri rozpoznávaní: čo appka navrhla a čo si vybral (na zlepšenie '
         'rozpoznávania).',
   ),

@@ -308,3 +308,35 @@ class MatchResult {
 
   bool get isDemo => model == 'demo';
 }
+
+enum NotificationKind { recatch, comment, like }
+
+/// Upozornenie pre rybára: niekto chytil jeho rybu, komentár, lajk.
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.kind,
+    required this.actorId,
+    required this.catchId,
+    required this.fishId,
+    required this.createdAt,
+    this.read = false,
+  });
+  final String id;
+  final NotificationKind kind;
+  final String actorId;
+  final String catchId;
+  final String fishId;
+  final DateTime createdAt;
+  final bool read;
+
+  AppNotification markRead() => AppNotification(
+    id: id,
+    kind: kind,
+    actorId: actorId,
+    catchId: catchId,
+    fishId: fishId,
+    createdAt: createdAt,
+    read: true,
+  );
+}

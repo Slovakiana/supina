@@ -208,6 +208,11 @@ class SupabaseRepository extends SupinaRepository {
       _sb.from('catch_likes').select('catch_id, user_id'),
       _sb.from('catch_comments').select('catch_id'),
       _sb.from('blocks').select('blocked_id'),
+      _sb
+          .from('notifications')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(100),
     ]).timeout(const Duration(seconds: 20));
     return [for (final r in results) r.cast<Map<String, dynamic>>()];
   }
@@ -241,6 +246,20 @@ class SupabaseRepository extends SupinaRepository {
     }
     for (final r in results[6]) {
       blockedCache.add(r['blocked_id'] as String);
+    }
+    // Starší snapshot nemusí mať upozornenia.
+    for (final r in results.length > 7 ? results[7] : const []) {
+      notificationCache.add(
+        AppNotification(
+          id: r['id'] as String,
+          kind: NotificationKind.values.byName(r['kind'] as String),
+          actorId: r['actor_id'] as String,
+          catchId: r['catch_id'] as String,
+          fishId: r['fish_id'] as String,
+          createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+          read: r['read_at'] != null,
+        ),
+      );
     }
     final me = anglerCache[_sb.auth.currentUser?.id];
     if (me != null) _current = me;
@@ -475,6 +494,21 @@ class SupabaseRepository extends SupinaRepository {
   void dispose() {
     _authSub.cancel();
     super.dispose();
+  }
+
+  @override
+  Future<void> markNotificationsRead() async {
+    if (unreadNotifications == 0) return;
+    await super.markNotificationsRead();
+    try {
+      await _sb
+          .from('notifications')
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('user_id', _uid)
+          .isFilter('read_at', null);
+    } on Exception catch (e) {
+      debugPrint('upozornenia: $e');
+    }
   }
 
   // ---------- denník, bezpečnosť, účet ----------

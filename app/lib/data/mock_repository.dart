@@ -12,6 +12,65 @@ class MockRepository extends SupinaRepository {
     _seed();
   }
 
+  /// Upozornenia všetkých rybárov (ako tabuľka v databáze).
+  final _allNotifications = <String, List<AppNotification>>{};
+
+  /// Rovnaké pravidlá ako triggery v databáze.
+  void _notify(
+    String? user,
+    NotificationKind kind,
+    String actor,
+    String catchId, {
+    DateTime? at,
+  }) {
+    if (user == null || user == actor) return;
+    final list = _allNotifications.putIfAbsent(user, () => []);
+    if (kind == NotificationKind.like &&
+        list.any(
+          (n) => n.kind == kind && n.actorId == actor && n.catchId == catchId,
+        )) {
+      return;
+    }
+    list.add(
+      AppNotification(
+        id: _id('n'),
+        kind: kind,
+        actorId: actor,
+        catchId: catchId,
+        fishId: catchCache[catchId]!.fishId,
+        createdAt: at ?? DateTime.now(),
+      ),
+    );
+  }
+
+  void _notifyRecatch(Catch c) {
+    final users = {
+      for (final x in catchCache.values)
+        if (x.fishId == c.fishId && x.id != c.id) x.anglerId,
+      fishCache[c.fishId]?.namedById,
+    };
+    for (final u in users) {
+      _notify(u, NotificationKind.recatch, c.anglerId, c.id, at: c.caughtAt);
+    }
+  }
+
+  void _loadNotifications() {
+    notificationCache
+      ..clear()
+      ..addAll(_allNotifications[_current?.id] ?? const []);
+  }
+
+  @override
+  Future<void> markNotificationsRead() async {
+    final list = _allNotifications[_current?.id];
+    if (list != null) {
+      for (var i = 0; i < list.length; i++) {
+        list[i] = list[i].markRead();
+      }
+    }
+    await super.markNotificationsRead();
+  }
+
   Angler? _current;
   int _nextId = 100;
 
@@ -107,6 +166,33 @@ class MockRepository extends SupinaRepository {
     ]) {
       catchCache[c.id] = c;
     }
+    // Peter chytil Jozefovu Matildu; Marek dal lajk a Jozef komentár Petrovi.
+    _notifyRecatch(catchCache['c2']!);
+    likeCache['c3'] = {'a3'};
+    _notify(
+      'a2',
+      NotificationKind.like,
+      'a3',
+      'c3',
+      at: now.subtract(const Duration(days: 2)),
+    );
+    _comments.add(
+      Comment(
+        id: 'k1',
+        catchId: 'c2',
+        authorId: 'a1',
+        body: 'Tak predsa si ju chytil!',
+        createdAt: now.subtract(const Duration(days: 1)),
+      ),
+    );
+    commentCountCache['c2'] = 1;
+    _notify(
+      'a2',
+      NotificationKind.comment,
+      'a1',
+      'c2',
+      at: now.subtract(const Duration(days: 1)),
+    );
   }
 
   @override
@@ -122,6 +208,7 @@ class MockRepository extends SupinaRepository {
       final id = _id('a');
       _current = anglerCache[id] = Angler(id: id, name: name);
     }
+    _loadNotifications();
     notifyListeners();
   }
 
@@ -192,6 +279,7 @@ class MockRepository extends SupinaRepository {
       extras: extras,
     );
     catchCache[c.id] = c;
+    _notifyRecatch(c);
     notifyListeners();
     return c;
   }
@@ -248,7 +336,15 @@ class MockRepository extends SupinaRepository {
   Future<void> toggleLike(String catchId) async {
     final likes = likeCache.putIfAbsent(catchId, () => <String>{});
     final me = _current!.id;
-    if (!likes.remove(me)) likes.add(me);
+    if (!likes.remove(me)) {
+      likes.add(me);
+      _notify(
+        catchCache[catchId]?.anglerId,
+        NotificationKind.like,
+        me,
+        catchId,
+      );
+    }
     notifyListeners();
   }
 
@@ -270,6 +366,12 @@ class MockRepository extends SupinaRepository {
     );
     _comments.add(c);
     commentCountCache[catchId] = commentCount(catchId) + 1;
+    _notify(
+      catchCache[catchId]?.anglerId,
+      NotificationKind.comment,
+      c.authorId,
+      catchId,
+    );
     notifyListeners();
     return c;
   }

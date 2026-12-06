@@ -459,4 +459,30 @@ void main() {
     expect(sent.any((c) => c.caughtAt == when && c.weightKg == 12.5), isTrue);
     expect(find.textContaining('čaká na odoslanie'), findsNothing);
   });
+
+  testWidgets('upozornenia: niekto chytil tvoju rybu', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    // Jozef pomenoval Matildu, Peter ju chytil.
+    await repo.signIn(email: 'jozef@example.com', password: 'x');
+    expect(repo.unreadNotifications, 1);
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Upozornenia').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Peter chytil Matilda!'), findsOneWidget);
+    expect(repo.unreadNotifications, 0);
+    await tester.tap(find.text('Peter chytil Matilda!'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CatchScreen), findsOneWidget);
+
+    // Peter: lajk a komentár; zablokovaný rybár zmizne.
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    expect(repo.unreadNotifications, 2);
+    await repo.setBlocked('a3', true);
+    expect(repo.unreadNotifications, 1);
+    expect(repo.notifications.single.kind, NotificationKind.comment);
+  });
 }

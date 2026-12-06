@@ -264,6 +264,10 @@ abstract class SupinaRepository extends ChangeNotifier {
   @protected
   final blockedCache = <String>{};
 
+  /// Upozornenia prihláseného rybára.
+  @protected
+  final notificationCache = <AppNotification>[];
+
   @protected
   void clearCache() {
     anglerCache.clear();
@@ -273,6 +277,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     likeCache.clear();
     commentCountCache.clear();
     blockedCache.clear();
+    notificationCache.clear();
   }
 
   /// Odstráni úlovok z cache; ak ryba ostala bez úlovkov, aj rybu.
@@ -287,6 +292,28 @@ abstract class SupinaRepository extends ChangeNotifier {
   }
 
   Catch? catchById(String id) => catchCache[id];
+
+  /// Upozornenia (najnovšie prvé) bez zablokovaných a zmazaných úlovkov.
+  List<AppNotification> get notifications =>
+      notificationCache
+          .where(
+            (n) =>
+                !blockedCache.contains(n.actorId) &&
+                catchCache.containsKey(n.catchId) &&
+                fishCache.containsKey(n.fishId),
+          )
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  int get unreadNotifications => notifications.where((n) => !n.read).length;
+
+  /// Označí všetky upozornenia ako prečítané.
+  Future<void> markNotificationsRead() async {
+    for (var i = 0; i < notificationCache.length; i++) {
+      notificationCache[i] = notificationCache[i].markRead();
+    }
+    notifyListeners();
+  }
 
   Fish? maybeFish(String id) => fishCache[id];
 

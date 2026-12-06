@@ -8,6 +8,7 @@ import '../widgets/catch_tile.dart';
 import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
+import 'notifications_screen.dart';
 
 const _months = [
   'január', 'február', 'marec', 'apríl', 'máj', 'jún', //
@@ -60,6 +61,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                         PopupMenuItem(value: y, child: Text('$y')),
                     ],
                   ),
+                const NotificationBell(),
               ],
             ),
             const SliverToBoxAdapter(child: OfflineBanner()),
