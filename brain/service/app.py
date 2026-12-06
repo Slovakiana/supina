@@ -34,6 +34,8 @@ import httpx
 import numpy as np
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel
+from uuid import UUID
+from service.memory_store import Memory, MemoryUnavailable
 
 from supina_brain import __version__
 from supina_brain import features as F
@@ -76,7 +78,7 @@ def _headers(token: str) -> dict[str, str]:
     return {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {token}"}
 
 
-def _token(authorization: str | None) -> str:
+def _session(authorization: str | None) -> tuple[str,str]:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Chýba prihlásenie.")
     token = authorization.split(" ", 1)[1].strip()
@@ -88,7 +90,15 @@ def _token(authorization: str | None) -> str:
         raise HTTPException(503, "Overenie prihlásenia je dočasne nedostupné.") from e
     if r.status_code != 200:
         raise HTTPException(401, "Neplatné prihlásenie.")
-    return token
+    try:
+        owner=str(UUID(r.json()["id"]))
+    except (ValueError,KeyError,TypeError) as e:
+        raise HTTPException(401,"Invalid user identity") from e
+    return token,owner
+
+
+def _token(authorization: str | None) -> str:
+    return _session(authorization)[0]
 
 
 def _gallery(token: str, water_id: str, species: str, side: str) -> list[dict]:
@@ -233,3 +243,30 @@ def enroll(req: EnrollRequest, authorization: str | None = Header(None)) -> dict
     with _lock:
         f = _prints_for(rows[0], token)
     return {"ok": True, "points": len(f) if f else 0}
+
+
+# Staging read endpoints; disabled unless explicitly enabled by deployment.
+def _memory(authorization):
+    if os.environ.get("BRAIN_MEMORY_ENABLED")!="1":
+        raise HTTPException(503,"Persistent memory not enabled")
+    _,owner=_session(authorization)
+    try:
+        return Memory(),owner
+    except MemoryUnavailable as e:
+        raise HTTPException(503,"Persistent memory unavailable") from e
+
+@app.get("/v1/memory/identities")
+def memory_identities(limit:int=100,offset:int=0,authorization:str|None=Header(None)):
+    store,owner=_memory(authorization)
+    try:
+        return {"items":store.identities(owner,limit,offset)}
+    except MemoryUnavailable as e:
+        raise HTTPException(503,"Persistent memory unavailable") from e
+
+@app.get("/v1/memory/identities/{identity}/observations")
+def memory_observations(identity:UUID,limit:int=100,offset:int=0,authorization:str|None=Header(None)):
+    store,owner=_memory(authorization)
+    try:
+        return {"items":store.observations(owner,identity,limit,offset)}
+    except MemoryUnavailable as e:
+        raise HTTPException(503,"Persistent memory unavailable") from e
