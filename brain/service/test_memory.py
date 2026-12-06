@@ -34,3 +34,13 @@ class MemoryTests(unittest.TestCase):
             resp=TestClient(svc.app).get("/v1/memory/identities",params={"owner_id":OTHER},headers={"Authorization":"Bearer test"})
         self.assertEqual(resp.status_code,200)
         store.identities.assert_called_once_with(OWNER,100,0)
+
+    def test_write_disabled(self):
+        with patch.dict(os.environ,{"BRAIN_MEMORY_WRITES_ENABLED":"0"}):
+            self.assertEqual(TestClient(svc.app).post("/v1/memory/observations/"+OTHER+"/confirm",json={}).status_code,503)
+    def test_write_uses_verified_owner(self):
+        store=Mock();store.confirm.return_value=OTHER
+        with patch.dict(os.environ,{"BRAIN_MEMORY_ENABLED":"1","BRAIN_MEMORY_WRITES_ENABLED":"1"}),patch.object(svc,"_session",return_value=("token",OWNER)),patch.object(svc,"Memory",return_value=store):
+            response=TestClient(svc.app).post("/v1/memory/observations/"+OTHER+"/confirm",json={"owner_id":OTHER},headers={"Authorization":"Bearer test"})
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(store.confirm.call_args.args[0],OWNER)
