@@ -14,6 +14,7 @@ from PIL import Image, ImageOps
 import streamlit as st
 import core_dashboard
 import presentation
+import brain_home
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from supina_brain import features as F
 from supina_brain.verify import inliers
@@ -78,35 +79,42 @@ st.markdown("""<style>
 .brainhero h1{font-size:clamp(24px,5vw,44px);color:#e5fff7;margin:4px 0}
 .brainhero small{color:#60dfc5;letter-spacing:3px;font-family:monospace}
 .brainhero p{color:#a7c7d0}
-</style><div class="brainhero"><small>ŠUPINA / FISH RE-IDENTIFICATION</small><h1>ŠUPINA AI CORE</h1><p>IDENTITY INTELLIGENCE / VISION · MEMORY · VALIDATION</p></div>""",unsafe_allow_html=True)
+</style>""",unsafe_allow_html=True)
 
-def public_preview():
-    st.caption("Verejný náhľad · súkromné dáta nie sú prístupné")
-    presentation.render()
-    with st.expander("Deep research telemetry"):
-        core_dashboard.render()
-    st.caption("Private workspace is protected by login. Public preview uses published research only.")
-
-
-# Community Cloud: require a configured password before accessing any data.
+page=st.radio("Navigácia",["Brain","Think","Lab"],horizontal=True,key="main_navigation",label_visibility="collapsed")
 import hmac
 try:
-    password = st.secrets.get("LAB_PASSWORD", "")
-except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
-    password = os.environ.get("LAB_PASSWORD", "")
-if not password:
-    public_preview()
-    st.info("Pracovný režim: nastav LAB_PASSWORD v Streamlit Secrets.")
-    st.stop()
-if not st.session_state.get("authenticated", False):
-    public_preview()
-    entered = st.text_input("Prístupové heslo", type="password")
+    password=st.secrets.get("LAB_PASSWORD","")
+except (FileNotFoundError,st.errors.StreamlitSecretNotFoundError):
+    password=os.environ.get("LAB_PASSWORD","")
+authenticated=bool(password and st.session_state.get("authenticated",False))
+def login():
+    if not password:
+        st.caption("Súkromný režim nie je nakonfigurovaný.")
+        return
+    entered=st.text_input("Prístupové heslo",type="password")
     if st.button("Prihlásiť"):
-        if hmac.compare_digest(entered.encode(), str(password).encode()):
-            st.session_state["authenticated"] = True
+        if hmac.compare_digest(entered.encode(),str(password).encode()):
+            st.session_state["authenticated"]=True
             st.rerun()
-        else:
-            st.error("Nesprávne heslo")
+        else: st.error("Nesprávne heslo")
+if page=="Brain":
+    brain_home.home()
+    st.stop()
+if page=="Think":
+    if authenticated:
+        import live_scan
+        live_scan.render(fingerprint_gray,match_view)
+    else:
+        brain_home.replay()
+        with st.expander("Vyskúšať živý skener"):
+            login()
+    st.stop()
+if not authenticated:
+    section=st.radio("Výskum",["Výsledky","Detailné grafy","Prihlásenie"],horizontal=True,key="public_lab_section")
+    if section=="Výsledky": presentation.render()
+    elif section=="Detailné grafy": core_dashboard.render()
+    else: login()
     st.stop()
 ROOT = Path(os.environ.get("LAB_DATA", "./lab-data"))
 ROOT.mkdir(parents=True, exist_ok=True)
@@ -217,27 +225,16 @@ def confirm(photo, candidates, existing=None, name=None):
             db.execute("INSERT INTO feedback(photo_id,candidate_id,score,selected_id) VALUES(?,?,?,?)",
                        (photo["id"],c["fish_id"],c["score"],fid))
 
-st.caption("Súkromný pracovný režim")
-st.warning("Experimentálny Cloud Lite: lokálne dáta sa môžu pri reštarte stratiť. Používaj iba testovacie fotografie a exportuj zálohy.")
-st.caption("Experimentálny identifikačný systém · skóre = geometricky overené body, nie percento istoty.")
-with connect() as db:
-    n,p,u = [db.execute(s).fetchone()[0] for s in (
-        "SELECT count(*) FROM fish","SELECT count(*) FROM photos",
-        "SELECT count(*) FROM photos WHERE fish_id IS NULL")]
-a,b,c = st.columns(3)
-a.metric("Jedince",n); b.metric("Fotografie",p); c.metric("Na overenie",u)
-core,live,upload,review,analytics,research_tab,export = st.tabs(["00 · AI CORE","01 · LIVE THINKING","02 · Import","03 · Identity scan","04 · Learning analytics","05 · Research","06 · Export"])
-with live:
-    import live_scan
-    live_scan.render(fingerprint_gray,match_view)
-with core:
+st.caption("Súkromný Lab · lokálne dáta sa môžu pri reštarte stratiť.")
+section=st.selectbox("Nástroje Labu",["Výsledky","Detailné grafy","Research","Import","Identity scan","Learning analytics","Export"],key="private_lab_section")
+if section=="Výsledky":
     presentation.render()
-    with st.expander("Deep research telemetry"):
-        core_dashboard.render()
-with research_tab:
+elif section=="Detailné grafy":
+    core_dashboard.render()
+elif section=="Research":
     import research
     research.render(fingerprint_gray,match_view)
-with upload:
+elif section=="Import":
     species = st.selectbox("Druh",["kapor","amur","jeseter","iný"])
     side = st.selectbox("Anatomický bok ryby",["left","right"],format_func=lambda x:{"left":"ľavý","right":"pravý"}[x])
     mode = "roi"
@@ -252,7 +249,7 @@ with upload:
             except Exception as e:
                 st.error(f"{file.name}: {e}")
         st.rerun()
-with review:
+elif section=="Identity scan":
     with connect() as db:
         pending = db.execute("SELECT id,species,side FROM photos WHERE fish_id IS NULL ORDER BY created,id").fetchall()
     if not pending:
@@ -295,7 +292,7 @@ with review:
         if st.button("Potvrdiť identitu",disabled=selection=="skip" or (selection=="new" and not name.strip())):
             confirm(photo,candidates,existing=None if selection=="new" else selection,name=name)
             st.rerun()
-with analytics:
+elif section=="Learning analytics":
     st.subheader("Pamäť mozgu / feedback")
     with connect() as db:
         history=db.execute("SELECT date(created) day,count(*) n FROM photos WHERE fish_id IS NOT NULL GROUP BY day ORDER BY day").fetchall()
@@ -317,7 +314,7 @@ with analytics:
         bins=sorted(set(positives+negatives))
         st.bar_chart(pd.DataFrame({"skóre":bins,"rovnaká":[positives.count(i) for i in bins],"iná":[negatives.count(i) for i in bins]}).set_index("skóre"))
     st.caption("Učenie pamäťou: každé potvrdenie rozšíri galériu. Nejde ešte o trénovanie váh neurónovej siete ani nezávislý test presnosti.")
-with export:
+elif section=="Export":
     st.info("Export databázy obsahuje fotografie aj potvrdené identity. Uchovávaj ho súkromne.")
     if st.button("Pripraviť konzistentnú zálohu"):
         with tempfile.TemporaryDirectory() as td:
