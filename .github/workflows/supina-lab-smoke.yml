@@ -4,6 +4,7 @@ on:
     branches: [brain-lab-v1]
     paths:
       - 'brain/lab/app.py'
+      - 'brain/lab/brain_home.py'
       - 'brain/lab/presentation.py'
       - 'brain/lab/live_scan.py'
       - 'brain/lab/social_card.py'
@@ -36,5 +37,15 @@ jobs:
           a=AppTest.from_file("brain/lab/app.py",default_timeout=90).run()
           assert not a.exception, [str(e) for e in a.exception]
           assert not a.error, [str(e) for e in a.error]
-          print("Public UI and social card passed")
+          assert len(a.metric)==4
+          nav=a.radio(key="main_navigation")
+          assert list(nav.options)==["Brain","Think","Lab"]
+          nav.set_value("Think").run()
+          assert not a.exception and not a.error
+          assert not a.file_uploader if hasattr(a,"file_uploader") else True
+          a.radio(key="main_navigation").set_value("Lab").run()
+          assert not a.exception and not a.error
+          a.radio(key="public_lab_section").set_value("Prihlásenie").run()
+          assert not a.exception and len(a.text_input)==1
+          print("Three-route public UI and social card passed")
           PY
