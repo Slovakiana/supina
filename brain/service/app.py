@@ -45,7 +45,7 @@ PHOTO_BUCKET = "catch-photos"
 CACHE = Path(os.environ.get("BRAIN_CACHE", "/data/prints"))
 # Kalibrácia (docs/mozog-architektura.md): cudzie ryby majú do ~8 bodov,
 # tá istá ryba 20+. Prah 15 = 50 % istota, 40 bodov ≈ 95 %.
-THRESHOLD = float(os.environ.get("BRAIN_THRESHOLD", "15"))
+THRESHOLD = float(os.environ.get("BRAIN_THRESHOLD", "25"))
 SLOPE = float(os.environ.get("BRAIN_SLOPE", "0.12"))
 MAX_UPLOAD = 15 * 1024 * 1024
 MODEL = f"supina-brain-{__version__}"

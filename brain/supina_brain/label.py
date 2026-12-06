@@ -194,7 +194,7 @@ def _html(items: list[Item], groups: list[list[int]],
     return "\n".join(parts)
 
 
-def run(folder: Path, out: Path | None = None, threshold: float = 15,
+def run(folder: Path, out: Path | None = None, threshold: float = 25,
         head: str = "auto") -> Path:
     """head: smer hlavy na fotkách (right/left), auto = odhadni."""
     head_right = {"right": True, "left": False}.get(head)

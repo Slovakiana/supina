@@ -38,7 +38,7 @@ def main() -> None:
     lb = sub.add_parser("label", help="navrhne skupiny rýb a kalibruje prah")
     lb.add_argument("folder", type=Path)
     lb.add_argument("--out", type=Path)
-    lb.add_argument("--threshold", type=float, default=15)
+    lb.add_argument("--threshold", type=float, default=25)
     lb.add_argument("--head", choices=["auto", "right", "left"], default="auto",
                     help="kam smeruje hlava ryby na fotkách")
     a = ap.parse_args()

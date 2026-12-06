@@ -102,6 +102,25 @@ okolo 0,5 s.
 (odlesky, mokrá ryba, ruka, podložka, rôzny uhol) budú ťažšie, preto
 fáza 1 rieši zarovnanie a fáza 2 neurónové siete.
 
+## Test na fotkách z brehu (6. 12. 2026)
+
+32 fotiek od rybárov: kapre (šupináče, lysce), amur, mrena, jeseter, šťuka,
+z mobilu, cez deň aj v noci, s rukami, podložkou a tabuľkou pretekov.
+Nástroj `label` s automatickým smerom hlavy.
+
+- Vyrezanie ryby fungovalo na všetkých 32 fotkách (aj noc, aj snímka
+  obrazovky), občas odrezalo hlavu alebo chvost.
+- Tá istá fotka v inej veľkosti (snímka obrazovky z inej appky): **50 bodov**.
+- Rôzne ryby: 4–22 bodov (31 dvojíc). Pri starom prahu 15 by si mozog
+  pomýlil 13 z nich, väčšinou kapra s iným kaprom alebo aj s amurom či mrenou.
+- **Prah zvýšený na 25** (služba aj nástroj). Služba navyše porovnáva len
+  rybu rovnakého druhu z toho istého revíru, takže medzidruhové zámeny
+  v appke nenastanú.
+- Jedna neoverená dvojica s 56 bodmi (dve rôzne fotky kapra šupináča) –
+  čaká na potvrdenie od rybára, či je to tá istá ryba.
+- Na presný prah treba fotky **tej istej ryby z rôznych úlovkov**; zatiaľ
+  máme len jednu istú dvojicu.
+
 ## Hotové mozgy z Hugging Face (test 5. 12. 2026)
 
 Rovnaký test ako v0 (ROI1, galéria rastie s potvrdeniami), top-1 / top-5:
