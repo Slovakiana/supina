@@ -21,6 +21,8 @@ Nepotrebuje tajné kľúče: SUPABASE_URL a publishable kľúč sú verejné.
 from __future__ import annotations
 
 import logging
+import hashlib
+from urllib.parse import quote
 import os
 import tempfile
 import threading
@@ -78,8 +80,12 @@ def _token(authorization: str | None) -> str:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(401, "Chýba prihlásenie.")
     token = authorization.split(" ", 1)[1].strip()
-    r = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers=_headers(token),
-                  timeout=10)
+    if not token:
+        raise HTTPException(401, "Chýba prihlásenie.")
+    try:
+        r = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers=_headers(token), timeout=10)
+    except httpx.RequestError as e:
+        raise HTTPException(503, "Overenie prihlásenia je dočasne nedostupné.") from e
     if r.status_code != 200:
         raise HTTPException(401, "Neplatné prihlásenie.")
     return token
@@ -101,23 +107,37 @@ def _gallery(token: str, water_id: str, species: str, side: str) -> list[dict]:
     return r.json()
 
 
-def _cache_file(catch_id: str) -> Path:
-    return CACHE / f"{catch_id}.npz"
+def _cache_file(catch_id: str, photo_path: str, side: str) -> Path:
+    key = hashlib.sha256(f"{MODEL}|{catch_id}|{photo_path}|{side}".encode()).hexdigest()
+    return CACHE / f"{key}.npz"
 
 
-def _prints_for(row: dict) -> F.Features | None:
+def _prints_for(row: dict, token: str) -> F.Features | None:
     """Odtlačok fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
-    cf = _cache_file(row["id"])
-    if cf.exists():
-        z = np.load(cf)
-        return F.Features(z["xy"], z["des"]) if len(z["xy"]) else None
-    url = (f"{SUPABASE_URL}/storage/v1/object/public/{PHOTO_BUCKET}/"
-           f"{row['photo_path']}")
-    r = httpx.get(url, timeout=30)
-    if r.status_code != 200:
+    cf = _cache_file(row["id"], row["photo_path"], row["side"])
+    url = (f"{SUPABASE_URL}/storage/v1/object/authenticated/{PHOTO_BUCKET}/"
+           + quote(row["photo_path"], safe="/"))
+    # Check storage authorization even for cached descriptors.
+    try:
+        with httpx.stream("GET", url, headers=_headers(token), timeout=30) as r:
+            if r.status_code != 200:
+                return None
+            if cf.exists():
+                try:
+                    with np.load(cf, allow_pickle=False) as z:
+                        if len(z["xy"]):
+                            return F.Features(z["xy"], z["des"])
+                except (OSError, ValueError, KeyError):
+                    log.warning("Invalid cached fingerprint; recomputing")
+            data = bytearray()
+            for block in r.iter_bytes():
+                data.extend(block)
+                if len(data) > MAX_UPLOAD:
+                    return None
+    except httpx.RequestError:
         return None
     with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
-        tmp.write(r.content)
+        tmp.write(data)
         tmp.flush()
         try:
             f = F.from_photo(tmp.name, head_right=row["side"] == "right")[0]
@@ -125,9 +145,17 @@ def _prints_for(row: dict) -> F.Features | None:
             log.warning("galéria %s: %s", row["id"], e)
             f = F.Features(np.zeros((0, 2), np.float32),
                            np.zeros((0, 128), np.float32))
+    if not len(f):
+        return None
     CACHE.mkdir(parents=True, exist_ok=True)
-    np.savez(cf, xy=f.xy, des=f.des)
-    return f if len(f) else None
+    with tempfile.NamedTemporaryFile(dir=CACHE, suffix=".npz", delete=False) as tmp:
+        name = tmp.name
+    try:
+        np.savez(name, xy=f.xy, des=f.des)
+        os.replace(name, cf)
+    finally:
+        Path(name).unlink(missing_ok=True)
+    return f
 
 
 @app.get("/health")
@@ -151,6 +179,8 @@ def identify(
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise HTTPException(400, "Neviem prečítať fotku.")
+    if img.shape[0] * img.shape[1] > 25_000_000:
+        raise HTTPException(413, "Maximum 25 MP.")
     rows = _gallery(token, water_id, species, side)
 
     with _lock:
@@ -166,7 +196,7 @@ def identify(
         brain = Brain(threshold=THRESHOLD, slope=SLOPE)
         catch_of: dict[str, str] = {}
         for row in rows:
-            f = _prints_for(row)
+            f = _prints_for(row, token)
             if f is not None:
                 brain.records.append(Record(row["fish_id"], row["id"], f))
         d = brain.identify(query, top=3)
@@ -201,5 +231,5 @@ def enroll(req: EnrollRequest, authorization: str | None = Header(None)) -> dict
     if not rows or not rows[0].get("photo_path"):
         raise HTTPException(404, "Úlovok s fotkou neexistuje.")
     with _lock:
-        f = _prints_for(rows[0])
+        f = _prints_for(rows[0], token)
     return {"ok": True, "points": len(f) if f else 0}
