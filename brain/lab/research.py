@@ -15,6 +15,7 @@ from supina_brain.verify import inliers
 
 RECORDS = (7654255,7214419)
 LIMIT = 80 * 1024 * 1024
+DISK_LIMIT = 1024 * 1024 * 1024
 
 @st.cache_data(ttl=3600,show_spinner=False)
 def archives(record):
@@ -23,6 +24,27 @@ def archives(record):
     license=meta.get("metadata",{}).get("license",{})
     files=[f for f in meta.get("files",[]) if f["key"].lower().endswith(".zip")]
     return license,[(f["key"],f["size"],f["links"].get("content",f["links"]["self"])) for f in files]
+
+def download_disk(url,size):
+    from urllib.parse import urlparse
+    p=urlparse(url)
+    if p.scheme!="https" or p.hostname!="zenodo.org" or size>DISK_LIMIT:
+        raise ValueError("Nepovolený zdroj alebo archív nad 1 GiB.")
+    f=tempfile.TemporaryFile()
+    try:
+        with urllib.request.urlopen(url,timeout=60) as response:
+            total=0
+            while True:
+                block=response.read(1024*1024)
+                if not block: break
+                total+=len(block)
+                if total>DISK_LIMIT: raise ValueError("Prekročený limit disku.")
+                f.write(block)
+        f.seek(0)
+        return f
+    except Exception:
+        f.close()
+        raise
 
 def download(url,size):
     from urllib.parse import urlparse
@@ -37,7 +59,7 @@ def download(url,size):
 
 def evaluate(raw,roi,n,progress):
     data={}
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    with zipfile.ZipFile(io.BytesIO(raw) if isinstance(raw,bytes) else raw) as z:
         for item in sorted(z.infolist(),key=lambda x:x.filename):
             parts=PurePosixPath(item.filename.replace("\\","/")).parts
             if len(parts)<4 or item.file_size>8*1024*1024 or item.is_dir():
@@ -97,20 +119,24 @@ def render(fingerprint_gray, match_view):
     if state and state[0]==record:
         _,license,files=state
         st.write("Licencia podľa Zenodo:",license)
-        eligible=sorted([f for f in files if f[1]<=LIMIT], key=lambda f:(not bool(re.search(r"carp|kapr",f[0],re.I)),not bool(re.search(r"roi",f[0],re.I)),f[0]))
+        eligible=sorted([f for f in files if f[1]<=DISK_LIMIT], key=lambda f:(not bool(re.search(r"carp|kapr",f[0],re.I)),not bool(re.search(r"roi",f[0],re.I)),f[0]))
+        st.dataframe(pd.DataFrame([{"Archív":f[0],"MiB":round(f[1]/1048576,1)} for f in files]),hide_index=True)
         if not eligible:
-            st.warning("Žiadny ZIP do 80 MiB. Použi lokálne pripravený výrez datasetu.")
+            st.warning("Žiadny ZIP do 1 GiB. Zoznam nižšie ukazuje dostupné súbory.")
         else:
             f=st.selectbox("Archív",eligible,format_func=lambda x:f"{x[0]} · {x[1]/1048576:.1f} MiB")
-            if st.button("Stiahnuť vedecké dáta"):
+            if st.button("Vybrať vedecké dáta"):
                 try:
-                    st.session_state["research_data"]=download(f[2],f[1])
+                    st.session_state["research_selection"]=f
+                    st.session_state.pop("research_data",None)
                     st.session_state["research_source"]=f"Zenodo {record}: {f[0]}"
                     st.session_state.pop("research_result",None)
                 except Exception as e:
                     st.error(str(e))
     upload=st.file_uploader("Alternatívne: ZIP s označenými ROI výrezmi",type="zip",key="research_zip")
     raw_preview=upload.getvalue() if upload else st.session_state.get("research_data")
+    if st.session_state.get("research_selection"):
+        st.caption("Vybraný archív: "+st.session_state["research_selection"][0]+" · stiahne sa na dočasný disk pri spustení testu.")
     if raw_preview:
         st.caption("Načítaný archív: "+("vlastný ZIP" if upload else st.session_state.get("research_source","?")))
         try:
@@ -123,12 +149,17 @@ def render(fingerprint_gray, match_view):
             st.error("Stiahnutý súbor nie je platný ZIP.")
     roi=st.selectbox("Zóna šupín",["ROI1","ROI2"])
     n=st.slider("Maximum jedincov (CPU test)",2,16,6)
-    if st.button("Spustiť chronologický benchmark",disabled=not (upload or st.session_state.get("research_data"))):
+    if st.button("Spustiť chronologický benchmark",disabled=not (upload or st.session_state.get("research_selection"))):
         try:
-            raw=upload.getvalue() if upload else st.session_state["research_data"]
-            if len(raw)>LIMIT: raise ValueError("Maximum 80 MiB.")
-            with st.spinner("Výpočet skutočných odtlačkov a geometrických zhôd"):
-                result=evaluate(raw,roi,n,st.progress(0.0))
+            with st.spinner("Sťahovanie na disk a výpočet skutočných odtlačkov"):
+                if upload:
+                    raw=upload.getvalue()
+                    if len(raw)>LIMIT: raise ValueError("Maximum 80 MiB pre ručný upload.")
+                    result=evaluate(raw,roi,n,st.progress(0.0))
+                else:
+                    selected=st.session_state["research_selection"]
+                    with download_disk(selected[2],selected[1]) as raw:
+                        result=evaluate(raw,roi,n,st.progress(0.0))
             st.session_state["research_result"]=(*result,roi,"Vlastný ZIP" if upload else st.session_state["research_source"])
         except Exception as e:
             st.error(str(e))
