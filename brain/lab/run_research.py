@@ -37,8 +37,37 @@ def main():
             print("Archive entries:",len(z.infolist()),flush=True)
             print("Sample paths:",[i.filename for i in z.infolist() if not i.is_dir()][:40],flush=True)
         raw.seek(0)
-        df,example,total,ids=evaluate(raw,"ROI1",6,Progress())
+        import pandas as pd
+        zones=[]
+        frames=[]
+        memory={}
+        def save_memory(roi,samples):
+            for (session,fid),(gray,feat) in samples.items():
+                key=f"{roi}/{session}/{fid}"
+                memory[key+"/xy"]=feat.xy
+                memory[key+"/des"]=feat.des
+        for zone in ("ROI1","ROI2"):
+            print("Evaluating",zone,flush=True)
+            raw.seek(0)
+            frame,ex,photos,identities=evaluate(raw,zone,10000,Progress(),save_memory)
+            frame["roi"]=zone
+            frames.append(frame)
+            grow=frame[frame.method=="Rastúca galéria"]
+            cal=grow[grow.session=="02"]
+            test=grow[grow.session>"02"]
+            if cal.empty or test.empty: raise ValueError("Missing calibration or test sessions")
+            def metrics(data,threshold):
+                return float(((data.correct==1)&(data.score>=threshold)).mean()),float((data.unknown_score>=threshold).mean())
+            threshold=max(range(1,int(max(cal.score.max(),cal.unknown_score.max()))+2),key=lambda t:(metrics(cal,t)[0]-metrics(cal,t)[1],t))
+            tar,far=metrics(test,threshold)
+            zones.append(dict(roi=zone,identities=identities,photos=photos,closed_accuracy_pct=round(100*grow.correct.mean(),2),threshold=threshold,test_queries=len(test),known_correct_accepted_pct=round(100*tar,2),unknown_false_accept_pct=round(100*far,2)))
+            print(zones[-1],flush=True)
+            if zone=="ROI1":
+                example,total,ids=ex,photos,identities
+        df=pd.concat(frames,ignore_index=True)
+        np.savez_compressed(out/"research-memory.npz",**memory)
     report=dict(schema=1,created=datetime.datetime.now(datetime.timezone.utc).isoformat(),source="https://zenodo.org/records/7654255",license="CC BY 4.0",archive=name,roi="ROI1",photos=total,identities=ids,rows=df.to_dict(orient="records"),run_id=os.environ.get("GITHUB_RUN_ID","local"))
+    report.update(schema=2,zones=zones,memory_samples=len(memory)//2,photos=sum(z["photos"] for z in zones),roi="ROI1 + ROI2")
     if example:
         g,q,h,t,fid,pred=example
         a,b=fingerprint(g,q),fingerprint(h,t)
