@@ -1,13 +1,14 @@
 """Small image CNN metric-learning experiment on labeled public ROI crops.
 No production photos. Identity-disjoint splits, session-01 gallery.
 """
-import json, os, re, zipfile
+import json, os, re, zipfile, sys
 from pathlib import Path, PurePosixPath
 import cv2
 import numpy as np
 import torch
 from torch import nn
 import torch.nn.functional as F
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from research import archives, download_disk
 
 class Encoder(nn.Module):
