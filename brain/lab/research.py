@@ -1,0 +1,139 @@
+"""Bounded research benchmark; never mixes public dataset with private gallery."""
+import io
+import re
+import tempfile
+import zipfile
+from pathlib import PurePosixPath
+import urllib.request
+import json
+import cv2
+import numpy as np
+import pandas as pd
+import streamlit as st
+from supina_brain import features as F
+from supina_brain.verify import inliers
+
+RECORDS = (7214419,7654255)
+LIMIT = 80 * 1024 * 1024
+
+@st.cache_data(ttl=3600,show_spinner=False)
+def archives(record):
+    with urllib.request.urlopen(f"https://zenodo.org/api/records/{record}",timeout=20) as response:
+        meta=json.load(response)
+    license=meta.get("metadata",{}).get("license",{})
+    files=[f for f in meta.get("files",[]) if f["key"].lower().endswith(".zip")]
+    return license,[(f["key"],f["size"],f["links"]["self"]) for f in files]
+
+def download(url,size):
+    from urllib.parse import urlparse
+    p=urlparse(url)
+    if p.scheme!="https" or p.hostname!="zenodo.org" or size>LIMIT:
+        raise ValueError("Archív prekračuje limit alebo nemá povolený zdroj.")
+    with urllib.request.urlopen(url,timeout=60) as response:
+        data=response.read(LIMIT+1)
+    if len(data)>LIMIT:
+        raise ValueError("Archív prekračuje limit 80 MiB.")
+    return data
+
+def evaluate(raw,roi,n,progress):
+    data={}
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        for item in sorted(z.infolist(),key=lambda x:x.filename):
+            parts=PurePosixPath(item.filename).parts
+            if len(parts)<4 or item.file_size>8*1024*1024 or item.is_dir():
+                continue
+            if parts[-4] not in ("01","02","03","04") or parts[-3].upper()!=roi:
+                continue
+            if not parts[-1].lower().endswith((".jpg",".jpeg",".png",".bmp")):
+                continue
+            fid=re.sub(r"^roi(fish)?","",parts[-2],flags=re.I)
+            data.setdefault(parts[-4],{}).setdefault(fid,item)
+        if "01" not in data or len(data)<2:
+            raise ValueError("Neznáma štruktúra archívu; vyžaduje sa 01/ROI1/identita/fotka. Žiadne identity sa neodhadujú.")
+        ids=sorted(set(data["01"]).intersection(*(set(d) for d in data.values())))[:n]
+        if len(ids)<2:
+            raise ValueError("Menej ako dve spoločné identity.")
+        samples={}
+        for session,group in sorted(data.items()):
+            for fid in ids:
+                raw_image=z.read(group[fid])
+                img=cv2.imdecode(np.frombuffer(raw_image,np.uint8),cv2.IMREAD_GRAYSCALE)
+                if img is None or img.size>16_000_000:
+                    raise ValueError("Neplatný alebo príliš veľký obrázok.")
+                gray=F.prepare(img,frame=False)[0]
+                feat=F.extract(gray)
+                if len(feat)<8:
+                    raise ValueError("Nedostatok lokálnych bodov v datasete.")
+                samples[session,fid]=(gray,feat)
+    base=[("01",fid) for fid in ids]
+    memory=list(base)
+    rows=[]
+    example=None
+    sessions=sorted(data)
+    for i,session in enumerate(sessions[1:]):
+        for j,fid in enumerate(ids):
+            gray,q=samples[session,fid]
+            scores={key:inliers(q,samples[key][1]) for key in memory}
+            for label,gallery in [("Pôvodná galéria",base),("Rastúca galéria",memory)]:
+                best=max(gallery,key=lambda key:scores[key])
+                rows.append(dict(session=session,fish=fid,method=label,correct=int(best[1]==fid and scores[best]>0),score=scores[best],predicted=best[1]))
+                if label=="Rastúca galéria" and example is None:
+                    example=(gray,q,*samples[best],fid,best[1])
+            progress.progress((i*len(ids)+j+1)/((len(sessions)-1)*len(ids)))
+        memory.extend((session,fid) for fid in ids)
+    return pd.DataFrame(rows),example,len(samples),len(ids)
+
+def render(fingerprint_gray, match_view):
+    st.subheader("Research datasets / Common carp")
+    st.caption("Bartunek & Císař · Zenodo · oddelený benchmark na označených výrezoch šupín.")
+    st.markdown("[Zdroj datasetu](https://doi.org/10.5281/zenodo.7654255) · [Publikácia](https://pmc.ncbi.nlm.nih.gov/articles/PMC10293972/)")
+    record=st.selectbox("Zenodo záznam",RECORDS)
+    if st.button("Načítať dostupné archívy"):
+        try:
+            st.session_state["research_archives"]=(record,*archives(record))
+        except Exception as e:
+            st.error(f"Zenodo sa nepodarilo načítať: {e}")
+    state=st.session_state.get("research_archives")
+    if state and state[0]==record:
+        _,license,files=state
+        st.write("Licencia podľa Zenodo:",license)
+        eligible=[f for f in files if f[1]<=LIMIT]
+        if not eligible:
+            st.warning("Žiadny ZIP do 80 MiB. Použi lokálne pripravený výrez datasetu.")
+        else:
+            f=st.selectbox("Archív",eligible,format_func=lambda x:f"{x[0]} · {x[1]/1048576:.1f} MiB")
+            if st.button("Stiahnuť vedecké dáta"):
+                try:
+                    st.session_state["research_data"]=download(f[2],f[1])
+                    st.session_state["research_source"]=f"Zenodo {record}: {f[0]}"
+                except Exception as e:
+                    st.error(str(e))
+    upload=st.file_uploader("Alternatívne: ZIP s označenými ROI výrezmi",type="zip",key="research_zip")
+    roi=st.selectbox("Zóna šupín",["ROI1","ROI2"])
+    n=st.slider("Maximum jedincov (CPU test)",2,16,6)
+    if st.button("Spustiť chronologický benchmark",disabled=not (upload or st.session_state.get("research_data"))):
+        try:
+            raw=upload.getvalue() if upload else st.session_state["research_data"]
+            if len(raw)>LIMIT: raise ValueError("Maximum 80 MiB.")
+            with st.spinner("Výpočet skutočných odtlačkov a geometrických zhôd"):
+                result=evaluate(raw,roi,n,st.progress(0.0))
+            st.session_state["research_result"]=(*result,roi,"Vlastný ZIP" if upload else st.session_state["research_source"])
+        except Exception as e:
+            st.error(str(e))
+    result=st.session_state.get("research_result")
+    if result:
+        df,example,total,ids,zone,source=result
+        st.caption(f"{source} · {zone} · jedna fotka na jedinca a sedenie")
+        a,b,c=st.columns(3)
+        a.metric("Jedince",ids)
+        b.metric("Fotografie",total)
+        c.metric("Testovacie dopyty",len(df)//2)
+        chart=df.groupby(["session","method"]).correct.mean().unstack()*100
+        st.line_chart(chart)
+        st.dataframe(chart, use_container_width=True)
+        if example:
+            g,q,h,t,fid,pred=example
+            image,count=match_view(fingerprint_gray(g,q),fingerprint_gray(h,t),q,t)
+            st.image(image,caption=f"Skutočná identita {fid} · predikcia {pred} · {count} geometrických spojení")
+        st.download_button("Export výsledkov CSV",df.to_csv(index=False),"research.csv","text/csv")
+        st.caption("Uzavretá množina známych jedincov. Nové identity ani terénne fotografie sa tu netestujú. Galéria sa rozširuje až po vyhodnotení celého sedenia so známymi štítkami. Nejde o tréning neurónovej siete.")
