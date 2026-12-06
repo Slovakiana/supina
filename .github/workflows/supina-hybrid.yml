@@ -1,0 +1,40 @@
+name: Supina hybrid evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      research_run:
+        description: Completed research compute run containing trained weights and descriptors
+        required: true
+        type: string
+  workflow_run:
+    workflows: ["Supina research compute"]
+    types: [completed]
+    branches: [brain-lab-v1]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  hybrid:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: research-results
+          run-id: ${{ inputs.research_run || github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+          path: brain/lab/results
+      - run: pip install -r brain/requirements.txt
+      - run: python -u brain/lab/evaluate_hybrid.py brain/lab/results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-evaluation
+          path: brain/lab/results/hybrid.json
+          retention-days: 30
