@@ -4,7 +4,7 @@ Only public research descriptors. No production activation.
 import json,sys
 from pathlib import Path
 import numpy as np
-from sklearn.metrics import roc_auc_score
+import os
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from supina_brain.features import Features
 from supina_brain.verify import inliers
@@ -53,7 +53,7 @@ def main():
         return max(range(8,81),key=lambda t:(lambda m:m["known_accept"]-m["simulated_unknown_accept"])(evaluate(validation,alpha,t)))
     baseline_t=select(0.)
     alpha,t=max(((a,select(a)) for a in (0.,.25,.5,1.,2.)),key=lambda p:(lambda m:m["known_accept"]-m["simulated_unknown_accept"])(evaluate(validation,*p)))
-    report=dict(model="geometry-mlp-hybrid-v0",status="research_candidate",validation_identities=len(val),test_identities=len(test),test_queries=len(testing),alpha=alpha,threshold=t,baseline_threshold=baseline_t,baseline=evaluate(testing,0.,baseline_t),hybrid=evaluate(testing,alpha,t),note="Same identity split as MLP; fixed first-session gallery; simulated unknown by excluding own identity. Not field-photo validation.")
+    report=dict(run_id=os.environ.get("GITHUB_RUN_ID","local"),model="geometry-mlp-hybrid-v0",status="research_candidate",validation_identities=len(val),test_identities=len(test),test_queries=len(testing),alpha=alpha,threshold=t,baseline_threshold=baseline_t,baseline=evaluate(testing,0.,baseline_t),hybrid=evaluate(testing,alpha,t),note="Same identity split as MLP; fixed first-session gallery; simulated unknown by excluding own identity. Not field-photo validation.")
     (root/"hybrid.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2),flush=True)
 if __name__=="__main__":main()
