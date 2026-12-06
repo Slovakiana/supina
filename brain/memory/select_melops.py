@@ -3,6 +3,7 @@ Source: Sørdalen et al., Zenodo 17404087, CC BY 4.0.
 """
 import csv,io,json,re,urllib.request,collections,random
 from pathlib import Path
+from datetime import datetime
 URL="https://zenodo.org/records/17404087/files/Melops_metadata.txt?download=1"
 def select(raw,limit=100):
     text=raw.decode("utf-8-sig")
@@ -16,7 +17,11 @@ def select(raw,limit=100):
         if not re.fullmatch(r"[0-9]{5,6}",fid) or side not in ("left","right"):continue
         if row["tagged"].strip()!="1" or row["suspected_tagloss"].strip()!="0" or row["blurry"].strip()!="0":continue
         if not row["date"] or not row["filename_year"]:continue
-        groups[fid,side].setdefault(row["date"],row["filename_year"])
+        try:
+            date=datetime.strptime(row["date"].strip(),"%d.%m.%Y").date().isoformat()
+        except ValueError:
+            continue
+        groups[fid,side].setdefault(date,row["filename_year"])
     ids=sorted({fid for (fid,side),dates in groups.items() if len(dates)>=2})
     random.Random(42).shuffle(ids)
     selected=ids[:limit];records=[]
