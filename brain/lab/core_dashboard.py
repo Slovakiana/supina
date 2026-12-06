@@ -90,6 +90,22 @@ def render():
             st.image(base64.b64decode(e["image"]),caption=f"Identita {e['actual']} → {e['predicted']} · {e['verified']} geometrických spojení")
         else:
             st.caption("Pre túto zónu nie je publikovaný obrazový príklad.")
+        st.subheader("Neural learning / model telemetry")
+        learning_path=REPORT.parent/"learning.json"
+        if learning_path.exists():
+            learning=json.loads(learning_path.read_text(encoding="utf-8"))
+            st.caption(learning["model"]+" · research candidate · identity-disjoint evaluation")
+            a,b=st.columns(2)
+            a.metric("Neural TOP-1",f"{learning['test_top1']*100:.1f} %")
+            b.metric("Baseline TOP-1",f"{learning['baseline_top1']*100:.1f} %")
+            c,d=st.columns(2)
+            c.metric("Neural pair AUC",f"{learning['test_pair_auc']:.3f}")
+            d.metric("Test identities",learning["split_counts"]["test"])
+            losses=pd.DataFrame({"iteration":range(1,len(learning["loss_curve"])+1),"loss":learning["loss_curve"]})
+            st.altair_chart(alt.Chart(losses).mark_line(color=TEAL,strokeWidth=2).encode(x="iteration:Q",y="loss:Q",tooltip=["iteration","loss"]).properties(height=220),use_container_width=True)
+            st.caption("Tréningová strata, nie nezávislá presnosť. Model učí súhrny RootSIFT; nejde o obrazový backbone ani nasadený model.")
+        else:
+            st.info("Trénovací modul je pripravený. Prvý publikovaný report neurónovej siete zatiaľ chýba.")
         st.subheader("Memory evolution")
         score=df.groupby(["session","method"],as_index=False).score.mean()
         chart=alt.Chart(score).mark_line(point=True,strokeWidth=3).encode(x=alt.X("session:O",title="Obdobie"),y=alt.Y("score:Q",title="Priemer geometrických bodov"),color=alt.Color("method:N",scale=alt.Scale(domain=["Pôvodná galéria","Rastúca galéria"],range=[BLUE,TEAL]),legend=alt.Legend(orient="bottom",title=None)),tooltip=["session","method",alt.Tooltip("score:Q",format=".1f")]).properties(height=240)
