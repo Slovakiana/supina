@@ -32,6 +32,14 @@ def fingerprint(data, feat):
         cv2.circle(canvas,pt,1,(190,255,235),-1,cv2.LINE_AA)
     return canvas
 
+def fingerprint_gray(gray,feat):
+    canvas=cv2.cvtColor((gray*.55).astype(np.uint8),cv2.COLOR_GRAY2RGB)
+    for x,y in feat.xy:
+        pt=(int(round(x)),int(round(y)))
+        cv2.circle(canvas,pt,3,(20,190,170),1,cv2.LINE_AA)
+        cv2.circle(canvas,pt,1,(190,255,235),-1,cv2.LINE_AA)
+    return canvas
+
 def match_view(a,b,fa,fb):
     h,w = max(a.shape[0],b.shape[0]),a.shape[1]+b.shape[1]
     out = np.zeros((h,w,3),np.uint8)
@@ -76,6 +84,8 @@ def public_preview():
     c.metric("Overenie","RANSAC")
     st.write("Výrez boku → CLAHE → RootSIFT → geometrická zhoda → potvrdená identita")
     st.caption("Reálne mapy šupín a štatistiky vzniknú po importe. Žiadne simulované výsledky.")
+    import research
+    research.render(fingerprint_gray,match_view)
 
 
 # Community Cloud: require a configured password before accessing any data.
@@ -216,7 +226,10 @@ with connect() as db:
         "SELECT count(*) FROM photos WHERE fish_id IS NULL")]
 a,b,c = st.columns(3)
 a.metric("Jedince",n); b.metric("Fotografie",p); c.metric("Na overenie",u)
-upload,review,analytics,export = st.tabs(["01 · Import","02 · Identity scan","03 · Learning analytics","04 · Export"])
+upload,review,analytics,research_tab,export = st.tabs(["01 · Import","02 · Identity scan","03 · Learning analytics","04 · Research","05 · Export"])
+with research_tab:
+    import research
+    research.render(fingerprint_gray,match_view)
 with upload:
     species = st.selectbox("Druh",["kapor","amur","jeseter","iný"])
     side = st.selectbox("Anatomický bok ryby",["left","right"],format_func=lambda x:{"left":"ľavý","right":"pravý"}[x])
