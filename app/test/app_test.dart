@@ -353,4 +353,35 @@ void main() {
     expect(find.text('Mozog Šupiny je nedostupný.'), findsOneWidget);
     expect(find.textContaining('vyber ručne'), findsWidgets);
   });
+
+  testWidgets('nastavenia: zmazanie účtu', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final me = repo.currentAngler!.id;
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Nastavenia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zásady ochrany súkromia'));
+    await tester.pumpAndSettle();
+    expect(find.text('Poloha'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Zmazať účet'));
+    await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(FilledButton, 'Zmazať účet');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(find.byType(TextField), 'zmazať');
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(repo.currentAngler, isNull);
+    expect(repo.catchesOfAngler(me), isEmpty);
+  });
 }

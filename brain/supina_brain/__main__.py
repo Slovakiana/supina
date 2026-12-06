@@ -3,6 +3,7 @@
   python -m supina_brain eval <dataset_root> [--roi ROI1] [--per-fish 2]
   python -m supina_brain enroll <brain.pkl> <fish_id> <foto.jpg> [--crop]
   python -m supina_brain identify <brain.pkl> <foto.jpg> [--crop]
+  python -m supina_brain label <priečinok> [--out DIR] [--threshold 15] [--head auto|right|left]
 
 --crop: fotka je už výrez šupín (nie rám ryby z appky).
 """
@@ -34,6 +35,12 @@ def main() -> None:
     i.add_argument("brain", type=Path)
     i.add_argument("photo")
     i.add_argument("--crop", action="store_true")
+    lb = sub.add_parser("label", help="navrhne skupiny rýb a kalibruje prah")
+    lb.add_argument("folder", type=Path)
+    lb.add_argument("--out", type=Path)
+    lb.add_argument("--threshold", type=float, default=15)
+    lb.add_argument("--head", choices=["auto", "right", "left"], default="auto",
+                    help="kam smeruje hlava ryby na fotkách")
     a = ap.parse_args()
 
     if a.cmd == "eval":
@@ -42,6 +49,9 @@ def main() -> None:
         print(report)
         if a.out:
             a.out.write_text(report + "\n", encoding="utf-8")
+    elif a.cmd == "label":
+        from .label import run
+        run(a.folder, a.out, a.threshold, a.head)
     elif a.cmd == "enroll":
         b = Brain.load(a.brain) if a.brain.exists() else Brain()
         b.add(a.fish_id, F.from_path(a.photo, frame=not a.crop), a.photo)

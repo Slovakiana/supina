@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../app_scope.dart';
+import '../widgets/moderation.dart';
+import 'settings_screen.dart';
 import '../data/stats.dart';
 import '../widgets/catch_tile.dart';
 
@@ -40,14 +42,47 @@ class AnglerScreen extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Odhlásiť',
-              icon: const Icon(Icons.logout),
-              onPressed: () {
-                if (!isTab) Navigator.of(context).popUntil((r) => r.isFirst);
-                repo.signOut();
-              },
+              tooltip: 'Nastavenia',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
             ),
-          ],
+          ] else if (repo.currentAngler != null)
+            PopupMenuButton<String>(
+              tooltip: 'Ďalšie',
+              onSelected: (v) => switch (v) {
+                'report' => showReportDialog(context, anglerId: anglerId),
+                'block' => confirmBlock(context, angler),
+                'unblock' => repo.setBlocked(anglerId, false),
+                _ => null,
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'report',
+                  child: ListTile(
+                    leading: Icon(Icons.flag_outlined),
+                    title: Text('Nahlásiť rybára'),
+                  ),
+                ),
+                if (repo.isBlocked(anglerId))
+                  const PopupMenuItem(
+                    value: 'unblock',
+                    child: ListTile(
+                      leading: Icon(Icons.check_circle_outline),
+                      title: Text('Odblokovať'),
+                    ),
+                  )
+                else
+                  const PopupMenuItem(
+                    value: 'block',
+                    child: ListTile(
+                      leading: Icon(Icons.block),
+                      title: Text('Zablokovať'),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
       body: RefreshIndicator(

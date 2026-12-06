@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../app_scope.dart';
+import 'settings_screen.dart';
 
 /// Prihlásenie a registrácia e-mailom a heslom.
 class LoginScreen extends StatefulWidget {
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _register = false;
   bool _busy = false;
   bool _hidePassword = true;
+  bool _consent = false;
   String? _info;
   String? _error;
 
@@ -32,6 +34,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (_register && !_consent) {
+      setState(
+        () => _error =
+            'Na registráciu potrebujeme tvoj súhlas s podmienkami a '
+            'zásadami ochrany súkromia.',
+      );
+      return;
+    }
     final repo = AppScope.of(context);
     setState(() {
       _busy = true;
@@ -217,6 +227,43 @@ class _LoginScreenState extends State<LoginScreen> {
                               : null,
                           onFieldSubmitted: (_) => _submit(),
                         ),
+                        if (_register) ...[
+                          const SizedBox(height: 8),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            value: _consent,
+                            onChanged: (v) =>
+                                setState(() => _consent = v ?? false),
+                            title: const Text(
+                              'Mám aspoň 16 rokov a súhlasím s podmienkami '
+                              'používania a zásadami ochrany súkromia.',
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              TextButton(
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        const LegalScreen(privacy: false),
+                                  ),
+                                ),
+                                child: const Text('Podmienky'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        const LegalScreen(privacy: true),
+                                  ),
+                                ),
+                                child: const Text('Zásady súkromia'),
+                              ),
+                            ],
+                          ),
+                        ],
                         if (_error != null) ...[
                           const SizedBox(height: 12),
                           _Banner(

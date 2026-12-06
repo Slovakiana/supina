@@ -26,3 +26,21 @@ docker build -t supina-brain . && docker run -p 8080:8080 -v supina-prints:/data
 - Nároky: ~2 GB RAM, 2 CPU; jedno rozpoznanie ~5–10 s na CPU.
 
 Appka: `flutter build apk --dart-define=BRAIN_URL=https://<adresa služby>`.
+
+## Označovanie fotiek (dáta pre mozog)
+
+```bash
+python -m supina_brain label ~/fotky/revir --head left
+```
+
+- Každú fotku vyreže, porovná všetky dvojice a navrhne skupiny „tá istá ryba“.
+- Výstup je v `~/fotky/revir/supina-label/`:
+  - `report.html`: náhľady skupín a 3 najbližšie fotky so skóre.
+  - `labels.csv`: návrh označení.
+  - `pairs.csv`: všetky dvojice.
+- V `labels.csv` oprav stĺpec `fish` (rovnaké meno = rovnaká ryba, prázdne = vynechať) a spusti príkaz znova.
+- Druhé spustenie trvá sekundy (výrezy sú v cache) a zapíše `calibration.json` s odporúčaným prahom a sklonom pre službu.
+- Kým nie je aspoň 50 porovnaní rôznych rýb, prah neklesne pod 12.
+- `--head` je smer hlavy na fotkách (`left` = ľavý bok, ako ho hlási appka). `auto` smer odhaduje a je menej spoľahlivý.
+
+Fotky aj výstup nechaj mimo gitu (`supina-label/` je v `.gitignore`): sú na nich ľudia.
