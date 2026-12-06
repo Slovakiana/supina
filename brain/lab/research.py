@@ -13,7 +13,7 @@ import streamlit as st
 from supina_brain import features as F
 from supina_brain.verify import inliers
 
-RECORDS = (7214419,7654255)
+RECORDS = (7654255,7214419)
 LIMIT = 80 * 1024 * 1024
 
 @st.cache_data(ttl=3600,show_spinner=False)
@@ -22,7 +22,7 @@ def archives(record):
         meta=json.load(response)
     license=meta.get("metadata",{}).get("license",{})
     files=[f for f in meta.get("files",[]) if f["key"].lower().endswith(".zip")]
-    return license,[(f["key"],f["size"],f["links"]["self"]) for f in files]
+    return license,[(f["key"],f["size"],f["links"].get("content",f["links"]["self"])) for f in files]
 
 def download(url,size):
     from urllib.parse import urlparse
@@ -39,7 +39,7 @@ def evaluate(raw,roi,n,progress):
     data={}
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         for item in sorted(z.infolist(),key=lambda x:x.filename):
-            parts=PurePosixPath(item.filename).parts
+            parts=PurePosixPath(item.filename.replace("\\","/")).parts
             if len(parts)<4 or item.file_size>8*1024*1024 or item.is_dir():
                 continue
             if parts[-4] not in ("01","02","03","04") or parts[-3].upper()!=roi:
@@ -49,7 +49,7 @@ def evaluate(raw,roi,n,progress):
             fid=re.sub(r"^roi(fish)?","",parts[-2],flags=re.I)
             data.setdefault(parts[-4],{}).setdefault(fid,item)
         if "01" not in data or len(data)<2:
-            raise ValueError("Neznáma štruktúra archívu; vyžaduje sa 01/ROI1/identita/fotka. Žiadne identity sa neodhadujú.")
+            raise ValueError("Tento archív neobsahuje požadované označené ROI z viacerých sedení. Vyber archív kaprov alebo inú zónu. Rozpoznané sedenia: "+str(sorted(data)))
         ids=sorted(set(data["01"]).intersection(*(set(d) for d in data.values())))[:n]
         if len(ids)<2:
             raise ValueError("Menej ako dve spoločné identity.")
@@ -97,7 +97,7 @@ def render(fingerprint_gray, match_view):
     if state and state[0]==record:
         _,license,files=state
         st.write("Licencia podľa Zenodo:",license)
-        eligible=[f for f in files if f[1]<=LIMIT]
+        eligible=sorted([f for f in files if f[1]<=LIMIT], key=lambda f:(not bool(re.search(r"carp|kapr",f[0],re.I)),not bool(re.search(r"roi",f[0],re.I)),f[0]))
         if not eligible:
             st.warning("Žiadny ZIP do 80 MiB. Použi lokálne pripravený výrez datasetu.")
         else:
@@ -106,9 +106,21 @@ def render(fingerprint_gray, match_view):
                 try:
                     st.session_state["research_data"]=download(f[2],f[1])
                     st.session_state["research_source"]=f"Zenodo {record}: {f[0]}"
+                    st.session_state.pop("research_result",None)
                 except Exception as e:
                     st.error(str(e))
     upload=st.file_uploader("Alternatívne: ZIP s označenými ROI výrezmi",type="zip",key="research_zip")
+    raw_preview=upload.getvalue() if upload else st.session_state.get("research_data")
+    if raw_preview:
+        st.caption("Načítaný archív: "+("vlastný ZIP" if upload else st.session_state.get("research_source","?")))
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_preview)) as z:
+                names=[i.filename for i in z.infolist() if not i.is_dir()]
+                with st.expander("Diagnostika archívu – názvy súborov"):
+                    st.code("\n".join(names[:35]))
+                st.caption(f"Súbory v archíve: {len(names)}")
+        except zipfile.BadZipFile:
+            st.error("Stiahnutý súbor nie je platný ZIP.")
     roi=st.selectbox("Zóna šupín",["ROI1","ROI2"])
     n=st.slider("Maximum jedincov (CPU test)",2,16,6)
     if st.button("Spustiť chronologický benchmark",disabled=not (upload or st.session_state.get("research_data"))):
