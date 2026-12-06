@@ -131,6 +131,29 @@ def render():
             st.caption("Tréningová strata, nie nezávislá presnosť. Model učí súhrny RootSIFT; nejde o obrazový backbone ani nasadený model.")
         else:
             st.info("Trénovací modul je pripravený. Prvý publikovaný report neurónovej siete zatiaľ chýba.")
+        st.subheader("Vision neural space / image embeddings")
+        vision_path=REPORT.parent/"vision.json"
+        if vision_path.exists():
+            import numpy as np
+            from sklearn.decomposition import PCA
+            vision=json.loads(vision_path.read_text(encoding="utf-8"))
+            a,b=st.columns(2)
+            a.metric("Vision TOP-1",f"{vision['test_top1']*100:.1f} %")
+            b.metric("Test identities",vision["split_counts"]["test"])
+            c,d=st.columns(2)
+            c.metric("Known accepted",f"{vision['test_known_accept']*100:.1f} %")
+            d.metric("Simulated unknown accepted",f"{vision['test_simulated_unknown_accept']*100:.1f} %")
+            records=[r for r in vision["embeddings"] if r["roi"]==zone]
+            if len(records)>=2:
+                pos=PCA(n_components=2).fit_transform(np.asarray([r["embedding"] for r in records]))
+                points=pd.DataFrame({"x":pos[:,0],"y":pos[:,1],"identity":[r["identity"] for r in records],"session":[r["session"] for r in records]})
+                st.altair_chart(alt.Chart(points).mark_circle(size=130,opacity=.85).encode(x=alt.X("x:Q",axis=None),y=alt.Y("y:Q",axis=None),color="identity:N",tooltip=["identity","session"]).properties(height=340).configure_view(stroke=None).configure(background=BG),use_container_width=True)
+                st.caption("PCA projekcia skutočných 64D embeddingov testovacích fotografií. Farba = skutočná identita, nie predikovaná skupina.")
+            loss=pd.DataFrame({"epoch":range(1,len(vision["loss_curve"])+1),"loss":vision["loss_curve"]})
+            st.altair_chart(alt.Chart(loss).mark_line(color=TEAL,point=True).encode(x="epoch:Q",y="loss:Q",tooltip=["epoch","loss"]).properties(height=180),use_container_width=True)
+            st.caption("Výskumný kandidát, nie produkčný model. Tréning z výrezov, simulované neznáme identity.")
+        else:
+            st.info("Obrazový CNN tréning: výsledky zatiaľ neboli publikované.")
         st.subheader("Memory evolution")
         score=df.groupby(["session","method"],as_index=False).score.mean()
         chart=alt.Chart(score).mark_line(point=True,strokeWidth=3).encode(x=alt.X("session:O",title="Obdobie"),y=alt.Y("score:Q",title="Priemer geometrických bodov"),color=alt.Color("method:N",scale=alt.Scale(domain=["Pôvodná galéria","Rastúca galéria"],range=[BLUE,TEAL]),legend=alt.Legend(orient="bottom",title=None)),tooltip=["session","method",alt.Tooltip("score:Q",format=".1f")]).properties(height=240)
