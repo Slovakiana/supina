@@ -39,3 +39,12 @@ class Memory:
 
     def observations(self,owner,identity,limit=100,offset=0):
         return self._get("observations",owner,{"select":"id,identity_id,species,anatomical_side,status,training_consent,created_at","identity_id":"eq."+str(UUID(str(identity))),"status":"eq.confirmed","order":"created_at.desc,id","limit":min(max(int(limit),1),100),"offset":max(int(offset),0)})
+
+    def confirm(self,owner,observation,identity=None):
+        body={"p_owner":str(UUID(str(owner))),"p_observation":str(UUID(str(observation))),"p_identity":str(UUID(str(identity))) if identity else None}
+        try:
+            r=httpx.post(self.url+"/rest/v1/rpc/confirm_observation",json=body,headers=self._headers(),timeout=15)
+            r.raise_for_status()
+            return str(UUID(str(r.json())))
+        except (httpx.HTTPError,ValueError) as e:
+            raise MemoryUnavailable("Memory confirmation failed") from e
