@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
 import '../models.dart';
+import 'offline_queue.dart';
 
 /// Rozhranie k dátam appky.
 ///
@@ -44,6 +46,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     double? lengthCm,
     String? note,
     CatchExtras extras = const CatchExtras(),
+    DateTime? caughtAt,
   });
 
   /// Zapíše prvý úlovok novej ryby a pomenuje ju.
@@ -57,6 +60,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     double? lengthCm,
     String? note,
     CatchExtras extras = const CatchExtras(),
+    DateTime? caughtAt,
   });
 
   /// Zmaže vlastný úlovok (aj jeho fotku). Ak to bol posledný úlovok
@@ -102,6 +106,133 @@ abstract class SupinaRepository extends ChangeNotifier {
 
   /// Natrvalo zmaže účet prihláseného rybára, jeho úlovky a fotky.
   Future<void> deleteAccount();
+
+  // ---------- úlovky bez signálu ----------
+
+  /// Kam sa ukladá fronta; `main` nastaví súbor v telefóne.
+  PendingStore pendingStore = MemoryPendingStore();
+
+  final _pending = <PendingCatch>[];
+  Timer? _retry;
+  bool _syncing = false;
+
+  /// Úlovky, ktoré čakajú na odoslanie (najstarší prvý).
+  List<PendingCatch> get pending => List.unmodifiable(_pending);
+
+  /// Appka nemá spojenie so serverom (zobrazuje uložené dáta).
+  bool get offline => false;
+
+  /// Je chyba len výpadok siete?
+  bool isOfflineError(Object e) => isNetworkError(e);
+
+  /// Načíta frontu z telefónu a skúsi ju odoslať.
+  Future<void> loadPending() async {
+    _pending
+      ..clear()
+      ..addAll(await pendingStore.load());
+    notifyListeners();
+    if (_pending.isNotEmpty) unawaited(syncPending());
+  }
+
+  /// Odloží úlovok, kým nebude signál.
+  Future<PendingCatch> enqueue(PendingCatch item) async {
+    final kept = item.copyWith(
+      photoPath: await pendingStore.keepPhoto(item.id, item.photoPath),
+    );
+    _pending.add(kept);
+    await pendingStore.save(_pending);
+    _scheduleRetry();
+    notifyListeners();
+    return kept;
+  }
+
+  /// Zahodí čakajúci úlovok (napr. keď ho server odmietol).
+  Future<void> discardPending(String id) async {
+    final i = _pending.indexWhere((p) => p.id == id);
+    if (i < 0) return;
+    final p = _pending.removeAt(i);
+    await pendingStore.save(_pending);
+    await pendingStore.dropPhoto(p.photoPath);
+    notifyListeners();
+  }
+
+  /// Zahodí celú frontu (odhlásenie: úlovky patria tomuto rybárovi).
+  Future<void> clearPending() async {
+    for (final p in [..._pending]) {
+      await pendingStore.dropPhoto(p.photoPath);
+    }
+    _pending.clear();
+    _retry?.cancel();
+    await pendingStore.save(_pending);
+    notifyListeners();
+  }
+
+  void _scheduleRetry() {
+    _retry?.cancel();
+    if (!_pending.any((p) => p.error == null)) return;
+    _retry = Timer.periodic(const Duration(seconds: 45), (_) => syncPending());
+  }
+
+  /// Odošle čakajúce úlovky. Vráti, koľko sa podarilo.
+  ///
+  /// Pri výpadku siete prestane a skúsi neskôr. Ak server úlovok odmietne
+  /// z iného dôvodu, ostane vo fronte s chybou a rybár rozhodne.
+  Future<int> syncPending({bool retryFailed = false}) async {
+    if (_syncing || _pending.isEmpty || currentAngler == null) return 0;
+    _syncing = true;
+    var sent = 0;
+    try {
+      for (final p in [..._pending]) {
+        if (p.error != null && !retryFailed) continue;
+        try {
+          if (p.isNewFish) {
+            await addNewFish(
+              name: p.newFishName!,
+              species: p.species,
+              waterId: p.waterId,
+              side: p.side,
+              photoPath: p.photoPath,
+              weightKg: p.weightKg,
+              lengthCm: p.lengthCm,
+              note: p.note,
+              extras: p.extras,
+              caughtAt: p.caughtAt,
+            );
+          } else {
+            await addCatch(
+              fishId: p.fishId!,
+              side: p.side,
+              photoPath: p.photoPath,
+              weightKg: p.weightKg,
+              lengthCm: p.lengthCm,
+              note: p.note,
+              extras: p.extras,
+              caughtAt: p.caughtAt,
+            );
+          }
+          _pending.removeWhere((x) => x.id == p.id);
+          await pendingStore.dropPhoto(p.photoPath);
+          sent++;
+        } catch (e) {
+          if (isOfflineError(e)) break;
+          final i = _pending.indexWhere((x) => x.id == p.id);
+          if (i >= 0) _pending[i] = p.copyWith(error: '$e');
+        }
+      }
+      await pendingStore.save(_pending);
+    } finally {
+      _syncing = false;
+      _scheduleRetry();
+      notifyListeners();
+    }
+    return sent;
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
 
   bool canRename(Fish f) => f.namedById == currentAngler?.id;
 

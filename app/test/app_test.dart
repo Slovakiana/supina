@@ -9,6 +9,7 @@ import 'package:supina/app_scope.dart';
 import 'package:supina/screens/add_catch_screen.dart';
 import 'package:supina/screens/catch_screen.dart';
 import 'package:supina/widgets/feed_card.dart';
+import 'package:supina/widgets/pending.dart';
 
 /// Zvislý posúvač aktuálnej obrazovky (nie vodorovný rad čipov).
 final vertical = find.byWidgetPredicate(
@@ -383,5 +384,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.currentAngler, isNull);
     expect(repo.catchesOfAngler(me), isEmpty);
+  });
+  testWidgets('bez signálu: úlovok počká v telefóne', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final ref = repo.feed.first;
+    final fish = repo.fishById(ref.fishId);
+    final before = repo.catchesOfFish(fish.id).length;
+    final when = DateTime(2026, 6, 1, 5, 30);
+    final draft = CatchDraft(
+      photoPath: '/tmp/bez_signalu.jpg',
+      waterId: fish.waterId,
+      species: fish.species,
+      side: ref.side,
+      weightKg: 12.5,
+      caughtAt: when,
+    );
+    repo.simulateOffline = true;
+    await tester.pumpWidget(
+      AppScope(
+        repo: repo,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                const OfflineBanner(),
+                Expanded(
+                  child: Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MatchScreen(
+                            draft: draft,
+                            result: MatchResult(
+                              candidates: [
+                                MatchCandidate(fish: fish, score: 0.9),
+                              ],
+                              brainSaidNew: false,
+                              model: 'demo',
+                            ),
+                          ),
+                        ),
+                      ),
+                      child: const Text('otvor'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('otvor'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('To je ona').first);
+    await tester.pumpAndSettle();
+
+    expect(repo.pending, hasLength(1));
+    expect(repo.catchesOfFish(fish.id), hasLength(before));
+    expect(find.textContaining('uložený v telefóne'), findsOneWidget);
+    expect(find.text('1 úlovok čaká na odoslanie.'), findsOneWidget);
+
+    // Signál je späť: úlovok sa odošle s pôvodným časom.
+    repo.simulateOffline = false;
+    expect(await repo.syncPending(), 1);
+    await tester.pumpAndSettle();
+    expect(repo.pending, isEmpty);
+    final sent = repo.catchesOfFish(fish.id);
+    expect(sent, hasLength(before + 1));
+    expect(sent.any((c) => c.caughtAt == when && c.weightKg == 12.5), isTrue);
+    expect(find.textContaining('čaká na odoslanie'), findsNothing);
   });
 }

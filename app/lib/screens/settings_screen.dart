@@ -94,9 +94,33 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Odhlásiť sa'),
-            onTap: () {
-              Navigator.of(context).popUntil((r) => r.isFirst);
-              repo.signOut();
+            onTap: () async {
+              final nav = Navigator.of(context);
+              if (repo.pending.isNotEmpty) {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Máš neodoslané úlovky'),
+                    content: Text(
+                      'V telefóne čaká ${repo.pending.length} úlovkov bez '
+                      'signálu. Po odhlásení sa zahodia.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, false),
+                        child: const Text('Zostať'),
+                      ),
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Odhlásiť a zahodiť'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok != true) return;
+              }
+              nav.popUntil((r) => r.isFirst);
+              await repo.signOut();
             },
           ),
           ListTile(

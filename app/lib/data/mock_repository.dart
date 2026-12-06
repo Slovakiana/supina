@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import '../models.dart';
 import 'repository.dart';
 
 /// Ukážkové dáta v pamäti; používajú ich testy a režim bez servera.
 class MockRepository extends SupinaRepository {
+  /// Testy: zápisy zlyhajú ako bez signálu.
+  bool simulateOffline = false;
+
   MockRepository() {
     _seed();
   }
@@ -171,12 +176,14 @@ class MockRepository extends SupinaRepository {
     double? lengthCm,
     String? note,
     CatchExtras extras = const CatchExtras(),
+    DateTime? caughtAt,
   }) async {
+    if (simulateOffline) throw const SocketException('Žiadny signál');
     final c = Catch(
       id: _id('c'),
       fishId: fishId,
       anglerId: _current!.id,
-      caughtAt: DateTime.now(),
+      caughtAt: caughtAt ?? DateTime.now(),
       side: side,
       photoPath: photoPath,
       weightKg: weightKg,
@@ -200,7 +207,9 @@ class MockRepository extends SupinaRepository {
     double? lengthCm,
     String? note,
     CatchExtras extras = const CatchExtras(),
+    DateTime? caughtAt,
   }) async {
+    if (simulateOffline) throw const SocketException('Žiadny signál');
     final f = Fish(
       id: _id('f'),
       waterId: waterId,
@@ -217,6 +226,7 @@ class MockRepository extends SupinaRepository {
       lengthCm: lengthCm,
       note: note,
       extras: extras,
+      caughtAt: caughtAt,
     );
     return f;
   }

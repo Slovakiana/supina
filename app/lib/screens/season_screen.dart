@@ -5,6 +5,7 @@ import '../data/stats.dart';
 import '../share/share_card.dart';
 import '../theme.dart';
 import '../widgets/catch_tile.dart';
+import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
 
@@ -61,6 +62,7 @@ class _SeasonScreenState extends State<SeasonScreen> {
                   ),
               ],
             ),
+            const SliverToBoxAdapter(child: OfflineBanner()),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 112),
               sliver: SliverList.list(

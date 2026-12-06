@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../widgets/feed_card.dart';
+import '../widgets/pending.dart';
 import '../widgets/ui.dart';
 import 'add_catch_screen.dart';
 
@@ -42,6 +43,7 @@ class _FeedScreenState extends State<FeedScreen> {
                 ],
               ),
             ),
+            const SliverToBoxAdapter(child: OfflineBanner()),
             if (waters.length > 1)
               SliverToBoxAdapter(
                 child: SizedBox(

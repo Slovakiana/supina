@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_scope.dart';
 import 'config.dart';
 import 'data/mock_repository.dart';
+import 'data/offline_queue.dart';
 import 'data/repository.dart';
 import 'data/supabase_repository.dart';
 import 'screens/home_screen.dart';
@@ -27,7 +28,9 @@ Future<void> main() async {
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,
     );
-    repo = SupabaseRepository(Supabase.instance.client);
+    repo = SupabaseRepository(Supabase.instance.client)
+      ..pendingStore = FilePendingStore();
+    await repo.loadPending();
   }
   runApp(
     SupinaApp(
@@ -55,6 +58,25 @@ class SupinaApp extends StatefulWidget {
 
 class _SupinaAppState extends State<SupinaApp> {
   late bool _onboarding = widget.showOnboarding;
+
+  /// Po návrate do appky skús odoslať čakajúce úlovky.
+  late final _lifecycle = AppLifecycleListener(
+    onResume: () {
+      if (widget.repo.pending.isNotEmpty) widget.repo.syncPending();
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

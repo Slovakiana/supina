@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
+import '../data/offline_queue.dart';
 import '../data/photo_quality.dart';
 import '../data/weather.dart';
 import '../models.dart';
@@ -24,7 +25,8 @@ class CatchDraft {
     this.lengthCm,
     this.note,
     this.extras = const CatchExtras(),
-  });
+    DateTime? caughtAt,
+  }) : caughtAt = caughtAt ?? DateTime.now();
   final String photoPath;
   final String waterId;
   final String species;
@@ -33,6 +35,25 @@ class CatchDraft {
   final double? lengthCm;
   final String? note;
   final CatchExtras extras;
+
+  /// Čas úlovku (aj keď sa odošle neskôr, bez signálu).
+  final DateTime caughtAt;
+
+  /// Úlovok do fronty, keď nie je signál.
+  PendingCatch pending({String? fishId, String? newFishName}) => PendingCatch(
+    id: '${caughtAt.millisecondsSinceEpoch}',
+    caughtAt: caughtAt,
+    photoPath: photoPath,
+    waterId: waterId,
+    species: species,
+    side: side,
+    fishId: fishId,
+    newFishName: newFishName,
+    weightKg: weightKg,
+    lengthCm: lengthCm,
+    note: note,
+    extras: extras,
+  );
 }
 
 class AddCatchScreen extends StatefulWidget {
@@ -580,16 +601,35 @@ class _MatchScreenState extends State<MatchScreen> {
   }
 
   /// Spustí uloženie, pri chybe ukáže hlásenie a odomkne obrazovku.
+  /// Bez signálu úlovok odloží do telefónu ([offline]) a odošle neskôr.
   Future<void> _save(
     Future<String> Function() action,
-    String successMessage,
-  ) async {
+    String successMessage, {
+    required PendingCatch offline,
+  }) async {
+    final repo = AppScope.of(context);
     setState(() => _saving = true);
     try {
       final fishId = await action();
       if (mounted) _openFish(fishId, successMessage);
     } catch (e) {
       if (!mounted) return;
+      if (repo.isOfflineError(e)) {
+        await repo.enqueue(offline);
+        if (!mounted) return;
+        HapticFeedback.mediumImpact();
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Nie je signál. Úlovok je uložený v telefóne a odošlem ho, '
+              'keď bude spojenie.',
+            ),
+          ),
+        );
+        return;
+      }
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Úlovok sa nepodarilo uložiť: $e')),
@@ -600,24 +640,29 @@ class _MatchScreenState extends State<MatchScreen> {
   Future<void> _confirm(Fish fish) {
     final d = widget.draft;
     final repo = AppScope.of(context);
-    return _save(() async {
-      final c = await repo.addCatch(
-        fishId: fish.id,
-        side: d.side,
-        photoPath: d.photoPath,
-        weightKg: d.weightKg,
-        lengthCm: d.lengthCm,
-        note: d.note,
-        extras: d.extras,
-      );
-      await repo.recordMatchFeedback(
-        result: widget.result,
-        catchId: c.id,
-        chosenFishId: fish.id,
-        choseNew: false,
-      );
-      return fish.id;
-    }, 'Úlovok zapísaný k rybe ${fish.name}');
+    return _save(
+      () async {
+        final c = await repo.addCatch(
+          fishId: fish.id,
+          side: d.side,
+          photoPath: d.photoPath,
+          weightKg: d.weightKg,
+          lengthCm: d.lengthCm,
+          note: d.note,
+          extras: d.extras,
+          caughtAt: d.caughtAt,
+        );
+        await repo.recordMatchFeedback(
+          result: widget.result,
+          catchId: c.id,
+          chosenFishId: fish.id,
+          choseNew: false,
+        );
+        return fish.id;
+      },
+      'Úlovok zapísaný k rybe ${fish.name}',
+      offline: d.pending(fishId: fish.id),
+    );
   }
 
   Future<void> _newFish() async {
@@ -628,26 +673,31 @@ class _MatchScreenState extends State<MatchScreen> {
     );
     if (name == null || name.isEmpty || !mounted) return;
     final d = widget.draft;
-    await _save(() async {
-      final fish = await repo.addNewFish(
-        name: name,
-        species: d.species,
-        waterId: d.waterId,
-        side: d.side,
-        photoPath: d.photoPath,
-        weightKg: d.weightKg,
-        lengthCm: d.lengthCm,
-        note: d.note,
-        extras: d.extras,
-      );
-      await repo.recordMatchFeedback(
-        result: widget.result,
-        catchId: repo.catchesOfFish(fish.id).firstOrNull?.id,
-        chosenFishId: fish.id,
-        choseNew: true,
-      );
-      return fish.id;
-    }, 'Gratulujeme! $name je tvoja ryba.');
+    await _save(
+      () async {
+        final fish = await repo.addNewFish(
+          name: name,
+          species: d.species,
+          waterId: d.waterId,
+          side: d.side,
+          photoPath: d.photoPath,
+          weightKg: d.weightKg,
+          lengthCm: d.lengthCm,
+          note: d.note,
+          extras: d.extras,
+          caughtAt: d.caughtAt,
+        );
+        await repo.recordMatchFeedback(
+          result: widget.result,
+          catchId: repo.catchesOfFish(fish.id).firstOrNull?.id,
+          chosenFishId: fish.id,
+          choseNew: true,
+        );
+        return fish.id;
+      },
+      'Gratulujeme! $name je tvoja ryba.',
+      offline: d.pending(newFishName: name),
+    );
   }
 
   @override
