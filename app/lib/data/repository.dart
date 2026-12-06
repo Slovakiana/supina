@@ -47,6 +47,8 @@ abstract class SupinaRepository extends ChangeNotifier {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   });
 
   /// Zapíše prvý úlovok novej ryby a pomenuje ju.
@@ -61,6 +63,8 @@ abstract class SupinaRepository extends ChangeNotifier {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   });
 
   /// Zmaže vlastný úlovok (aj jeho fotku). Ak to bol posledný úlovok
@@ -87,6 +91,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     double? lengthCm,
     String? note,
     required CatchExtras extras,
+    bool? isPrivate,
   });
 
   /// Premenuje rybu (len ten, kto ju pomenoval).
@@ -156,6 +161,13 @@ abstract class SupinaRepository extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Zabudne frontu v pamäti (relácia skončila); v telefóne ostane
+  /// pre toho istého rybára, ďalší rybár ju neuvidí.
+  void forgetPendingInMemory() {
+    _pending.clear();
+    _retry?.cancel();
+  }
+
   /// Zahodí celú frontu (odhlásenie: úlovky patria tomuto rybárovi).
   Future<void> clearPending() async {
     for (final p in [..._pending]) {
@@ -197,6 +209,8 @@ abstract class SupinaRepository extends ChangeNotifier {
               note: p.note,
               extras: p.extras,
               caughtAt: p.caughtAt,
+              catchId: p.id,
+              isPrivate: p.isPrivate,
             );
           } else {
             await addCatch(
@@ -208,6 +222,8 @@ abstract class SupinaRepository extends ChangeNotifier {
               note: p.note,
               extras: p.extras,
               caughtAt: p.caughtAt,
+              catchId: p.id,
+              isPrivate: p.isPrivate,
             );
           }
           _pending.removeWhere((x) => x.id == p.id);
@@ -336,8 +352,15 @@ abstract class SupinaRepository extends ChangeNotifier {
 
   Water waterById(String id) => waterCache[id]!;
 
+  /// Ryby revíru, ktoré majú aspoň jeden viditeľný úlovok.
   List<Fish> fishInWater(String waterId) =>
-      fishCache.values.where((f) => f.waterId == waterId).toList()
+      fishCache.values
+          .where(
+            (f) =>
+                f.waterId == waterId &&
+                catchCache.values.any((c) => c.fishId == f.id && _visible(c)),
+          )
+          .toList()
         ..sort((a, b) => a.name.compareTo(b.name));
 
   Fish fishById(String id) => fishCache[id]!;
@@ -350,14 +373,21 @@ abstract class SupinaRepository extends ChangeNotifier {
 
   /// Feed bez úlovkov zablokovaných rybárov.
   List<Catch> get feed => _sorted(
-    catchCache.values.where((c) => !blockedCache.contains(c.anglerId)),
+    catchCache.values.where(
+      (c) => !blockedCache.contains(c.anglerId) && _visible(c),
+    ),
   );
 
-  List<Catch> catchesOfFish(String fishId) =>
-      _sorted(catchCache.values.where((c) => c.fishId == fishId));
+  /// Cudzí súkromný úlovok sa nezobrazuje (server ho ani nepošle).
+  bool _visible(Catch c) => !c.isPrivate || c.anglerId == currentAngler?.id;
 
-  List<Catch> catchesOfAngler(String anglerId) =>
-      _sorted(catchCache.values.where((c) => c.anglerId == anglerId));
+  List<Catch> catchesOfFish(String fishId) => _sorted(
+    catchCache.values.where((c) => c.fishId == fishId && _visible(c)),
+  );
+
+  List<Catch> catchesOfAngler(String anglerId) => _sorted(
+    catchCache.values.where((c) => c.anglerId == anglerId && _visible(c)),
+  );
 
   final _rnd = Random();
 

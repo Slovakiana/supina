@@ -82,6 +82,7 @@ class Catch {
     this.photoPath,
     this.note,
     this.extras = const CatchExtras(),
+    this.isPrivate = false,
   });
   final String id;
   final String fishId;
@@ -96,11 +97,15 @@ class Catch {
   final String? note;
   final CatchExtras extras;
 
+  /// Súkromný úlovok vidí len autor.
+  final bool isPrivate;
+
   Catch copyWith({
     double? weightKg,
     double? lengthCm,
     String? note,
     CatchExtras? extras,
+    bool? isPrivate,
     bool clearWeight = false,
     bool clearLength = false,
     bool clearNote = false,
@@ -115,6 +120,7 @@ class Catch {
     photoPath: photoPath,
     note: clearNote ? null : (note ?? this.note),
     extras: extras ?? this.extras,
+    isPrivate: isPrivate ?? this.isPrivate,
   );
 }
 

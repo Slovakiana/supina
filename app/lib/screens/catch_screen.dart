@@ -268,6 +268,11 @@ class _CatchScreenState extends State<CatchScreen> {
                       if (c.lengthCm != null)
                         Chip(label: Text('${dec(c.lengthCm!, 0)} cm')),
                       Chip(label: Text(c.side.label)),
+                      if (c.isPrivate)
+                        const Chip(
+                          avatar: Icon(Icons.lock, size: 16),
+                          label: Text('Len pre mňa'),
+                        ),
                     ],
                   ),
                 ),

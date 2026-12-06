@@ -37,7 +37,12 @@ class _CameraScreenState extends State<CameraScreen>
     _init();
   }
 
+  /// Foťák sa práve spúšťa (návrat do appky nespustí druhý).
+  bool _starting = false;
+
   Future<void> _init() async {
+    if (_starting) return;
+    _starting = true;
     try {
       final cameras = await availableCameras();
       if (cameras.isEmpty) {
@@ -68,18 +73,21 @@ class _CameraScreenState extends State<CameraScreen>
                   'Povoľ ho v nastaveniach telefónu.'
             : 'Fotoaparát sa nepodarilo spustiť (${e.code}).',
       );
+    } finally {
+      _starting = false;
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
     if (state == AppLifecycleState.inactive) {
+      // Systém si foťák berie (lišta upozornení, hovor): uvoľni ho.
+      if (c == null || !c.value.isInitialized) return;
       _controller = null;
       c.dispose();
       if (mounted) setState(() {});
-    } else if (state == AppLifecycleState.resumed) {
+    } else if (state == AppLifecycleState.resumed && c == null && !_starting) {
       _init();
     }
   }

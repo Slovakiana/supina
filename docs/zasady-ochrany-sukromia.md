@@ -19,11 +19,11 @@ Appku Šupina prevádzkuje jej autor (ďalej „my“). Kontakt: (kontaktný e-m
 
 ### Poloha
 
-Ak to povolíš, appka pri pridávaní úlovku zistí približnú polohu (asi na 1 km) len preto, aby sa opýtala služby Open-Meteo na počasie. Polohu neukladáme a nikomu ju neposielame okrem tohto dopytu. Miesto úlovku vidia ostatní len ako názov revíru.
+Ak to povolíš, appka pri pridávaní úlovku zistí približnú polohu (asi na 1 km) len preto, aby sa opýtala služby Open-Meteo na počasie. Polohu neukladáme a nikomu ju neposielame okrem tohto dopytu. Miesto úlovku vidia ostatní len ako názov revíru. Pred odoslaním appka z fotky odstráni GPS súradnice a ostatné údaje o telefóne (metadáta EXIF).
 
 ### Kto vidí tvoje úlovky
 
-Úlovky, meno, profilová fotka, lajky a komentáre sú viditeľné pre všetkých prihlásených rybárov v appke. To je podstata appky: aby bolo vidieť, kto akú rybu chytil. Fotky úlovkov sú uložené pod náhodným odkazom. Na fotke nemusí byť tvoja tvár; stačí ryba.
+Úlovky, meno, profilová fotka, lajky a komentáre sú viditeľné pre všetkých prihlásených rybárov v appke. To je podstata appky: aby bolo vidieť, kto akú rybu chytil. Fotky úlovkov sú uložené pod náhodným odkazom. Na fotke nemusí byť tvoja tvár; stačí ryba. Úlovok označený „Len pre mňa“ vidíš iba ty a nik sa oň nedozvie.
 
 ### Rozpoznávanie rýb
 

@@ -1,0 +1,116 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:supina/data/mock_repository.dart';
+import 'package:supina/data/offline_queue.dart';
+import 'package:supina/data/photo_upload.dart';
+import 'package:supina/models.dart';
+
+void main() {
+  test('súkromný úlovok vidí len autor', () async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final fish = repo.fishById('f1');
+    final c = await repo.addCatch(
+      fishId: fish.id,
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+      isPrivate: true,
+    );
+    expect(repo.feed.map((x) => x.id), contains(c.id));
+    // Jozef pomenoval Matildu, ale súkromný úlovok nevidí ani o ňom nevie.
+    await repo.signIn(email: 'jozef@example.com', password: 'x');
+    expect(repo.feed.map((x) => x.id), isNot(contains(c.id)));
+    expect(repo.catchesOfFish(fish.id).map((x) => x.id), isNot(contains(c.id)));
+    expect(repo.notifications.where((n) => n.catchId == c.id), isEmpty);
+  });
+
+  test('opakované odoslanie s rovnakým ID nevytvorí duplikát', () async {
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    final id = newId();
+    final f1 = await repo.addNewFish(
+      name: 'Dvojička',
+      species: 'Kapor lysec',
+      waterId: 'w1',
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+      catchId: id,
+    );
+    final f2 = await repo.addNewFish(
+      name: 'Dvojička',
+      species: 'Kapor lysec',
+      waterId: 'w1',
+      side: FishSide.left,
+      photoPath: '/tmp/x.jpg',
+      catchId: id,
+    );
+    expect(f2.id, f1.id);
+    expect(
+      repo.fishInWater('w1').where((f) => f.name == 'Dvojička'),
+      hasLength(1),
+    );
+    expect(repo.catchesOfFish(f1.id), hasLength(1));
+  });
+
+  test('ID úlovku je UUID v4', () {
+    final ids = {for (var i = 0; i < 200; i++) newId()};
+    expect(ids, hasLength(200));
+    for (final id in ids) {
+      expect(
+        RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ).hasMatch(id),
+        isTrue,
+        reason: id,
+      );
+    }
+  });
+
+  test('fotka na nahratie nemá GPS ani iné metadáta', () async {
+    final photo = img.Image(width: 3000, height: 1500);
+    img.fill(photo, color: img.ColorRgb8(200, 150, 60));
+    photo.exif.gpsIfd['GPSLatitude'] = img.IfdValueRational(48, 1);
+    photo.exif.imageIfd['Model'] = img.IfdValueAscii('Telefón');
+    final dir = Directory.systemTemp.createTempSync('supina');
+    final path = '${dir.path}/ulovok.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(photo));
+    expect(
+      img.decodeJpgExif(File(path).readAsBytesSync())!.gpsIfd.isEmpty,
+      isFalse,
+    );
+
+    final clean = await cleanPhoto(path);
+    final out = img.decodeJpg(clean)!;
+    expect(out.width, 2400); // zmenšená
+    final exif = img.decodeJpgExif(clean);
+    expect(
+      exif == null || (exif.gpsIfd.isEmpty && exif.imageIfd.isEmpty),
+      isTrue,
+    );
+    dir.deleteSync(recursive: true);
+  });
+
+  test('čakajúci úlovok si pamätá súkromie a ID', () {
+    final p = PendingCatch(
+      id: newId(),
+      caughtAt: DateTime(2026, 6, 1),
+      photoPath: '/tmp/x.jpg',
+      waterId: 'w1',
+      species: 'Amur',
+      side: FishSide.right,
+      newFishName: 'Zelenáč',
+      isPrivate: true,
+    );
+    final back = PendingCatch.fromJson(p.toJson());
+    expect(back.id, p.id);
+    expect(back.isPrivate, isTrue);
+    expect(back.newFishName, 'Zelenáč');
+  });
+
+  test('neznáma chyba nie je výpadok siete', () {
+    expect(isNetworkError(const SocketException('x')), isTrue);
+    expect(isNetworkError(StateError('kontrola zlyhala')), isFalse);
+  });
+}

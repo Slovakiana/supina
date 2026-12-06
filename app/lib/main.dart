@@ -28,9 +28,10 @@ Future<void> main() async {
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,
     );
-    repo = SupabaseRepository(Supabase.instance.client)
-      ..pendingStore = FilePendingStore();
-    await repo.loadPending();
+    final client = Supabase.instance.client;
+    // Fronta sa načíta po prihlásení (každý rybár má vlastnú).
+    repo = SupabaseRepository(client)
+      ..pendingStore = FilePendingStore(() => client.auth.currentUser?.id);
   }
   runApp(
     SupinaApp(

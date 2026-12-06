@@ -264,10 +264,15 @@ class MockRepository extends SupinaRepository {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   }) async {
     if (simulateOffline) throw const SocketException('Žiadny signál');
+    final existing = catchCache[catchId];
+    if (existing != null) return existing; // opakované odoslanie
     final c = Catch(
-      id: _id('c'),
+      id: catchId ?? _id('c'),
+      isPrivate: isPrivate,
       fishId: fishId,
       anglerId: _current!.id,
       caughtAt: caughtAt ?? DateTime.now(),
@@ -279,7 +284,7 @@ class MockRepository extends SupinaRepository {
       extras: extras,
     );
     catchCache[c.id] = c;
-    _notifyRecatch(c);
+    if (!c.isPrivate) _notifyRecatch(c);
     notifyListeners();
     return c;
   }
@@ -296,8 +301,12 @@ class MockRepository extends SupinaRepository {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   }) async {
     if (simulateOffline) throw const SocketException('Žiadny signál');
+    final existing = catchCache[catchId];
+    if (existing != null) return fishCache[existing.fishId]!;
     final f = Fish(
       id: _id('f'),
       waterId: waterId,
@@ -315,6 +324,8 @@ class MockRepository extends SupinaRepository {
       note: note,
       extras: extras,
       caughtAt: caughtAt,
+      catchId: catchId,
+      isPrivate: isPrivate,
     );
     return f;
   }
@@ -401,9 +412,11 @@ class MockRepository extends SupinaRepository {
     double? lengthCm,
     String? note,
     required CatchExtras extras,
+    bool? isPrivate,
   }) async {
     final c = catchCache[catchId]!;
     catchCache[catchId] = c.copyWith(
+      isPrivate: isPrivate,
       weightKg: weightKg,
       lengthCm: lengthCm,
       note: note,

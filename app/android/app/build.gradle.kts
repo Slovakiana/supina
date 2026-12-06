@@ -50,6 +50,12 @@ android {
 
     buildTypes {
         release {
+            // Bez kľúča sa dá zostaviť len skúšobné APK (podpísané debug kľúčom).
+            // Balík do obchodu (bundleRelease) bez kľúča zlyhá.
+            val wantsBundle = gradle.startParameter.taskNames.any { it.contains("bundle", ignoreCase = true) }
+            if (wantsBundle && !keyProps.containsKey("storeFile")) {
+                throw GradleException("Chýba android/key.properties: balík do obchodu treba podpísať vlastným kľúčom (docs/obchody.md).")
+            }
             signingConfig = signingConfigs.findByName("release")
                 ?: signingConfigs.getByName("debug")
         }

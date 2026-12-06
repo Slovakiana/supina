@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../models.dart';
+import 'photo_upload.dart';
 import 'repository.dart';
 
 /// Ostrá implementácia nad Supabase (databáza, prihlásenie, fotky).
@@ -17,8 +17,10 @@ class SupabaseRepository extends SupinaRepository {
   SupabaseRepository(this._sb) {
     _authSub = _sb.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedOut) {
+        // Aj keď relácia vyprší: ďalší rybár nesmie odoslať cudziu frontu.
         _current = null;
         clearCache();
+        forgetPendingInMemory();
         notifyListeners();
       }
     });
@@ -34,7 +36,6 @@ class SupabaseRepository extends SupinaRepository {
   final SupabaseClient _sb;
   late final StreamSubscription<AuthState> _authSub;
   Angler? _current;
-  final _rnd = Random.secure();
 
   @override
   Angler? get currentAngler => _current;
@@ -45,6 +46,7 @@ class SupabaseRepository extends SupinaRepository {
     await refresh();
     _current = anglerCache[_uid] ?? Angler(id: _uid, name: 'Rybár');
     notifyListeners();
+    await loadPending(); // fronta tohto rybára
   }
 
   @override
@@ -79,8 +81,8 @@ class SupabaseRepository extends SupinaRepository {
   Future<void> _forgetLocal() async {
     try {
       final f = await _snapshotFile();
-      if (f.existsSync()) await f.delete();
-    } on Exception catch (e) {
+      if (f != null && f.existsSync()) await f.delete();
+    } catch (e) {
       debugPrint('snapshot: $e');
     }
     await clearPending();
@@ -133,6 +135,7 @@ class SupabaseRepository extends SupinaRepository {
       side: r['side'] == 'left' ? FishSide.left : FishSide.right,
       weightKg: (r['weight_kg'] as num?)?.toDouble(),
       lengthCm: (r['length_cm'] as num?)?.toDouble(),
+      isPrivate: r['visibility'] == 'private',
       photoPath: path == null
           ? null
           : _sb.storage.from(photoBucket).getPublicUrl(path),
@@ -147,9 +150,11 @@ class SupabaseRepository extends SupinaRepository {
   bool get offline => _offline;
 
   /// Posledné dáta zo servera v telefóne (appka ukáže aj bez signálu).
-  Future<File> _snapshotFile() async {
+  Future<File?> _snapshotFile() async {
+    final uid = _sb.auth.currentUser?.id;
+    if (uid == null) return null; // medzitým odhlásený
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/snapshot_$_uid.json');
+    return File('${dir.path}/snapshot_$uid.json');
   }
 
   @override
@@ -175,8 +180,8 @@ class SupabaseRepository extends SupinaRepository {
 
   Future<void> _saveSnapshot(List<List<Map<String, dynamic>>> r) async {
     try {
-      await (await _snapshotFile()).writeAsString(jsonEncode(r));
-    } on Exception catch (e) {
+      await (await _snapshotFile())?.writeAsString(jsonEncode(r));
+    } catch (e) {
       debugPrint('snapshot: $e');
     }
   }
@@ -184,12 +189,12 @@ class SupabaseRepository extends SupinaRepository {
   Future<List<List<Map<String, dynamic>>>?> _loadSnapshot() async {
     try {
       final f = await _snapshotFile();
-      if (!f.existsSync()) return null;
+      if (f == null || !f.existsSync()) return null;
       return [
         for (final t in jsonDecode(await f.readAsString()) as List)
           (t as List).cast<Map<String, dynamic>>(),
       ];
-    } on Exception catch (e) {
+    } catch (e) {
       debugPrint('snapshot: $e');
       return null;
     }
@@ -217,42 +222,61 @@ class SupabaseRepository extends SupinaRepository {
     return [for (final r in results) r.cast<Map<String, dynamic>>()];
   }
 
+  /// Spracuje riadky; jeden neznámy alebo poškodený riadok (napr. nový
+  /// druh upozornenia zo servera) nezhodí načítanie celej appky.
+  static void _each(
+    List<List<Map<String, dynamic>>> results,
+    int i,
+    void Function(Map<String, dynamic> r) f,
+  ) {
+    if (i >= results.length) return; // starší snapshot
+    for (final r in results[i]) {
+      try {
+        f(r);
+      } catch (e) {
+        debugPrint('preskočený riadok ($i): $e');
+      }
+    }
+  }
+
   void _apply(List<List<Map<String, dynamic>>> results) {
     clearCache();
-    for (final r in results[0]) {
+    _each(results, 0, (r) {
       final a = _angler(r);
       anglerCache[a.id] = a;
-    }
-    for (final r in results[1]) {
+    });
+    _each(results, 1, (r) {
       final w = _water(r);
       waterCache[w.id] = w;
-    }
-    for (final r in results[2]) {
+    });
+    _each(results, 2, (r) {
       final f = _fish(r);
       fishCache[f.id] = f;
-    }
-    for (final r in results[3]) {
+    });
+    _each(results, 3, (r) {
       final c = _catch(r);
+      // Úlovok bez ryby alebo revíru (zmazané medzitým) neukazuj.
+      final fish = fishCache[c.fishId];
+      if (fish == null || !waterCache.containsKey(fish.waterId)) return;
       catchCache[c.id] = c;
-    }
-    for (final r in results[4]) {
+    });
+    _each(results, 4, (r) {
       likeCache
           .putIfAbsent(r['catch_id'] as String, () => <String>{})
           .add(r['user_id'] as String);
-    }
-    for (final r in results[5]) {
+    });
+    _each(results, 5, (r) {
       final id = r['catch_id'] as String;
       commentCountCache[id] = commentCount(id) + 1;
-    }
-    for (final r in results[6]) {
-      blockedCache.add(r['blocked_id'] as String);
-    }
-    // Starší snapshot nemusí mať upozornenia.
-    for (final r in results.length > 7 ? results[7] : const []) {
+    });
+    _each(results, 6, (r) => blockedCache.add(r['blocked_id'] as String));
+    _each(results, 7, (r) {
+      final kind = NotificationKind.values.asNameMap()[r['kind']];
+      if (kind == null) return; // novší druh, ktorému appka nerozumie
       notificationCache.add(
         AppNotification(
           id: r['id'] as String,
-          kind: NotificationKind.values.byName(r['kind'] as String),
+          kind: kind,
           actorId: r['actor_id'] as String,
           catchId: r['catch_id'] as String,
           fishId: r['fish_id'] as String,
@@ -260,7 +284,7 @@ class SupabaseRepository extends SupinaRepository {
           read: r['read_at'] != null,
         ),
       );
-    }
+    });
     final me = anglerCache[_sb.auth.currentUser?.id];
     if (me != null) _current = me;
     notifyListeners();
@@ -287,33 +311,31 @@ class SupabaseRepository extends SupinaRepository {
     return w;
   }
 
-  /// Nahrá fotku do `<user_id>/<náhodné meno>.<prípona>` a vráti cestu.
+  /// Nahrá fotku do `<user_id>/<meno>.jpg` a vráti cestu.
+  ///
+  /// Fotka sa pred nahratím znova zakóduje bez metadát (GPS lovného
+  /// miesta, model telefónu). [name] = ID úlovku: opakované nahratie
+  /// po výpadku siete nevytvorí druhú kópiu.
   Future<String> _uploadPhoto(
     String localPath, {
     String bucket = photoBucket,
+    String? name,
   }) async {
-    final ext = localPath.contains('.')
-        ? localPath.split('.').last.toLowerCase()
-        : 'jpg';
-    final rand = List.generate(
-      8,
-      (_) => _rnd.nextInt(256),
-    ).map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    final path = '$_uid/${DateTime.now().millisecondsSinceEpoch}_$rand.$ext';
-    await _sb.storage
-        .from(bucket)
-        .upload(
-          path,
-          File(localPath),
-          fileOptions: FileOptions(
-            contentType: switch (ext) {
-              'png' => 'image/png',
-              'heic' => 'image/heic',
-              'webp' => 'image/webp',
-              _ => 'image/jpeg',
-            },
-          ),
-        );
+    final path = '$_uid/${name ?? newId()}.jpg';
+    final bytes = await cleanPhoto(localPath);
+    try {
+      await _sb.storage
+          .from(bucket)
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+    } on StorageException catch (e) {
+      // Už nahratá pri predošlom pokuse: v poriadku.
+      final dup = e.statusCode == '409' || e.message.contains('exists');
+      if (!dup) rethrow;
+    }
     return path;
   }
 
@@ -327,22 +349,34 @@ class SupabaseRepository extends SupinaRepository {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   }) async {
-    final storagePath = await _uploadPhoto(photoPath);
-    final row = await _sb
-        .from('catches')
-        .insert({
-          'fish_id': fishId,
-          'side': side == FishSide.left ? 'left' : 'right',
-          'weight_kg': weightKg,
-          'length_cm': lengthCm,
-          'photo_path': storagePath,
-          'note': note,
-          'caught_at': ?caughtAt?.toUtc().toIso8601String(),
-          ...extras.toRow(),
-        })
-        .select()
-        .single();
+    final id = catchId ?? newId();
+    final storagePath = await _uploadPhoto(photoPath, name: id);
+    Map<String, dynamic> row;
+    try {
+      row = await _sb
+          .from('catches')
+          .insert({
+            'id': id,
+            'fish_id': fishId,
+            'side': side == FishSide.left ? 'left' : 'right',
+            'weight_kg': weightKg,
+            'length_cm': lengthCm,
+            'photo_path': storagePath,
+            'note': note,
+            'caught_at': ?caughtAt?.toUtc().toIso8601String(),
+            'visibility': isPrivate ? 'private' : 'public',
+            ...extras.toRow(),
+          })
+          .select()
+          .single();
+    } on PostgrestException catch (e) {
+      // Úlovok s týmto ID už je na serveri (odpoveď sa predtým stratila).
+      if (e.code != '23505') rethrow;
+      row = await _sb.from('catches').select().eq('id', id).single();
+    }
     final c = _catch(row);
     catchCache[c.id] = c;
     notifyListeners();
@@ -361,12 +395,16 @@ class SupabaseRepository extends SupinaRepository {
     String? note,
     CatchExtras extras = const CatchExtras(),
     DateTime? caughtAt,
+    String? catchId,
+    bool isPrivate = false,
   }) async {
-    final storagePath = await _uploadPhoto(photoPath);
-    // Ryba aj prvý úlovok sa zapíšu naraz (funkcia add_new_fish v databáze).
+    final id = catchId ?? newId();
+    final storagePath = await _uploadPhoto(photoPath, name: id);
+    // Ryba aj prvý úlovok naraz; pri opakovaní vráti tú istú rybu.
     final row = await _sb.rpc<Map<String, dynamic>>(
-      'add_new_fish',
+      'create_fish_with_catch',
       params: {
+        'p_catch_id': id,
         'p_water_id': waterId,
         'p_species': species,
         'p_name': name,
@@ -375,20 +413,13 @@ class SupabaseRepository extends SupinaRepository {
         'p_weight_kg': weightKg,
         'p_length_cm': lengthCm,
         'p_note': note,
+        'p_caught_at': caughtAt?.toUtc().toIso8601String(),
+        'p_extras': extras.toRow(),
+        'p_visibility': isPrivate ? 'private' : 'public',
       },
     );
     final f = _fish(row);
     fishCache[f.id] = f;
-    if (!extras.isEmpty || caughtAt != null) {
-      await _sb
-          .from('catches')
-          .update({
-            ...extras.toRow(),
-            'caught_at': ?caughtAt?.toUtc().toIso8601String(),
-          })
-          .eq('fish_id', f.id)
-          .eq('angler_id', _uid);
-    }
     await refresh(); // načíta aj nový úlovok
     return f;
   }
@@ -520,6 +551,7 @@ class SupabaseRepository extends SupinaRepository {
     double? lengthCm,
     String? note,
     required CatchExtras extras,
+    bool? isPrivate,
   }) async {
     final row = await _sb
         .from('catches')
@@ -527,6 +559,11 @@ class SupabaseRepository extends SupinaRepository {
           'weight_kg': weightKg,
           'length_cm': lengthCm,
           'note': note,
+          'visibility': ?switch (isPrivate) {
+            true => 'private',
+            false => 'public',
+            null => null,
+          },
           ...extras.toRow(),
         })
         .eq('id', catchId)

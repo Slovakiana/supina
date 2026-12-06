@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_scope.dart';
 import '../data/offline_queue.dart';
+import '../data/photo_upload.dart';
 import '../data/photo_quality.dart';
 import '../data/weather.dart';
 import '../models.dart';
@@ -25,8 +26,11 @@ class CatchDraft {
     this.lengthCm,
     this.note,
     this.extras = const CatchExtras(),
+    this.isPrivate = false,
     DateTime? caughtAt,
-  }) : caughtAt = caughtAt ?? DateTime.now();
+    String? catchId,
+  }) : caughtAt = caughtAt ?? DateTime.now(),
+       catchId = catchId ?? newId();
   final String photoPath;
   final String waterId;
   final String species;
@@ -39,9 +43,15 @@ class CatchDraft {
   /// Čas úlovku (aj keď sa odošle neskôr, bez signálu).
   final DateTime caughtAt;
 
+  /// ID úlovku vytvorené v telefóne: rovnaké pri každom pokuse o odoslanie.
+  final String catchId;
+
+  /// Len pre mňa: ostatní úlovok neuvidia.
+  final bool isPrivate;
+
   /// Úlovok do fronty, keď nie je signál.
   PendingCatch pending({String? fishId, String? newFishName}) => PendingCatch(
-    id: '${caughtAt.millisecondsSinceEpoch}',
+    id: catchId,
     caughtAt: caughtAt,
     photoPath: photoPath,
     waterId: waterId,
@@ -53,6 +63,7 @@ class CatchDraft {
     lengthCm: lengthCm,
     note: note,
     extras: extras,
+    isPrivate: isPrivate,
   );
 }
 
@@ -75,6 +86,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
   bool _busy = false;
   bool _defaultsSet = false;
   final _journal = JournalController();
+  bool _private = false;
   PhotoQuality? _quality;
   bool _weatherLoading = true;
 
@@ -212,6 +224,7 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
       lengthCm: _num(_length),
       note: note.isEmpty ? null : note,
       extras: _journal.value,
+      isPrivate: _private,
     );
     setState(() => _busy = true);
     try {
@@ -390,6 +403,18 @@ class _AddCatchScreenState extends State<AddCatchScreen> {
             subtitle: const Text('Voliteľné – o rok uvidíš, čo funguje'),
             childrenPadding: const EdgeInsets.only(bottom: 8),
             children: [JournalFields(controller: _journal)],
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(_private ? Icons.lock : Icons.public),
+            title: const Text('Len pre mňa'),
+            subtitle: Text(
+              _private
+                  ? 'Úlovok uvidíš len ty. Nikto nedostane upozornenie.'
+                  : 'Úlovok uvidia ostatní rybári v appke.',
+            ),
+            value: _private,
+            onChanged: (v) => setState(() => _private = v),
           ),
         ],
       ),
@@ -651,6 +676,8 @@ class _MatchScreenState extends State<MatchScreen> {
           note: d.note,
           extras: d.extras,
           caughtAt: d.caughtAt,
+          catchId: d.catchId,
+          isPrivate: d.isPrivate,
         );
         await repo.recordMatchFeedback(
           result: widget.result,
@@ -686,6 +713,8 @@ class _MatchScreenState extends State<MatchScreen> {
           note: d.note,
           extras: d.extras,
           caughtAt: d.caughtAt,
+          catchId: d.catchId,
+          isPrivate: d.isPrivate,
         );
         await repo.recordMatchFeedback(
           result: widget.result,

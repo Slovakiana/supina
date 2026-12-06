@@ -22,6 +22,7 @@ class PendingCatch {
     this.lengthCm,
     this.note,
     this.extras = const CatchExtras(),
+    this.isPrivate = false,
     this.error,
   }) : assert((fishId == null) != (newFishName == null));
 
@@ -39,27 +40,30 @@ class PendingCatch {
   final double? lengthCm;
   final String? note;
   final CatchExtras extras;
+  final bool isPrivate;
 
   /// Prečo sa úlovok nepodarilo odoslať (nie kvôli signálu).
   final String? error;
 
   bool get isNewFish => newFishName != null;
 
-  PendingCatch copyWith({String? photoPath, String? error}) => PendingCatch(
-    id: id,
-    caughtAt: caughtAt,
-    photoPath: photoPath ?? this.photoPath,
-    waterId: waterId,
-    species: species,
-    side: side,
-    fishId: fishId,
-    newFishName: newFishName,
-    weightKg: weightKg,
-    lengthCm: lengthCm,
-    note: note,
-    extras: extras,
-    error: error,
-  );
+  PendingCatch copyWith({String? id, String? photoPath, String? error}) =>
+      PendingCatch(
+        id: id ?? this.id,
+        caughtAt: caughtAt,
+        photoPath: photoPath ?? this.photoPath,
+        waterId: waterId,
+        species: species,
+        side: side,
+        fishId: fishId,
+        newFishName: newFishName,
+        weightKg: weightKg,
+        lengthCm: lengthCm,
+        note: note,
+        extras: extras,
+        isPrivate: isPrivate,
+        error: error,
+      );
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -74,6 +78,7 @@ class PendingCatch {
     'length_cm': lengthCm,
     'note': note,
     'extras': extras.toRow(),
+    'private': isPrivate,
     'error': error,
   };
 
@@ -92,6 +97,7 @@ class PendingCatch {
     extras: CatchExtras.fromRow(
       (j['extras'] as Map?)?.cast<String, dynamic>() ?? const {},
     ),
+    isPrivate: j['private'] as bool? ?? false,
     error: j['error'] as String?,
   );
 }
@@ -122,18 +128,35 @@ class MemoryPendingStore implements PendingStore {
   Future<void> dropPhoto(String path) async {}
 }
 
-/// Fronta v priečinku appky: `pending/queue.json` a fotky vedľa.
+/// Fronta v priečinku appky: `pending/<rybár>/queue.json` a fotky vedľa.
+/// Každý rybár má vlastnú frontu, takže po prihlásení iného rybára sa
+/// cudzie úlovky neodošlú pod jeho menom.
 class FilePendingStore implements PendingStore {
-  Future<Directory> _dir() async {
+  FilePendingStore(this.userId);
+
+  /// Prihlásený rybár (null = nikto, fronta je prázdna).
+  final String? Function() userId;
+
+  Future<Directory?> _userDir() async {
+    final uid = userId();
+    if (uid == null) return null;
     final base = await getApplicationDocumentsDirectory();
-    final d = Directory('${base.path}/pending');
+    final d = Directory('${base.path}/pending/$uid');
     if (!d.existsSync()) d.createSync(recursive: true);
+    return d;
+  }
+
+  Future<Directory> _dir() async {
+    final d = await _userDir();
+    if (d == null) throw StateError('Nikto nie je prihlásený.');
     return d;
   }
 
   @override
   Future<List<PendingCatch>> load() async {
-    final f = File('${(await _dir()).path}/queue.json');
+    final dir = await _userDir();
+    if (dir == null) return [];
+    final f = File('${dir.path}/queue.json');
     if (!f.existsSync()) return [];
     try {
       final list = jsonDecode(await f.readAsString()) as List;
@@ -148,7 +171,9 @@ class FilePendingStore implements PendingStore {
 
   @override
   Future<void> save(List<PendingCatch> items) async {
-    final f = File('${(await _dir()).path}/queue.json');
+    final dir = await _userDir();
+    if (dir == null) return;
+    final f = File('${dir.path}/queue.json');
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode([for (final i in items) i.toJson()]));
     await tmp.rename(f.path);
@@ -166,7 +191,8 @@ class FilePendingStore implements PendingStore {
 
   @override
   Future<void> dropPhoto(String path) async {
-    final dir = await _dir();
+    final dir = await _userDir();
+    if (dir == null) return;
     final f = File(path);
     if (path.startsWith(dir.path) && f.existsSync()) await f.delete();
   }

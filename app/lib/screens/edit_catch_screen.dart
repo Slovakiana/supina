@@ -19,6 +19,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
   late final TextEditingController _note;
   late final JournalController _journal;
   bool _init = false;
+  bool _private = false;
   bool _saving = false;
 
   static String _fmt(double? v, int d) =>
@@ -34,6 +35,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
     _length = TextEditingController(text: _fmt(c.lengthCm, 1));
     _note = TextEditingController(text: c.note ?? '');
     _journal = JournalController(c.extras);
+    _private = c.isPrivate;
   }
 
   @override
@@ -67,6 +69,7 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
         lengthCm: l,
         note: note.isEmpty ? null : note,
         extras: _journal.value,
+        isPrivate: _private,
       );
       nav.pop(true);
     } catch (e) {
@@ -144,6 +147,14 @@ class _EditCatchScreenState extends State<EditCatchScreen> {
             const SizedBox(height: 12),
           ],
           JournalFields(controller: _journal),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: Icon(_private ? Icons.lock : Icons.public),
+            title: const Text('Len pre mňa'),
+            subtitle: const Text('Ostatní rybári úlovok neuvidia.'),
+            value: _private,
+            onChanged: (v) => setState(() => _private = v),
+          ),
         ],
       ),
     );
