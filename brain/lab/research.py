@@ -109,6 +109,33 @@ def render(fingerprint_gray, match_view):
     st.subheader("Research datasets / Common carp")
     st.caption("Bartunek & Císař · Zenodo · oddelený benchmark na označených výrezoch šupín.")
     st.markdown("[Zdroj datasetu](https://doi.org/10.5281/zenodo.7654255) · [Publikácia](https://pmc.ncbi.nlm.nih.gov/articles/PMC10293972/)")
+    st.subheader("Compute Engine / nezávislé výpočty")
+    st.markdown("[Otvoriť výpočty a logy na GitHube](https://github.com/Slovakiana/supina/actions)")
+    from pathlib import Path
+    report_path=Path(__file__).parent/"results"/"latest.json"
+    if report_path.exists():
+        try:
+            import base64
+            report=json.loads(report_path.read_text(encoding="utf-8"))
+            df=pd.DataFrame(report["rows"])
+            st.caption("Posledný uložený experiment · "+report["created"]+" · CC BY 4.0 · [Zenodo](https://zenodo.org/records/7654255)")
+            a,b,c=st.columns(3)
+            a.metric("Jedince",report["identities"])
+            b.metric("Fotografie",report["photos"])
+            c.metric("Testovacie dopyty",len(df)//2)
+            st.line_chart(df.groupby(["session","method"]).correct.mean().unstack()*100)
+            if report.get("example"):
+                e=report["example"]
+                st.image(base64.b64decode(e["image"]),caption=f"Identita {e['actual']} · predikcia {e['predicted']} · {e['verified']} spojení")
+            st.download_button("Stiahnuť výsledky výpočtového mozgu",df.to_csv(index=False),"batch-results.csv","text/csv")
+        except Exception as e:
+            st.error("Report sa nepodarilo načítať: "+str(e))
+    else:
+        st.info("Zatiaľ nie je publikovaný dokončený dávkový experiment.")
+    with st.expander("Manuálny experiment (viazaný na webovú reláciu)"):
+        render_manual(fingerprint_gray,match_view)
+
+def render_manual(fingerprint_gray,match_view):
     record=st.selectbox("Zenodo záznam",RECORDS)
     if st.button("Načítať dostupné archívy"):
         try:
