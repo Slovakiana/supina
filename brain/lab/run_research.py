@@ -66,8 +66,19 @@ def main():
                 example,total,ids=ex,photos,identities
         df=pd.concat(frames,ignore_index=True)
         np.savez_compressed(out/"research-memory.npz",**memory)
+        # Compact measured reference similarity graph, no invented embedding positions.
+        from supina_brain.features import Features
+        similarities=[]
+        for zone in ("ROI1","ROI2"):
+            keys=sorted(k[:-3] for k in memory if k.startswith(zone+"/01/") and k.endswith("/xy"))
+            for i,a in enumerate(keys):
+                fa=Features(memory[a+"/xy"],memory[a+"/des"])
+                for b in keys[i+1:]:
+                    fb=Features(memory[b+"/xy"],memory[b+"/des"])
+                    similarities.append(dict(roi=zone,a=a.split("/")[-1],b=b.split("/")[-1],score=max(inliers(fa,fb),inliers(fb,fa))))
+        print("Measured reference pairs:",len(similarities),flush=True)
     report=dict(schema=1,created=datetime.datetime.now(datetime.timezone.utc).isoformat(),source="https://zenodo.org/records/7654255",license="CC BY 4.0",archive=name,roi="ROI1",photos=total,identities=ids,rows=df.to_dict(orient="records"),run_id=os.environ.get("GITHUB_RUN_ID","local"))
-    report.update(schema=2,zones=zones,memory_samples=len(memory)//2,photos=sum(z["photos"] for z in zones),roi="ROI1 + ROI2")
+    report.update(schema=3,similarities=similarities,zones=zones,memory_samples=len(memory)//2,photos=sum(z["photos"] for z in zones),roi="ROI1 + ROI2")
     if example:
         g,q,h,t,fid,pred=example
         a,b=fingerprint(g,q),fingerprint(h,t)
