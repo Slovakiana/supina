@@ -1,0 +1,3112 @@
+{
+  "schema": 1,
+  "source": "https://zenodo.org/records/17404087/files/Melops_metadata.txt?download=1",
+  "license": "CC BY 4.0",
+  "eligible_identities": 1878,
+  "selected_identities": 100,
+  "observations": 443,
+  "records": [
+    {
+      "identity": "melops:443419",
+      "side": "left",
+      "date": "02.07.2020",
+      "image_id": "P7024229_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443419",
+      "side": "left",
+      "date": "27.06.2020",
+      "image_id": "P6272560_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443419",
+      "side": "left",
+      "date": "27.08.2021",
+      "image_id": "P8270184_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443419",
+      "side": "right",
+      "date": "02.07.2020",
+      "image_id": "P7024230_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443419",
+      "side": "right",
+      "date": "27.06.2020",
+      "image_id": "P6272561_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443419",
+      "side": "right",
+      "date": "27.08.2021",
+      "image_id": "P8270185_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "left",
+      "date": "01.09.2022",
+      "image_id": "P9013989_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050076_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "left",
+      "date": "30.08.2023",
+      "image_id": "P8308177_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "right",
+      "date": "01.09.2022",
+      "image_id": "P9013990_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050077_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441020",
+      "side": "right",
+      "date": "30.08.2023",
+      "image_id": "P8308178_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "left",
+      "date": "04.07.2022",
+      "image_id": "P7041395_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "left",
+      "date": "26.08.2020",
+      "image_id": "P8264698_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "left",
+      "date": "27.06.2020",
+      "image_id": "P6272584_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "right",
+      "date": "04.07.2022",
+      "image_id": "P7041394_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "right",
+      "date": "08.09.2019",
+      "image_id": "P9080263_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "right",
+      "date": "26.08.2020",
+      "image_id": "P8264699_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443148",
+      "side": "right",
+      "date": "27.06.2020",
+      "image_id": "P6272585_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421594",
+      "side": "left",
+      "date": "01.05.2020",
+      "image_id": "P5011202_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421594",
+      "side": "left",
+      "date": "28.10.2019",
+      "image_id": "PA280595_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421594",
+      "side": "right",
+      "date": "01.05.2020",
+      "image_id": "P5011203_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421594",
+      "side": "right",
+      "date": "28.10.2019",
+      "image_id": "PA280594_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464804",
+      "side": "left",
+      "date": "06.07.2023",
+      "image_id": "P7066515_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464804",
+      "side": "left",
+      "date": "30.08.2023",
+      "image_id": "P8308147_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464804",
+      "side": "right",
+      "date": "06.07.2023",
+      "image_id": "P7066516_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464804",
+      "side": "right",
+      "date": "30.08.2023",
+      "image_id": "P8308148_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "left",
+      "date": "08.05.2021",
+      "image_id": "P5080568_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "left",
+      "date": "28.08.2020",
+      "image_id": "P8285264_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "left",
+      "date": "31.08.2022",
+      "image_id": "P8313189_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "right",
+      "date": "08.05.2021",
+      "image_id": "P5080570_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "right",
+      "date": "28.08.2020",
+      "image_id": "P8285265_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432204",
+      "side": "right",
+      "date": "31.08.2022",
+      "image_id": "P8313190_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428975",
+      "side": "left",
+      "date": "06.05.2022",
+      "image_id": "P5060571_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428975",
+      "side": "left",
+      "date": "08.05.2024",
+      "image_id": "P5088998_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428975",
+      "side": "right",
+      "date": "06.05.2022",
+      "image_id": "P5060572_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428975",
+      "side": "right",
+      "date": "08.05.2024",
+      "image_id": "P5088999_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440320",
+      "side": "left",
+      "date": "01.09.2022",
+      "image_id": "P9013947_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440320",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055752_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440320",
+      "side": "right",
+      "date": "01.09.2022",
+      "image_id": "P9013948_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440320",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055753_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "left",
+      "date": "09.05.2021",
+      "image_id": "P5090924_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "left",
+      "date": "10.08.2021",
+      "image_id": "P8102417_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "left",
+      "date": "25.11.2021",
+      "image_id": "PB250286_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "left",
+      "date": "30.08.2020",
+      "image_id": "P8305797_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "right",
+      "date": "09.05.2021",
+      "image_id": "P5090925_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "right",
+      "date": "10.08.2021",
+      "image_id": "P8102419_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432657",
+      "side": "right",
+      "date": "30.08.2020",
+      "image_id": "P8305798_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "left",
+      "date": "05.09.2018",
+      "image_id": "P9051011_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "left",
+      "date": "11.05.2022",
+      "image_id": "P5110654_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "left",
+      "date": "29.08.2020",
+      "image_id": "P8295550_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "right",
+      "date": "05.09.2018",
+      "image_id": "P9051012_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "right",
+      "date": "11.05.2022",
+      "image_id": "P5110655_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420822",
+      "side": "right",
+      "date": "29.08.2020",
+      "image_id": "P8295551_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:67510",
+      "side": "left",
+      "date": "01.06.2018",
+      "image_id": "P6010718_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:67510",
+      "side": "left",
+      "date": "31.08.2020",
+      "image_id": "P8316210_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:67510",
+      "side": "right",
+      "date": "01.06.2018",
+      "image_id": "P6010719_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:67510",
+      "side": "right",
+      "date": "31.08.2020",
+      "image_id": "P8316211_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456394",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270604_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456394",
+      "side": "left",
+      "date": "28.08.2023",
+      "image_id": "P8287350_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456394",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270605_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456394",
+      "side": "right",
+      "date": "28.08.2023",
+      "image_id": "P8287351_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "left",
+      "date": "12.08.2021",
+      "image_id": "P8122451_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "left",
+      "date": "19.08.2020",
+      "image_id": "P8194517_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "left",
+      "date": "26.11.2021",
+      "image_id": "PB260379_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "left",
+      "date": "30.06.2020",
+      "image_id": "P6303888_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "right",
+      "date": "12.08.2021",
+      "image_id": "P8122452_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "right",
+      "date": "19.08.2020",
+      "image_id": "P8194518_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432025",
+      "side": "right",
+      "date": "30.06.2020",
+      "image_id": "P6303889_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "left",
+      "date": "10.08.2021",
+      "image_id": "P8102415_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "left",
+      "date": "25.11.2021",
+      "image_id": "PB250347_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "left",
+      "date": "28.06.2021",
+      "image_id": "P6281378_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "left",
+      "date": "28.08.2020",
+      "image_id": "P8285240_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "right",
+      "date": "10.08.2021",
+      "image_id": "P8102416_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "right",
+      "date": "28.06.2021",
+      "image_id": "P6281379_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432356",
+      "side": "right",
+      "date": "28.08.2020",
+      "image_id": "P8285241_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "left",
+      "date": "08.05.2024",
+      "image_id": "P5089142_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270250_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "left",
+      "date": "29.08.2024",
+      "image_id": "P8290960_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "right",
+      "date": "08.05.2024",
+      "image_id": "P5089143_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270251_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:463679",
+      "side": "right",
+      "date": "29.08.2024",
+      "image_id": "P8290961_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "left",
+      "date": "10.05.2024",
+      "image_id": "P5109658_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "left",
+      "date": "11.05.2023",
+      "image_id": "P5114410_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "left",
+      "date": "25.08.2021",
+      "image_id": "P8253128_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "right",
+      "date": "10.05.2024",
+      "image_id": "P5109657_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "right",
+      "date": "11.05.2023",
+      "image_id": "P5114411_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421832",
+      "side": "right",
+      "date": "25.08.2021",
+      "image_id": "P8253126_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:426818",
+      "side": "left",
+      "date": "28.08.2020",
+      "image_id": "P8285452_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:426818",
+      "side": "left",
+      "date": "29.06.2021",
+      "image_id": "P6291478_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:426818",
+      "side": "right",
+      "date": "28.08.2020",
+      "image_id": "P8285453_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:426818",
+      "side": "right",
+      "date": "29.06.2021",
+      "image_id": "P6291479_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440677",
+      "side": "left",
+      "date": "04.07.2023",
+      "image_id": "P7044750_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440677",
+      "side": "left",
+      "date": "10.05.2023",
+      "image_id": "P5100798_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440677",
+      "side": "right",
+      "date": "04.07.2023",
+      "image_id": "P7044751_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440677",
+      "side": "right",
+      "date": "10.05.2023",
+      "image_id": "P5100799_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440211",
+      "side": "left",
+      "date": "30.08.2023",
+      "image_id": "P8308053_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440211",
+      "side": "left",
+      "date": "31.08.2022",
+      "image_id": "P8313679_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440211",
+      "side": "right",
+      "date": "30.08.2023",
+      "image_id": "P8308054_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440211",
+      "side": "right",
+      "date": "31.08.2022",
+      "image_id": "P8313680_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431721",
+      "side": "left",
+      "date": "28.08.2024",
+      "image_id": "P8280791_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431721",
+      "side": "left",
+      "date": "29.06.2020",
+      "image_id": "P6293525_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431721",
+      "side": "right",
+      "date": "28.08.2024",
+      "image_id": "P8280792_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431721",
+      "side": "right",
+      "date": "29.06.2020",
+      "image_id": "P6293526_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421618",
+      "side": "left",
+      "date": "02.05.2020",
+      "image_id": "P5021401_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421618",
+      "side": "left",
+      "date": "28.10.2019",
+      "image_id": "PA280606_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421618",
+      "side": "right",
+      "date": "02.05.2020",
+      "image_id": "P5021402_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421618",
+      "side": "right",
+      "date": "28.10.2019",
+      "image_id": "PA280605_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "left",
+      "date": "01.07.2020",
+      "image_id": "P7013912_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "left",
+      "date": "29.06.2021",
+      "image_id": "P6291790_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "left",
+      "date": "30.08.2020",
+      "image_id": "P8305815_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "right",
+      "date": "01.07.2020",
+      "image_id": "P7013913_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "right",
+      "date": "29.06.2021",
+      "image_id": "P6291791_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431888",
+      "side": "right",
+      "date": "30.08.2020",
+      "image_id": "P8305817_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270505_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "left",
+      "date": "29.08.2022",
+      "image_id": "P8292265_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "left",
+      "date": "29.08.2023",
+      "image_id": "P8297799_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "left",
+      "date": "29.08.2024",
+      "image_id": "P8290872_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270506_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "right",
+      "date": "29.08.2022",
+      "image_id": "P8292266_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "right",
+      "date": "29.08.2023",
+      "image_id": "P8297801_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437310",
+      "side": "right",
+      "date": "29.08.2024",
+      "image_id": "P8290873_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421784",
+      "side": "left",
+      "date": "11.09.2018",
+      "image_id": "P9112924_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421784",
+      "side": "left",
+      "date": "27.06.2020",
+      "image_id": "P6272475_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421784",
+      "side": "right",
+      "date": "11.09.2018",
+      "image_id": "P9112925_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421784",
+      "side": "right",
+      "date": "27.06.2020",
+      "image_id": "P6272476_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457153",
+      "side": "left",
+      "date": "28.08.2023",
+      "image_id": "P8287444_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457153",
+      "side": "left",
+      "date": "30.08.2024",
+      "image_id": "P8300970_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457153",
+      "side": "right",
+      "date": "28.08.2023",
+      "image_id": "P8287445_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457153",
+      "side": "right",
+      "date": "30.08.2024",
+      "image_id": "P8300971_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456455",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7076810_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456455",
+      "side": "left",
+      "date": "28.08.2024",
+      "image_id": "P8280779_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456455",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7076811_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456455",
+      "side": "right",
+      "date": "28.08.2024",
+      "image_id": "P8280780_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432805",
+      "side": "left",
+      "date": "28.08.2021",
+      "image_id": "P8280593_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432805",
+      "side": "left",
+      "date": "30.08.2020",
+      "image_id": "P8305882_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432805",
+      "side": "right",
+      "date": "28.08.2021",
+      "image_id": "P8280592_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432805",
+      "side": "right",
+      "date": "30.08.2020",
+      "image_id": "P8305883_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431917",
+      "side": "left",
+      "date": "24.08.2021",
+      "image_id": "P8242979_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431917",
+      "side": "left",
+      "date": "29.06.2020",
+      "image_id": "P6293625_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431917",
+      "side": "right",
+      "date": "24.08.2021",
+      "image_id": "P8242978_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431917",
+      "side": "right",
+      "date": "29.06.2020",
+      "image_id": "P6293626_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421392",
+      "side": "left",
+      "date": "02.05.2020",
+      "image_id": "P5021449_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421392",
+      "side": "left",
+      "date": "29.10.2019",
+      "image_id": "PA290901_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421392",
+      "side": "right",
+      "date": "02.05.2020",
+      "image_id": "P5021450_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421392",
+      "side": "right",
+      "date": "29.10.2019",
+      "image_id": "PA290900_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431312",
+      "side": "left",
+      "date": "01.07.2020",
+      "image_id": "P7013990_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431312",
+      "side": "left",
+      "date": "21.08.2020",
+      "image_id": "P8214573_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431312",
+      "side": "right",
+      "date": "01.07.2020",
+      "image_id": "P7013991_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431312",
+      "side": "right",
+      "date": "21.08.2020",
+      "image_id": "P8214574_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431725",
+      "side": "left",
+      "date": "27.08.2021",
+      "image_id": "P8270340_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431725",
+      "side": "left",
+      "date": "28.06.2020",
+      "image_id": "P6282792_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431725",
+      "side": "right",
+      "date": "27.08.2021",
+      "image_id": "P8270339_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431725",
+      "side": "right",
+      "date": "28.06.2020",
+      "image_id": "P6282793_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421887",
+      "side": "left",
+      "date": "04.05.2020",
+      "image_id": "P5041555_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421887",
+      "side": "left",
+      "date": "27.08.2020",
+      "image_id": "P8275098_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421887",
+      "side": "right",
+      "date": "04.05.2020",
+      "image_id": "P5041556_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421887",
+      "side": "right",
+      "date": "27.08.2020",
+      "image_id": "P8275100_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:433921",
+      "side": "right",
+      "date": "08.09.2019",
+      "image_id": "P9080280_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:433921",
+      "side": "right",
+      "date": "09.05.2023",
+      "image_id": "P5094394_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428383",
+      "side": "left",
+      "date": "05.05.2022",
+      "image_id": "P5050492_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428383",
+      "side": "left",
+      "date": "06.07.2023",
+      "image_id": "P7066192_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428383",
+      "side": "right",
+      "date": "05.05.2022",
+      "image_id": "P5050493_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:428383",
+      "side": "right",
+      "date": "06.07.2023",
+      "image_id": "P7066193_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456536",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270527_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456536",
+      "side": "left",
+      "date": "28.08.2023",
+      "image_id": "P8287208_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456536",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270528_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456536",
+      "side": "right",
+      "date": "28.08.2023",
+      "image_id": "P8287209_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421701",
+      "side": "left",
+      "date": "02.05.2020",
+      "image_id": "P5021354_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421701",
+      "side": "left",
+      "date": "28.10.2019",
+      "image_id": "PA280571_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421701",
+      "side": "right",
+      "date": "02.05.2020",
+      "image_id": "P5021355_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421701",
+      "side": "right",
+      "date": "28.10.2019",
+      "image_id": "PA280570_2019",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464445",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055938_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464445",
+      "side": "left",
+      "date": "28.08.2023",
+      "image_id": "P8287514_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464445",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055939_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464445",
+      "side": "right",
+      "date": "28.08.2023",
+      "image_id": "P8287515_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "left",
+      "date": "04.07.2023",
+      "image_id": "P7044675_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "left",
+      "date": "28.08.2023",
+      "image_id": "P8287340_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "left",
+      "date": "29.08.2022",
+      "image_id": "P8292235_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "right",
+      "date": "04.07.2023",
+      "image_id": "P7044676_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "right",
+      "date": "28.08.2023",
+      "image_id": "P8287341_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:437988",
+      "side": "right",
+      "date": "29.08.2022",
+      "image_id": "P8292236_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441000",
+      "side": "left",
+      "date": "04.07.2023",
+      "image_id": "P7045033_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441000",
+      "side": "left",
+      "date": "30.08.2022",
+      "image_id": "P8302857_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441000",
+      "side": "right",
+      "date": "04.07.2023",
+      "image_id": "P7045034_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441000",
+      "side": "right",
+      "date": "30.08.2022",
+      "image_id": "P8302858_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420201",
+      "side": "left",
+      "date": "04.09.2018",
+      "image_id": "P9040042_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420201",
+      "side": "left",
+      "date": "10.09.2018",
+      "image_id": "P9102349_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420201",
+      "side": "right",
+      "date": "04.09.2018",
+      "image_id": "P9040043_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420201",
+      "side": "right",
+      "date": "10.09.2018",
+      "image_id": "P9102350_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422833",
+      "side": "left",
+      "date": "06.07.2018",
+      "image_id": "P7061279_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422833",
+      "side": "left",
+      "date": "07.05.2020",
+      "image_id": "P5072041_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422833",
+      "side": "right",
+      "date": "06.07.2018",
+      "image_id": "P7061280_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422833",
+      "side": "right",
+      "date": "07.05.2020",
+      "image_id": "P5072042_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "left",
+      "date": "08.05.2022",
+      "image_id": "P5080830_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "left",
+      "date": "27.06.2020",
+      "image_id": "P6272550_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "left",
+      "date": "29.06.2020",
+      "image_id": "P6293536_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "right",
+      "date": "08.05.2022",
+      "image_id": "P5080831_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "right",
+      "date": "27.06.2020",
+      "image_id": "P6272551_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:443692",
+      "side": "right",
+      "date": "29.06.2020",
+      "image_id": "P6293537_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441019",
+      "side": "left",
+      "date": "01.09.2022",
+      "image_id": "P9013931_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441019",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055921_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441019",
+      "side": "right",
+      "date": "01.09.2022",
+      "image_id": "P9013932_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:441019",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055922_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457203",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7076944_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457203",
+      "side": "left",
+      "date": "08.05.2024",
+      "image_id": "P5089160_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457203",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7076945_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:457203",
+      "side": "right",
+      "date": "08.05.2024",
+      "image_id": "P5089161_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "left",
+      "date": "04.07.2023",
+      "image_id": "P7045124_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "left",
+      "date": "05.09.2018",
+      "image_id": "P9050989_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "left",
+      "date": "09.05.2023",
+      "image_id": "P5094300_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "left",
+      "date": "25.08.2021",
+      "image_id": "P8253142_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "right",
+      "date": "04.07.2023",
+      "image_id": "P7045125_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "right",
+      "date": "05.09.2018",
+      "image_id": "P9050990_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "right",
+      "date": "09.05.2023",
+      "image_id": "P5094301_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:420867",
+      "side": "right",
+      "date": "25.08.2021",
+      "image_id": "P8253141_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:465076",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055818_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:465076",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7076882_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:465076",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055819_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:465076",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7076883_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422399",
+      "side": "left",
+      "date": "04.09.2018",
+      "image_id": "P9040011_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:422399",
+      "side": "left",
+      "date": "09.07.2018",
+      "image_id": "P7091581_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425155",
+      "side": "left",
+      "date": "09.05.2021",
+      "image_id": "P5090762_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425155",
+      "side": "left",
+      "date": "24.08.2021",
+      "image_id": "P8242872_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425155",
+      "side": "right",
+      "date": "09.05.2021",
+      "image_id": "P5090763_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425155",
+      "side": "right",
+      "date": "24.08.2021",
+      "image_id": "P8242871_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050156_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270602_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "left",
+      "date": "30.08.2022",
+      "image_id": "P8302827_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050157_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270603_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440369",
+      "side": "right",
+      "date": "30.08.2022",
+      "image_id": "P8302828_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431921",
+      "side": "left",
+      "date": "01.07.2020",
+      "image_id": "P7013914_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431921",
+      "side": "left",
+      "date": "25.08.2021",
+      "image_id": "IMG00103_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431921",
+      "side": "right",
+      "date": "01.07.2020",
+      "image_id": "P7013915_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431921",
+      "side": "right",
+      "date": "25.08.2021",
+      "image_id": "IMG00101_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "left",
+      "date": "04.07.2022",
+      "image_id": "P7041302_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "left",
+      "date": "05.07.2022",
+      "image_id": "P7051635_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "left",
+      "date": "09.05.2021",
+      "image_id": "P5090961_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "left",
+      "date": "11.05.2021",
+      "image_id": "P5111286_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "right",
+      "date": "04.07.2022",
+      "image_id": "P7041304_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "right",
+      "date": "05.07.2022",
+      "image_id": "P7051634_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "right",
+      "date": "09.05.2021",
+      "image_id": "P5090962_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425469",
+      "side": "right",
+      "date": "11.05.2021",
+      "image_id": "P5111287_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425110",
+      "side": "left",
+      "date": "01.07.2021",
+      "image_id": "P7012134_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425110",
+      "side": "left",
+      "date": "11.05.2021",
+      "image_id": "P5111296_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425110",
+      "side": "right",
+      "date": "01.07.2021",
+      "image_id": "P7012135_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:425110",
+      "side": "right",
+      "date": "11.05.2021",
+      "image_id": "P5111297_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456924",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050192_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456924",
+      "side": "left",
+      "date": "07.05.2024",
+      "image_id": "P5078789_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456924",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050193_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456924",
+      "side": "right",
+      "date": "07.05.2024",
+      "image_id": "P5078790_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421433",
+      "side": "left",
+      "date": "11.08.2021",
+      "image_id": "P8112447_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421433",
+      "side": "left",
+      "date": "25.11.2021",
+      "image_id": "PB250089_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456373",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050084_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456373",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318657_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456373",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050085_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:456373",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318658_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440659",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270628_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440659",
+      "side": "left",
+      "date": "30.08.2022",
+      "image_id": "P8302979_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440659",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270629_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:440659",
+      "side": "right",
+      "date": "30.08.2022",
+      "image_id": "P8302980_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431992",
+      "side": "left",
+      "date": "01.07.2020",
+      "image_id": "P7013950_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431992",
+      "side": "left",
+      "date": "20.08.2020",
+      "image_id": "P8204547_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431992",
+      "side": "right",
+      "date": "01.07.2020",
+      "image_id": "P7013951_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:431992",
+      "side": "right",
+      "date": "20.08.2020",
+      "image_id": "P8204548_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464515",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055253_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464515",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7059951_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464515",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055254_2023",
+      "split": "train"
+    },
+    {
+      "identity": "melops:464515",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7059952_2024",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432813",
+      "side": "left",
+      "date": "27.08.2020",
+      "image_id": "P8275148_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432813",
+      "side": "left",
+      "date": "30.06.2021",
+      "image_id": "P6301823_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432813",
+      "side": "right",
+      "date": "27.08.2020",
+      "image_id": "P8275149_2020",
+      "split": "train"
+    },
+    {
+      "identity": "melops:432813",
+      "side": "right",
+      "date": "30.06.2021",
+      "image_id": "P6301824_2021",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421378",
+      "side": "left",
+      "date": "07.07.2022",
+      "image_id": "P7071830_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421378",
+      "side": "left",
+      "date": "11.09.2018",
+      "image_id": "P9112906_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421378",
+      "side": "right",
+      "date": "07.07.2022",
+      "image_id": "P7071829_2022",
+      "split": "train"
+    },
+    {
+      "identity": "melops:421378",
+      "side": "right",
+      "date": "11.09.2018",
+      "image_id": "P9112907_2018",
+      "split": "train"
+    },
+    {
+      "identity": "melops:444807",
+      "side": "left",
+      "date": "28.06.2021",
+      "image_id": "P6281462_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444807",
+      "side": "left",
+      "date": "29.06.2021",
+      "image_id": "P6291635_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444807",
+      "side": "right",
+      "date": "28.06.2021",
+      "image_id": "P6281463_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444807",
+      "side": "right",
+      "date": "29.06.2021",
+      "image_id": "P6291636_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444912",
+      "side": "left",
+      "date": "02.07.2021",
+      "image_id": "P7022203_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444912",
+      "side": "left",
+      "date": "29.06.2021",
+      "image_id": "P6291653_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444912",
+      "side": "right",
+      "date": "02.07.2021",
+      "image_id": "P7022204_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444912",
+      "side": "right",
+      "date": "29.06.2021",
+      "image_id": "P6291654_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443332",
+      "side": "left",
+      "date": "02.07.2020",
+      "image_id": "P7024241_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443332",
+      "side": "left",
+      "date": "06.05.2020",
+      "image_id": "P5061917_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443332",
+      "side": "right",
+      "date": "02.07.2020",
+      "image_id": "P7024242_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443332",
+      "side": "right",
+      "date": "06.05.2020",
+      "image_id": "P5061918_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431797",
+      "side": "left",
+      "date": "29.06.2020",
+      "image_id": "P6293726_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431797",
+      "side": "left",
+      "date": "29.08.2020",
+      "image_id": "P8295663_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431797",
+      "side": "right",
+      "date": "29.06.2020",
+      "image_id": "P6293727_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431797",
+      "side": "right",
+      "date": "29.08.2020",
+      "image_id": "P8295664_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:457327",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050218_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:457327",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7077010_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:457327",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050219_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:457327",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7077011_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425562",
+      "side": "left",
+      "date": "01.09.2022",
+      "image_id": "P9013796_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425562",
+      "side": "left",
+      "date": "07.05.2021",
+      "image_id": "P5070325_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425562",
+      "side": "right",
+      "date": "01.09.2022",
+      "image_id": "P9013797_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425562",
+      "side": "right",
+      "date": "07.05.2021",
+      "image_id": "P5070326_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440809",
+      "side": "left",
+      "date": "30.08.2022",
+      "image_id": "P8302947_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440809",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318607_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440809",
+      "side": "right",
+      "date": "30.08.2022",
+      "image_id": "P8302948_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440809",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318608_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444465",
+      "side": "left",
+      "date": "02.07.2021",
+      "image_id": "P7022223_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444465",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7050121_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444465",
+      "side": "right",
+      "date": "02.07.2021",
+      "image_id": "P7022224_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444465",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7050122_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425217",
+      "side": "left",
+      "date": "06.07.2022",
+      "image_id": "P7061770_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425217",
+      "side": "left",
+      "date": "30.08.2020",
+      "image_id": "P8306056_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425217",
+      "side": "right",
+      "date": "06.07.2022",
+      "image_id": "P7061769_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:425217",
+      "side": "right",
+      "date": "30.08.2020",
+      "image_id": "P8306057_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443922",
+      "side": "left",
+      "date": "08.05.2021",
+      "image_id": "P5080726_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443922",
+      "side": "left",
+      "date": "29.06.2021",
+      "image_id": "P6291511_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443922",
+      "side": "right",
+      "date": "08.05.2021",
+      "image_id": "P5080727_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443922",
+      "side": "right",
+      "date": "08.09.2019",
+      "image_id": "P9080275_2019",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:443922",
+      "side": "right",
+      "date": "29.06.2021",
+      "image_id": "P6291512_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:430240",
+      "side": "left",
+      "date": "07.09.2018",
+      "image_id": "P9071457_2018",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:430240",
+      "side": "left",
+      "date": "31.08.2020",
+      "image_id": "P8316134_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:430240",
+      "side": "right",
+      "date": "07.09.2018",
+      "image_id": "P9071458_2018",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:430240",
+      "side": "right",
+      "date": "31.08.2020",
+      "image_id": "P8316135_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465091",
+      "side": "left",
+      "date": "06.07.2023",
+      "image_id": "P7066387_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465091",
+      "side": "left",
+      "date": "28.08.2024",
+      "image_id": "P8280655_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465091",
+      "side": "right",
+      "date": "06.07.2023",
+      "image_id": "P7066388_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465091",
+      "side": "right",
+      "date": "28.08.2024",
+      "image_id": "P8280656_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:464585",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055364_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:464585",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318603_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:464585",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055365_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:464585",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318604_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431836",
+      "side": "left",
+      "date": "29.06.2020",
+      "image_id": "P6293652_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431836",
+      "side": "left",
+      "date": "31.08.2020",
+      "image_id": "P8316354_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431836",
+      "side": "right",
+      "date": "29.06.2020",
+      "image_id": "P6293653_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431836",
+      "side": "right",
+      "date": "31.08.2020",
+      "image_id": "P8316355_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "left",
+      "date": "04.07.2023",
+      "image_id": "P7044741_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "left",
+      "date": "12.05.2023",
+      "image_id": "P5124499_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318550_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "right",
+      "date": "04.07.2023",
+      "image_id": "P7044742_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "right",
+      "date": "12.05.2023",
+      "image_id": "P5124500_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:465230",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318551_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:426877",
+      "side": "left",
+      "date": "10.05.2022",
+      "image_id": "P5101138_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:426877",
+      "side": "left",
+      "date": "28.06.2020",
+      "image_id": "P6282678_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:426877",
+      "side": "right",
+      "date": "10.05.2022",
+      "image_id": "P5101139_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:426877",
+      "side": "right",
+      "date": "28.06.2020",
+      "image_id": "P6282679_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7076597_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "left",
+      "date": "30.08.2022",
+      "image_id": "P8302902_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "left",
+      "date": "30.08.2024",
+      "image_id": "P8301034_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318548_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7076598_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "right",
+      "date": "30.08.2022",
+      "image_id": "P8302903_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "right",
+      "date": "30.08.2024",
+      "image_id": "P8301035_2024",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440128",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318549_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440984",
+      "side": "left",
+      "date": "01.09.2022",
+      "image_id": "P9013794_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440984",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055446_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440984",
+      "side": "right",
+      "date": "01.09.2022",
+      "image_id": "P9013795_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:440984",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055447_2023",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444158",
+      "side": "left",
+      "date": "10.05.2022",
+      "image_id": "P5101173_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444158",
+      "side": "left",
+      "date": "23.08.2021",
+      "image_id": "P8232547_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444158",
+      "side": "right",
+      "date": "10.05.2022",
+      "image_id": "P5101174_2022",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:444158",
+      "side": "right",
+      "date": "23.08.2021",
+      "image_id": "P8232548_2021",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:434128",
+      "side": "right",
+      "date": "11.08.2020",
+      "image_id": "P8110829_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:434128",
+      "side": "right",
+      "date": "24.08.2020",
+      "image_id": "P8240075_2020",
+      "split": "validation"
+    },
+    {
+      "identity": "melops:431759",
+      "side": "left",
+      "date": "01.07.2020",
+      "image_id": "P7013992_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431759",
+      "side": "left",
+      "date": "18.08.2020",
+      "image_id": "P8184442_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431759",
+      "side": "right",
+      "date": "01.07.2020",
+      "image_id": "P7013993_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431759",
+      "side": "right",
+      "date": "18.08.2020",
+      "image_id": "P8184443_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456993",
+      "side": "left",
+      "date": "05.07.2024",
+      "image_id": "P7059882_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456993",
+      "side": "left",
+      "date": "07.05.2024",
+      "image_id": "P5078817_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456993",
+      "side": "right",
+      "date": "05.07.2024",
+      "image_id": "P7059883_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456993",
+      "side": "right",
+      "date": "07.05.2024",
+      "image_id": "P5078818_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421459",
+      "side": "left",
+      "date": "02.05.2020",
+      "image_id": "P5021498_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421459",
+      "side": "left",
+      "date": "28.10.2019",
+      "image_id": "PA280624_2019",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421459",
+      "side": "right",
+      "date": "02.05.2020",
+      "image_id": "P5021499_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421459",
+      "side": "right",
+      "date": "28.10.2019",
+      "image_id": "PA280623_2019",
+      "split": "test"
+    },
+    {
+      "identity": "melops:432827",
+      "side": "left",
+      "date": "09.07.2022",
+      "image_id": "P7092080_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:432827",
+      "side": "left",
+      "date": "27.08.2020",
+      "image_id": "P8275068_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:432827",
+      "side": "right",
+      "date": "09.07.2022",
+      "image_id": "P7092081_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:432827",
+      "side": "right",
+      "date": "27.08.2020",
+      "image_id": "P8275069_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:433973",
+      "side": "left",
+      "date": "08.05.2021",
+      "image_id": "P5080716_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:433973",
+      "side": "left",
+      "date": "11.05.2022",
+      "image_id": "P5110657_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:433973",
+      "side": "right",
+      "date": "08.05.2021",
+      "image_id": "P5080717_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:433973",
+      "side": "right",
+      "date": "11.05.2022",
+      "image_id": "P5110658_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464723",
+      "side": "left",
+      "date": "06.07.2023",
+      "image_id": "P7066452_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464723",
+      "side": "left",
+      "date": "28.08.2024",
+      "image_id": "P8280711_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464723",
+      "side": "right",
+      "date": "06.07.2023",
+      "image_id": "P7066453_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464723",
+      "side": "right",
+      "date": "28.08.2024",
+      "image_id": "P8280712_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422529",
+      "side": "left",
+      "date": "03.07.2021",
+      "image_id": "P7032348_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422529",
+      "side": "left",
+      "date": "06.07.2018",
+      "image_id": "P7061216_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422529",
+      "side": "right",
+      "date": "03.07.2021",
+      "image_id": "P7032349_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422529",
+      "side": "right",
+      "date": "06.07.2018",
+      "image_id": "P7061217_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464004",
+      "side": "left",
+      "date": "08.05.2024",
+      "image_id": "P5089150_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464004",
+      "side": "left",
+      "date": "09.05.2024",
+      "image_id": "P5099457_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464004",
+      "side": "right",
+      "date": "08.05.2024",
+      "image_id": "P5089151_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464004",
+      "side": "right",
+      "date": "09.05.2024",
+      "image_id": "P5099458_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431826",
+      "side": "left",
+      "date": "02.07.2020",
+      "image_id": "P7024152_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431826",
+      "side": "left",
+      "date": "31.08.2022",
+      "image_id": "P8313601_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431826",
+      "side": "right",
+      "date": "02.07.2020",
+      "image_id": "P7024153_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:431826",
+      "side": "right",
+      "date": "31.08.2022",
+      "image_id": "P8313602_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:437098",
+      "side": "left",
+      "date": "04.07.2022",
+      "image_id": "P7041411_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:437098",
+      "side": "left",
+      "date": "27.08.2024",
+      "image_id": "P8270610_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:437098",
+      "side": "right",
+      "date": "04.07.2022",
+      "image_id": "P7041410_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:437098",
+      "side": "right",
+      "date": "27.08.2024",
+      "image_id": "P8270611_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456809",
+      "side": "left",
+      "date": "28.08.2024",
+      "image_id": "P8280795_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456809",
+      "side": "left",
+      "date": "29.08.2023",
+      "image_id": "P8297810_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456809",
+      "side": "right",
+      "date": "28.08.2024",
+      "image_id": "P8280796_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456809",
+      "side": "right",
+      "date": "29.08.2023",
+      "image_id": "P8297811_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444574",
+      "side": "left",
+      "date": "25.08.2021",
+      "image_id": "P8253123_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444574",
+      "side": "left",
+      "date": "29.08.2023",
+      "image_id": "P8297921_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444574",
+      "side": "right",
+      "date": "25.08.2021",
+      "image_id": "P8253122_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444574",
+      "side": "right",
+      "date": "29.08.2023",
+      "image_id": "P8297922_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:420417",
+      "side": "left",
+      "date": "07.09.2018",
+      "image_id": "P9071393_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:420417",
+      "side": "left",
+      "date": "09.05.2021",
+      "image_id": "P5090882_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:420417",
+      "side": "right",
+      "date": "07.09.2018",
+      "image_id": "P9071394_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:420417",
+      "side": "right",
+      "date": "09.05.2021",
+      "image_id": "P5090883_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "left",
+      "date": "06.07.2018",
+      "image_id": "P7061311_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "left",
+      "date": "27.06.2020",
+      "image_id": "P6272497_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "left",
+      "date": "31.08.2022",
+      "image_id": "P8313167_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "right",
+      "date": "06.07.2018",
+      "image_id": "P7061312_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "right",
+      "date": "27.06.2020",
+      "image_id": "P6272498_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:422246",
+      "side": "right",
+      "date": "31.08.2022",
+      "image_id": "P8313168_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421633",
+      "side": "left",
+      "date": "11.09.2018",
+      "image_id": "P9112543_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421633",
+      "side": "left",
+      "date": "28.10.2019",
+      "image_id": "PA280561_2019",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421633",
+      "side": "right",
+      "date": "11.09.2018",
+      "image_id": "P9112544_2018",
+      "split": "test"
+    },
+    {
+      "identity": "melops:421633",
+      "side": "right",
+      "date": "28.10.2019",
+      "image_id": "PA280560_2019",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464410",
+      "side": "left",
+      "date": "05.07.2023",
+      "image_id": "P7055942_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464410",
+      "side": "left",
+      "date": "07.07.2023",
+      "image_id": "P7076708_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464410",
+      "side": "right",
+      "date": "05.07.2023",
+      "image_id": "P7055943_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:464410",
+      "side": "right",
+      "date": "07.07.2023",
+      "image_id": "P7076709_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444159",
+      "side": "left",
+      "date": "24.08.2021",
+      "image_id": "P8243077_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444159",
+      "side": "left",
+      "date": "31.08.2022",
+      "image_id": "P8313177_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444159",
+      "side": "right",
+      "date": "24.08.2021",
+      "image_id": "P8243076_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444159",
+      "side": "right",
+      "date": "31.08.2022",
+      "image_id": "P8313178_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444426",
+      "side": "left",
+      "date": "07.05.2022",
+      "image_id": "P5070705_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444426",
+      "side": "left",
+      "date": "30.06.2021",
+      "image_id": "P6301960_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444426",
+      "side": "right",
+      "date": "07.05.2022",
+      "image_id": "P5070706_2022",
+      "split": "test"
+    },
+    {
+      "identity": "melops:444426",
+      "side": "right",
+      "date": "30.06.2021",
+      "image_id": "P6301961_2021",
+      "split": "test"
+    },
+    {
+      "identity": "melops:426331",
+      "side": "right",
+      "date": "10.08.2020",
+      "image_id": "P8100758_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:426331",
+      "side": "right",
+      "date": "20.08.2020",
+      "image_id": "P8200007_2020",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456469",
+      "side": "left",
+      "date": "29.08.2024",
+      "image_id": "P8290908_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456469",
+      "side": "left",
+      "date": "31.08.2023",
+      "image_id": "P8318394_2023",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456469",
+      "side": "right",
+      "date": "29.08.2024",
+      "image_id": "P8290909_2024",
+      "split": "test"
+    },
+    {
+      "identity": "melops:456469",
+      "side": "right",
+      "date": "31.08.2023",
+      "image_id": "P8318395_2023",
+      "split": "test"
+    }
+  ],
+  "status": "metadata_only"
+}
