@@ -1,45 +1,194 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' show DateFormat;
+import 'package:material_ui/material_ui.dart';
 
-/// Jednoduchý čiarový graf váhy ryby v čase.
-class WeightChart extends StatelessWidget {
-  const WeightChart({super.key, required this.points});
+import '../app_scope.dart';
+import '../data/stats.dart';
+import '../models.dart';
+import '../screens/catch_screen.dart';
 
-  /// Body (dátum, váha v kg); aspoň dva.
-  final List<(DateTime, double)> points;
+String _num(double v, int d) => v.toStringAsFixed(d).replaceAll('.', ',');
+
+/// Rast ryby: váha alebo dĺžka v čase, kto ju kedy chytil a prírastok.
+class GrowthChart extends StatefulWidget {
+  const GrowthChart({super.key, required this.catches});
+
+  /// Úlovky jednej ryby (poradie nevadí).
+  final List<Catch> catches;
+
+  @override
+  State<GrowthChart> createState() => _GrowthChartState();
+}
+
+enum _Metric { weight, length }
+
+class _GrowthChartState extends State<GrowthChart> {
+  _Metric? _metric;
+  int? _selected;
+
+  List<(Catch, double)> _series(_Metric m) => [
+    for (final c in widget.catches)
+      if ((m == _Metric.weight ? c.weightKg : c.lengthCm) case final v?) (c, v),
+  ]..sort((a, b) => a.$1.caughtAt.compareTo(b.$1.caughtAt));
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme.bodySmall!;
-    return SizedBox(
-      height: 180,
-      child: CustomPaint(
-        painter: _WeightChartPainter(
-          points: [...points]..sort((a, b) => a.$1.compareTo(b.$1)),
-          line: scheme.primary,
-          grid: scheme.outlineVariant,
-          label: text.copyWith(color: scheme.onSurfaceVariant),
+    final weights = _series(_Metric.weight);
+    final lengths = _series(_Metric.length);
+    final metric =
+        _metric ?? (weights.length >= 2 ? _Metric.weight : _Metric.length);
+    final points = metric == _Metric.weight ? weights : lengths;
+    if (points.length < 2) return const SizedBox.shrink();
+    final unit = metric == _Metric.weight ? 'kg' : 'cm';
+    final digits = metric == _Metric.weight ? 1 : 0;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final repo = AppScope.of(context);
+    final sel = _selected == null || _selected! >= points.length
+        ? points.length - 1
+        : _selected!;
+    final (selCatch, selValue) = points[sel];
+    final growth = growthOf([for (final (c, v) in points) (c.caughtAt, v)])!;
+    final perYear = growth.perYear;
+    final sign = growth.delta >= 0 ? '+' : '−';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (weights.length >= 2 && lengths.length >= 2)
+          Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 8),
+            child: SegmentedButton<_Metric>(
+              segments: const [
+                ButtonSegment(value: _Metric.weight, label: Text('Váha')),
+                ButtonSegment(value: _Metric.length, label: Text('Dĺžka')),
+              ],
+              selected: {metric},
+              onSelectionChanged: (s) => setState(() {
+                _metric = s.first;
+                _selected = null;
+              }),
+            ),
+          ),
+        LayoutBuilder(
+          builder: (context, box) {
+            final painter = _ChartPainter(
+              points: [for (final (c, v) in points) (c.caughtAt, v)],
+              unit: unit,
+              digits: digits,
+              selected: sel,
+              line: scheme.primary,
+              grid: scheme.outlineVariant,
+              label: theme.textTheme.bodySmall!.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            );
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => setState(
+                () => _selected = painter.nearest(
+                  d.localPosition,
+                  Size(box.maxWidth, 180),
+                ),
+              ),
+              child: SizedBox(
+                height: 180,
+                child: CustomPaint(painter: painter, size: Size.infinite),
+              ),
+            );
+          },
         ),
-        size: Size.infinite,
-      ),
+        ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.only(left: 8),
+          title: Text(
+            '${_num(selValue, digits)} $unit · '
+            '${DateFormat('d. M. yyyy', 'sk').format(selCatch.caughtAt)}',
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text('Chytil ${repo.anglerById(selCatch.anglerId).name}'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => CatchScreen(catchId: selCatch.id),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+          child: Text(
+            'Od prvého merania $sign${_num(growth.delta.abs(), digits)} $unit '
+            'za ${growth.days} dní'
+            '${perYear == null ? '' : ' (asi ${perYear >= 0 ? '+' : '−'}'
+                      '${_num(perYear.abs(), digits)} $unit za rok)'}.',
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _WeightChartPainter extends CustomPainter {
-  _WeightChartPainter({
+class _ChartPainter extends CustomPainter {
+  _ChartPainter({
     required this.points,
+    required this.unit,
+    required this.digits,
+    required this.selected,
     required this.line,
     required this.grid,
     required this.label,
   });
   final List<(DateTime, double)> points;
+  final String unit;
+  final int digits;
+  final int selected;
   final Color line;
   final Color grid;
   final TextStyle label;
 
   static final _dateFmt = DateFormat('M/yy', 'sk');
+  static const _left = 48.0, _bottom = 22.0, _top = 10.0, _right = 12.0;
+
+  late double _minV, _maxV, _t0, _span;
+
+  void _scale() {
+    var minV = points.map((p) => p.$2).reduce((a, b) => a < b ? a : b);
+    var maxV = points.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
+    if (maxV - minV < 1) {
+      minV -= 0.5;
+      maxV += 0.5;
+    }
+    final pad = (maxV - minV) * 0.1;
+    _minV = (minV - pad).clamp(0, double.infinity);
+    _maxV = maxV + pad;
+    _t0 = points.first.$1.millisecondsSinceEpoch.toDouble();
+    final t1 = points.last.$1.millisecondsSinceEpoch.toDouble();
+    _span = (t1 - _t0) == 0 ? 1.0 : t1 - _t0;
+  }
+
+  Offset _pos((DateTime, double) p, Size size) {
+    final w = size.width - _left - _right;
+    final h = size.height - _top - _bottom;
+    return Offset(
+      _left + (p.$1.millisecondsSinceEpoch - _t0) / _span * w,
+      _top + (1 - (p.$2 - _minV) / (_maxV - _minV)) * h,
+    );
+  }
+
+  /// Index bodu najbližšie k ťuknutiu (podľa vodorovnej osi).
+  int nearest(Offset tap, Size size) {
+    _scale();
+    var best = 0;
+    var dist = double.infinity;
+    for (final (i, p) in points.indexed) {
+      final d = (_pos(p, size).dx - tap.dx).abs();
+      if (d < dist) {
+        dist = d;
+        best = i;
+      }
+    }
+    return best;
+  }
 
   void _text(Canvas canvas, String s, Offset at, {bool alignRight = false}) {
     final tp = TextPainter(
@@ -51,56 +200,47 @@ class _WeightChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 44.0, bottom = 22.0, top = 8.0, right = 12.0;
-    final w = size.width - left - right;
-    final h = size.height - top - bottom;
-
-    var minW = points.map((p) => p.$2).reduce((a, b) => a < b ? a : b);
-    var maxW = points.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
-    if (maxW - minW < 1) {
-      minW -= 0.5;
-      maxW += 0.5;
-    }
-    final pad = (maxW - minW) * 0.1;
-    minW = (minW - pad).clamp(0, double.infinity);
-    maxW += pad;
-
-    final t0 = points.first.$1.millisecondsSinceEpoch.toDouble();
-    final t1 = points.last.$1.millisecondsSinceEpoch.toDouble();
-    final span = (t1 - t0) == 0 ? 1.0 : t1 - t0;
-
-    Offset pos((DateTime, double) p) => Offset(
-      left + (p.$1.millisecondsSinceEpoch - t0) / span * w,
-      top + (1 - (p.$2 - minW) / (maxW - minW)) * h,
-    );
-
+    _scale();
+    final w = size.width - _left - _right;
+    final h = size.height - _top - _bottom;
     final gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
     for (var i = 0; i <= 3; i++) {
-      final y = top + h * i / 3;
-      canvas.drawLine(Offset(left, y), Offset(left + w, y), gridPaint);
-      final v = maxW - (maxW - minW) * i / 3;
+      final y = _top + h * i / 3;
+      canvas.drawLine(Offset(_left, y), Offset(_left + w, y), gridPaint);
+      final v = _maxV - (_maxV - _minV) * i / 3;
       _text(
         canvas,
-        '${v.toStringAsFixed(1)} kg',
-        Offset(left - 4, y - 7),
+        '${_num(v, digits)} $unit',
+        Offset(_left - 4, y - 7),
         alignRight: true,
       );
     }
-    _text(canvas, _dateFmt.format(points.first.$1), Offset(left, top + h + 4));
+    _text(
+      canvas,
+      _dateFmt.format(points.first.$1),
+      Offset(_left, _top + h + 4),
+    );
     _text(
       canvas,
       _dateFmt.format(points.last.$1),
-      Offset(left + w, top + h + 4),
+      Offset(_left + w, _top + h + 4),
       alignRight: true,
     );
 
-    final path = Path()..moveTo(pos(points.first).dx, pos(points.first).dy);
+    final first = _pos(points.first, size);
+    final path = Path()..moveTo(first.dx, first.dy);
     for (final p in points.skip(1)) {
-      final o = pos(p);
+      final o = _pos(p, size);
       path.lineTo(o.dx, o.dy);
     }
+    // Jemná výplň pod čiarou.
+    final fill = Path.from(path)
+      ..lineTo(_pos(points.last, size).dx, _top + h)
+      ..lineTo(first.dx, _top + h)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = line.withValues(alpha: 0.10));
     canvas.drawPath(
       path,
       Paint()
@@ -108,11 +248,25 @@ class _WeightChartPainter extends CustomPainter {
         ..strokeWidth = 2.5
         ..style = PaintingStyle.stroke,
     );
-    for (final p in points) {
-      canvas.drawCircle(pos(p), 4, Paint()..color = line);
+    for (final (i, p) in points.indexed) {
+      final o = _pos(p, size);
+      if (i == selected) {
+        canvas.drawLine(
+          Offset(o.dx, _top),
+          Offset(o.dx, _top + h),
+          Paint()
+            ..color = line.withValues(alpha: 0.35)
+            ..strokeWidth = 1,
+        );
+        canvas.drawCircle(o, 7, Paint()..color = line);
+        canvas.drawCircle(o, 3.5, Paint()..color = Colors.white);
+      } else {
+        canvas.drawCircle(o, 4, Paint()..color = line);
+      }
     }
   }
 
   @override
-  bool shouldRepaint(_WeightChartPainter old) => old.points != points;
+  bool shouldRepaint(_ChartPainter old) =>
+      old.points != points || old.selected != selected || old.line != line;
 }

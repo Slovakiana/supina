@@ -76,10 +76,9 @@ class FishScreen extends StatelessWidget {
     final catches = repo.catchesOfFish(fishId);
     final record = heaviest(catches);
     final withPhoto = catches.where((c) => c.photoPath != null).toList();
-    final weighed = [
-      for (final c in catches)
-        if (c.weightKg != null) (c.caughtAt, c.weightKg!),
-    ];
+    final measured =
+        catches.where((c) => c.weightKg != null).length >= 2 ||
+        catches.where((c) => c.lengthCm != null).length >= 2;
     final anglers = catches.map((c) => c.anglerId).toSet().length;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -257,15 +256,15 @@ class FishScreen extends StatelessWidget {
               ),
             ),
           ],
-          if (weighed.length >= 2) ...[
-            const SliverToBoxAdapter(child: SectionHeader('Váha v čase')),
+          if (measured) ...[
+            const SliverToBoxAdapter(child: SectionHeader('Ako rastie')),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Card(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
-                    child: WeightChart(points: weighed),
+                    padding: const EdgeInsets.fromLTRB(8, 12, 12, 4),
+                    child: GrowthChart(catches: catches),
                   ),
                 ),
               ),

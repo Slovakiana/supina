@@ -239,3 +239,25 @@ SeasonStats seasonStats(SupinaRepository repo, String anglerId, int year) {
     weather: insight,
   );
 }
+
+/// Rast ryby medzi prvým a posledným meraním.
+class Growth {
+  const Growth({required this.delta, required this.days});
+
+  /// O koľko narástla (kg alebo cm), môže byť aj záporné.
+  final double delta;
+  final int days;
+
+  /// Prepočet na rok; null, ak merania delí menej ako mesiac.
+  double? get perYear => days < 30 ? null : delta * 365 / days;
+}
+
+/// [points] sú (dátum, hodnota); vráti null pri menej ako dvoch meraniach.
+Growth? growthOf(List<(DateTime, double)> points) {
+  if (points.length < 2) return null;
+  final s = [...points]..sort((a, b) => a.$1.compareTo(b.$1));
+  return Growth(
+    delta: s.last.$2 - s.first.$2,
+    days: s.last.$1.difference(s.first.$1).inDays,
+  );
+}

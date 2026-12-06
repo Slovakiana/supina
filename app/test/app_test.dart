@@ -261,7 +261,14 @@ void main() {
     await tester.pumpAndSettle();
     await scrollTo(tester, find.text('Matilda'));
     await open(find.text('Matilda').first); // ryba + graf
-    await scrollTo(tester, find.text('Váha v čase'));
+    await scrollTo(tester, find.text('Ako rastie'));
+    await scrollTo(tester, find.textContaining('Od prvého merania'));
+    // Matilda: 14,2 kg pred 400 dňami, 15,8 kg pred 120 dňami.
+    expect(find.textContaining('+1,6 kg za 280 dní'), findsOneWidget);
+    await tester.ensureVisible(find.text('Dĺžka'));
+    await tester.pumpAndSettle();
+    await open(find.text('Dĺžka'));
+    expect(find.textContaining('+2 cm'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await open(find.text('Profil'));
