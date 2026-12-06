@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "id": "melops-v2",
+      "url": "https://zenodo.org/records/17404087",
+      "license": "CC BY 4.0",
+      "species": "Symphodus melops",
+      "images": 24578,
+      "identities": 9861,
+      "archive_total_gb": 123.6,
+      "role": "auxiliary_reid",
+      "status": "approved_license_pending_bounded_ingestion",
+      "identity_evidence": "PIT tags"
+    },
+    {
+      "id": "commons-carp-angler",
+      "url": "https://commons.wikimedia.org/wiki/Category:Cyprinus_carpio_(with_angler)",
+      "license": "per-file verification required",
+      "role": "field_detection_only",
+      "status": "pending_file_review"
+    },
+    {
+      "id": "archipelago",
+      "url": "https://archipelago-carp-fishing.co.uk/carp-gallery/",
+      "role": "field_reid",
+      "status": "permission_required",
+      "candidate_labels": [
+        "Daisy",
+        "Scar",
+        "Sid",
+        "Katie",
+        "Jess",
+        "The Mole",
+        "Abby",
+        "China Plate",
+        "The Barrel",
+        "White Tip",
+        "Coup",
+        "Shoulder Scale",
+        "Oddbod",
+        "Tash",
+        "Rumble",
+        "Stallone"
+      ],
+      "identity_evidence": "gallery captions; verify capture events and anatomical side"
+    },
+    {
+      "id": "waterhistory",
+      "url": "https://waterhistoryphl.org/articles/fishing-catch-and-release/",
+      "role": "field_reid",
+      "status": "permission_required"
+    },
+    {
+      "id": "belper",
+      "url": "https://www.belperanglingclub.uk/derbyshire-fishing/captures-bdac-waters-venues/carp-fishing-captures-photos/",
+      "role": "field_reid",
+      "status": "permission_required"
+    },
+    {
+      "id": "colchester",
+      "url": "https://www.colchesteraps.org/pictures",
+      "role": "field_reid",
+      "status": "permission_required"
+    }
+  ],
+  "rules": [
+    "No image ingestion without verified usage rights.",
+    "Never label unknown individuals as distinct fish merely because photos differ.",
+    "Deduplicate capture events, record side and source attribution.",
+    "Remove human faces and location metadata from training crops.",
+    "Keep fish and capture groups disjoint across splits.",
+    "Do not auto-promote models."
+  ]
+}
