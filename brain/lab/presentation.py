@@ -54,6 +54,38 @@ def render():
     if cnn:
         a,b=st.columns(2);a.metric("Vision CNN TOP-1",f"{cnn['test_top1']*100:.2f}%");b.metric("Visual embedding","64D")
         st.caption("CNN trained from pixels, six held-out fish. Research candidate, not deployed.")
+    st.markdown("### NEURAL SPACE / learned visual signatures")
+    v2=read("vision-v2.json")
+    choices={"CNN v0.1":cnn,"Transfer v0.2":v2}
+    choices={k:v for k,v in choices.items() if v}
+    if choices:
+        import numpy as np
+        from sklearn.decomposition import PCA
+        name=st.radio("Neural generation",list(choices),horizontal=True,key="present_neural_generation")
+        v=choices[name]
+        samples=[p for p in v.get("embeddings",[]) if p["roi"]==zone]
+        if len(samples)>=2:
+            arr=np.asarray([p["embedding"] for p in samples])
+            projection=PCA(n_components=2)
+            xy=projection.fit_transform(arr)
+            pts=pd.DataFrame({"x":xy[:,0],"y":xy[:,1],"identity":[p["identity"] for p in samples],"session":[p["session"] for p in samples]})
+            edges=[]
+            for fid,g in pts.groupby("identity"):
+                cx,cy=g.x.mean(),g.y.mean()
+                for p in g.itertuples():
+                    edges.append({"x":p.x,"y":p.y,"cx":cx,"cy":cy,"identity":fid})
+            palette=["#58ead3","#829cdb","#ffba69","#ed8aca","#d5ed80","#f4f8ff"]
+            colors=alt.Color("identity:N",scale=alt.Scale(range=palette),title="Fish identity")
+            base=alt.Chart(pd.DataFrame(edges)).mark_rule(opacity=.38,strokeWidth=1.5).encode(x=alt.X("x:Q",axis=None),y=alt.Y("y:Q",axis=None),x2="cx:Q",y2="cy:Q",color=colors)
+            halos=alt.Chart(pts).mark_circle(size=600,opacity=.12).encode(x="x:Q",y="y:Q",color=colors)
+            dots=alt.Chart(pts).mark_circle(size=130,stroke="#e1fff6",strokeWidth=.7).encode(x="x:Q",y="y:Q",color=colors,tooltip=["identity","session"])
+            st.altair_chart((base+halos+dots).properties(height=380).configure_view(stroke=None).configure(background="#091923").configure_legend(labelColor="#b9d8e1",titleColor="#b9d8e1"),use_container_width=True)
+            st.caption(f"PCA of measured 64D embeddings / {projection.explained_variance_ratio_.sum()*100:.1f}% variance shown. Links connect each observation to its true-label centroid, not neural connections.")
+        loss=pd.DataFrame({"epoch":range(1,len(v["loss_curve"])+1),"loss":v["loss_curve"]})
+        st.altair_chart(alt.Chart(loss).mark_line(color=TEAL,point=True).encode(x="epoch:Q",y="loss:Q",tooltip=["epoch","loss"]).properties(height=180).configure(background="#091923"),use_container_width=True)
+        st.metric("Selected model / test TOP-1",f"{v['test_top1']*100:.2f}%")
+        if v2:
+            st.caption("Generations use the same exploratory test split; not independent final validation.")
     st.markdown("### 04 / IDENTITY MEMORY")
     history=pd.DataFrame(report["rows"])
     if "roi" in history: history=history[history.roi==zone]
