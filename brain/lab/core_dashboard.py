@@ -75,6 +75,31 @@ def render():
                 heat=alt.Chart(matrix).mark_rect().encode(x=alt.X("a:N",sort=nodes,title="Identita A",axis=alt.Axis(labels=False,ticks=False)),y=alt.Y("b:N",sort=nodes,title="Identita B",axis=alt.Axis(labels=False,ticks=False)),color=alt.Color("score:Q",scale=alt.Scale(scheme="viridis"),title="Overené body"),tooltip=["a:N","b:N","score:Q"]).properties(height=340)
                 st.altair_chart(heat,use_container_width=True)
                 st.caption("Meraná geometrická podobnosť medzi rôznymi referenčnými jedincami. Diagonála nie je vypočítaná.")
+                # Metric projection of measured symmetric cross-identity scores.
+                import numpy as np
+                from sklearn.manifold import MDS
+                sim=np.zeros((len(nodes),len(nodes)),dtype=float)
+                index={node:i for i,node in enumerate(nodes)}
+                for row in pairs.itertuples():
+                    i,j=index[row.a],index[row.b]
+                    sim[i,j]=sim[j,i]=row.score
+                maximum=max(1.,float(sim.max()))
+                distance=1.-sim/maximum
+                np.fill_diagonal(distance,0.)
+                pos=MDS(n_components=2,dissimilarity="precomputed",random_state=42,n_init=4).fit_transform(distance)
+                coords=pd.DataFrame({"identity":nodes,"x":pos[:,0],"y":pos[:,1]})
+                edges=[]
+                for row in pairs.nlargest(min(40,len(pairs)),"score").itertuples():
+                    if row.score<=0: continue
+                    a,b=pos[index[row.a]],pos[index[row.b]]
+                    edges.append(dict(x=a[0],y=a[1],x2=b[0],y2=b[1],score=row.score))
+                points=alt.Chart(coords).mark_circle(size=125,color=TEAL,stroke="#e1fff6",strokeWidth=.7).encode(x=alt.X("x:Q",axis=None),y=alt.Y("y:Q",axis=None),tooltip=["identity:N"])
+                if edges:
+                    links=alt.Chart(pd.DataFrame(edges)).mark_rule(color=TEAL,opacity=.35).encode(x="x:Q",y="y:Q",x2="x2:Q",y2="y2:Q",strokeWidth=alt.StrokeWidth("score:Q",scale=alt.Scale(range=[.5,4]),legend=None),tooltip=["score:Q"])
+                    points=links+points
+                st.subheader("Biometric similarity space")
+                st.altair_chart(points.properties(height=400).configure_view(stroke=None).configure(background=BG),use_container_width=True)
+                st.caption("MDS projekcia meraných skóre medzi rôznymi rybami; vzdialenosti sú aproximáciou, hrany ukazujú najvyššie nenulové skóre. Nejde o neurónové embeddingy.")
                 st.dataframe(pairs.nlargest(10,"score")[["a","b","score"]],hide_index=True)
                 st.caption("Najpodobnejšie rôzne identity — kandidáti na analýzu rizika zámeny.")
         if "unknown_score" in grow:
