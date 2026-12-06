@@ -3,6 +3,7 @@ import hashlib
 import io
 import os
 import sqlite3
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -11,9 +12,29 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 import streamlit as st
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from supina_brain import features as F
 from supina_brain.verify import inliers
 
+st.set_page_config(page_title="Šupina Brain Lab", page_icon="🐟", layout="wide")
+# Community Cloud: require a configured password before accessing any data.
+import hmac
+try:
+    password = st.secrets.get("LAB_PASSWORD", "")
+except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+    password = os.environ.get("LAB_PASSWORD", "")
+if not password:
+    st.warning("Brain Lab je uzamknutý. Nastav LAB_PASSWORD v Streamlit Secrets.")
+    st.stop()
+if not st.session_state.get("authenticated", False):
+    entered = st.text_input("Prístupové heslo", type="password")
+    if st.button("Prihlásiť"):
+        if hmac.compare_digest(entered.encode(), str(password).encode()):
+            st.session_state["authenticated"] = True
+            st.rerun()
+        else:
+            st.error("Nesprávne heslo")
+    st.stop()
 ROOT = Path(os.environ.get("LAB_DATA", "./lab-data"))
 ROOT.mkdir(parents=True, exist_ok=True)
 DB = ROOT / "lab.sqlite3"
@@ -123,8 +144,8 @@ def confirm(photo, candidates, existing=None, name=None):
             db.execute("INSERT INTO feedback(photo_id,candidate_id,score,selected_id) VALUES(?,?,?,?)",
                        (photo["id"],c["fish_id"],c["score"],fid))
 
-st.set_page_config(page_title="Šupina Brain Lab", page_icon="🐟", layout="wide")
 st.title("Šupina Brain Lab")
+st.warning("Experimentálny Cloud Lite: lokálne dáta sa môžu pri reštarte stratiť. Používaj iba testovacie fotografie a exportuj zálohy.")
 st.caption("Experimentálny identifikačný systém · skóre = geometricky overené body, nie percento istoty.")
 with connect() as db:
     n,p,u = [db.execute(s).fetchone()[0] for s in (
@@ -136,7 +157,8 @@ upload,review,export = st.tabs(["Import","Overenie identity","Export"])
 with upload:
     species = st.selectbox("Druh",["kapor","amur","jeseter","iný"])
     side = st.selectbox("Anatomický bok ryby",["left","right"],format_func=lambda x:{"left":"ľavý","right":"pravý"}[x])
-    mode = st.selectbox("Typ vstupu",["automatic","roi"],format_func=lambda x:{"automatic":"Celá ryba – automatická segmentácia","roi":"Ručne vyrezaná zóna šupín"}[x])
+    mode = "roi"
+    st.info("Cloud Lite: nahraj ručne vyrezanú zónu šupín. Automatická segmentácia je zatiaľ vypnutá.")
     head = st.selectbox("Smer hlavy na fotografii",["unknown","right","left"])
     files = st.file_uploader("Fotografie rovnakého druhu, boku a orientácie",type=["jpg","jpeg","png"],accept_multiple_files=True)
     if st.button("Spracovať import",disabled=not files):
