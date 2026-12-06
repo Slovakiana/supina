@@ -429,4 +429,6 @@ const csTexts = <String, String>{
   'Odpočíta sa od váhy': 'Odečte se od váhy',
   'Váha je len odhad': 'Váha je jen odhad',
   'Nepočíta sa do rekordov a rebríčkov.': 'Nepočítá se do rekordů a žebříčků.',
+  'Fotka úlovku: {0}': 'Fotka úlovku: {0}',
+  'Fotka ryby {0}': 'Fotka ryby {0}',
 };

@@ -285,6 +285,10 @@ abstract class SupinaRepository extends ChangeNotifier {
   @protected
   final likeCache = <String, Set<String>>{};
 
+  /// Úlovok → počet lajkov zo servera (inak počet v [likeCache]).
+  @protected
+  final likeCountCache = <String, int>{};
+
   /// Úlovok → počet komentárov.
   @protected
   final commentCountCache = <String, int>{};
@@ -310,6 +314,7 @@ abstract class SupinaRepository extends ChangeNotifier {
     fishCache.clear();
     catchCache.clear();
     likeCache.clear();
+    likeCountCache.clear();
     commentCountCache.clear();
     blockedCache.clear();
     notificationCache.clear();
@@ -320,6 +325,7 @@ abstract class SupinaRepository extends ChangeNotifier {
   void removeCatchFromCache(String catchId) {
     final c = catchCache.remove(catchId);
     likeCache.remove(catchId);
+    likeCountCache.remove(catchId);
     commentCountCache.remove(catchId);
     if (c != null && !catchCache.values.any((x) => x.fishId == c.fishId)) {
       fishCache.remove(c.fishId);
@@ -352,7 +358,8 @@ abstract class SupinaRepository extends ChangeNotifier {
 
   Fish? maybeFish(String id) => fishCache[id];
 
-  int likeCount(String catchId) => likeCache[catchId]?.length ?? 0;
+  int likeCount(String catchId) =>
+      likeCountCache[catchId] ?? likeCache[catchId]?.length ?? 0;
 
   bool isLikedByMe(String catchId) =>
       likeCache[catchId]?.contains(currentAngler?.id) ?? false;

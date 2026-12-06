@@ -219,8 +219,8 @@ class SupabaseRepository extends SupinaRepository {
           .select()
           .order('caught_at', ascending: false)
           .limit(1000),
-      _sb.from('catch_likes').select('catch_id, user_id'),
-      _sb.from('catch_comments').select('catch_id'),
+      _sb.from('catch_like_counts').select(),
+      _sb.from('catch_comment_counts').select(),
       _sb.from('blocks').select('blocked_id'),
       _sb
           .from('notifications')
@@ -228,6 +228,11 @@ class SupabaseRepository extends SupinaRepository {
           .order('created_at', ascending: false)
           .limit(100),
       _sb.from('catch_journal').select('catch_id, shared, data'),
+      // Len vlastné lajky (srdiečko); ostatné stačí spočítať.
+      _sb
+          .from('catch_likes')
+          .select('catch_id')
+          .eq('user_id', _sb.auth.currentUser?.id ?? ''),
     ]).timeout(const Duration(seconds: 20));
     return [for (final r in results) r.cast<Map<String, dynamic>>()];
   }
@@ -273,13 +278,16 @@ class SupabaseRepository extends SupinaRepository {
       catchCache[c.id] = c;
     });
     _each(results, 4, (r) {
-      likeCache
-          .putIfAbsent(r['catch_id'] as String, () => <String>{})
-          .add(r['user_id'] as String);
+      likeCountCache[r['catch_id'] as String] = (r['likes'] as num).toInt();
     });
     _each(results, 5, (r) {
-      final id = r['catch_id'] as String;
-      commentCountCache[id] = commentCount(id) + 1;
+      commentCountCache[r['catch_id'] as String] = (r['comments'] as num)
+          .toInt();
+    });
+    final uid = _sb.auth.currentUser?.id;
+    _each(results, 9, (r) {
+      if (uid == null) return;
+      likeCache.putIfAbsent(r['catch_id'] as String, () => <String>{}).add(uid);
     });
     _each(results, 6, (r) => blockedCache.add(r['blocked_id'] as String));
     _each(results, 7, (r) {
@@ -455,30 +463,30 @@ class SupabaseRepository extends SupinaRepository {
   @override
   Future<void> toggleLike(String catchId) async {
     final likes = likeCache.putIfAbsent(catchId, () => <String>{});
-    if (likes.contains(_uid)) {
-      likes.remove(_uid);
+    final before = likeCount(catchId);
+    final liked = likes.contains(_uid);
+    void set(bool on) {
+      on ? likes.add(_uid) : likes.remove(_uid);
+      likeCountCache[catchId] = on == liked
+          ? before
+          : (before + (on ? 1 : -1)).clamp(0, 1 << 30);
       notifyListeners();
-      try {
+    }
+
+    set(!liked);
+    try {
+      if (liked) {
         await _sb
             .from('catch_likes')
             .delete()
             .eq('catch_id', catchId)
             .eq('user_id', _uid);
-      } catch (_) {
-        likes.add(_uid);
-        notifyListeners();
-        rethrow;
-      }
-    } else {
-      likes.add(_uid);
-      notifyListeners();
-      try {
+      } else {
         await _sb.from('catch_likes').insert({'catch_id': catchId});
-      } catch (_) {
-        likes.remove(_uid);
-        notifyListeners();
-        rethrow;
       }
+    } catch (_) {
+      set(liked); // vrátiť späť
+      rethrow;
     }
   }
 

@@ -547,4 +547,23 @@ void main() {
     expect(find.text('Prvé kroky'), findsOneWidget);
     expect(find.text('Pridať prvý úlovok'), findsOneWidget);
   });
+
+  testWidgets('veľké písmo (200 %): hlavné obrazovky bez pretečenia', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final repo = MockRepository();
+    await repo.signIn(email: 'peter@example.com', password: 'x');
+    await tester.pumpWidget(SupinaApp(repo: repo));
+    await tester.pumpAndSettle();
+    for (final tab in ['Sezóna', 'Revíry', 'Profil', 'Úlovky']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: tab);
+    }
+  });
 }

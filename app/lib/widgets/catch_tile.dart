@@ -18,18 +18,28 @@ String measures(Catch c) => [
 /// Obrázok zo siete (URL) alebo zo súboru v telefóne.
 /// Fotka úlovku. [cacheWidth] = šírka v pixeloch, na ktorú sa fotka
 /// dekóduje: náhľad nemusí držať v pamäti celú 2400 px fotku.
-Widget photoImage(String path, {BoxFit fit = BoxFit.cover, int? cacheWidth}) =>
-    path.startsWith('http')
+Widget photoImage(
+  String path, {
+  BoxFit fit = BoxFit.cover,
+  int? cacheWidth,
+  String? semanticLabel,
+}) => path.startsWith('http')
     ? Image.network(
         path,
         fit: fit,
         cacheWidth: cacheWidth,
+        semanticLabel: semanticLabel,
         errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
         loadingBuilder: (_, child, progress) => progress == null
             ? child
             : const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       )
-    : Image.file(File(path), fit: fit, cacheWidth: cacheWidth);
+    : Image.file(
+        File(path),
+        fit: fit,
+        cacheWidth: cacheWidth,
+        semanticLabel: semanticLabel,
+      );
 
 /// Šírka v pixeloch pre náhľad danej logickej šírky.
 int thumbWidth(BuildContext context, double logical) =>

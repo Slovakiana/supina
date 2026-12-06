@@ -118,6 +118,7 @@ class _FeedCardState extends State<FeedCard>
                       tag: 'photo-${c.id}',
                       child: photoImage(
                         c.photoPath!,
+                        semanticLabel: trf('Fotka úlovku: {0}', [fish.name]),
                         cacheWidth: thumbWidth(
                           context,
                           MediaQuery.sizeOf(context).width,

@@ -132,6 +132,7 @@ class FishScreen extends StatelessWidget {
                       children: [
                         photoImage(
                           cover,
+                          semanticLabel: trf('Fotka ryby {0}', [fish.name]),
                           cacheWidth: thumbWidth(
                             context,
                             MediaQuery.sizeOf(context).width,
