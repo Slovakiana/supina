@@ -226,7 +226,10 @@ with connect() as db:
         "SELECT count(*) FROM photos WHERE fish_id IS NULL")]
 a,b,c = st.columns(3)
 a.metric("Jedince",n); b.metric("Fotografie",p); c.metric("Na overenie",u)
-core,upload,review,analytics,research_tab,export = st.tabs(["00 · AI CORE","01 · Import","02 · Identity scan","03 · Learning analytics","04 · Research","05 · Export"])
+core,live,upload,review,analytics,research_tab,export = st.tabs(["00 · AI CORE","01 · LIVE THINKING","02 · Import","03 · Identity scan","04 · Learning analytics","05 · Research","06 · Export"])
+with live:
+    import live_scan
+    live_scan.render(fingerprint_gray,match_view)
 with core:
     presentation.render()
     with st.expander("Deep research telemetry"):
