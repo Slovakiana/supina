@@ -9,11 +9,17 @@ import streamlit as st
 from supina_brain import features as F
 from supina_brain.model_registry import load_metric,pair_score
 
-def prepare(raw):
+def prepare(raw, box=None, mirror=False):
     if len(raw)>10*1024*1024: raise ValueError("Maximum 10 MiB per photo.")
     with Image.open(io.BytesIO(raw)) as im:
         if im.width*im.height>16_000_000 or min(im.size)<64: raise ValueError("Use a detailed crop between 64 px and 16 MP.")
         im=ImageOps.exif_transpose(im).convert("L")
+        if box is not None:
+            w,h=im.size
+            x0,y0,x1,y1=box
+            im=im.crop((round(w*x0/100),round(h*y0/100),round(w*x1/100),round(h*y1/100)))
+        if min(im.size)<64: raise ValueError("Selected crop is too small; use a larger area.")
+        if mirror: im=ImageOps.mirror(im)
         if max(im.size)/min(im.size)>4: raise ValueError("Use a crop with aspect ratio no greater than 4:1.")
         im.thumbnail((1800,1800))
         gray=F.prepare(np.asarray(im),frame=False)[0]
@@ -25,7 +31,26 @@ def render(fingerprint_gray,match_view):
     a,b=st.columns(2)
     left=a.file_uploader("Reference crop",type=["jpg","jpeg","png"],key="live_reference")
     right=b.file_uploader("Query crop",type=["jpg","jpeg","png"],key="live_query")
-    signature=tuple(hashlib.sha256(f.getvalue()).hexdigest() if f else None for f in (left,right))
+    field=st.checkbox("Full catch photos / assisted region selection",key="field_mode")
+    boxes=[None,None]; mirrors=[False,False]
+    if field:
+        st.caption("Select one fish per image. Keep the same anatomical side and region; exclude hands, background, text and fins.")
+        for i,file in enumerate((left,right)):
+            if not file: continue
+            with Image.open(io.BytesIO(file.getvalue())) as src:
+                if src.width*src.height>16_000_000: continue
+                preview=ImageOps.exif_transpose(src).convert("RGB")
+                preview.thumbnail((700,700))
+            x0,x1=st.slider(f"Photo {i+1} / horizontal region (%)",0,100,(20,80),key=f"field_x_{i}")
+            y0,y1=st.slider(f"Photo {i+1} / vertical region (%)",0,100,(35,70),key=f"field_y_{i}")
+            boxes[i]=(x0,y0,x1,y1)
+            mirrors[i]=st.checkbox(f"Photo {i+1} / reverse image orientation",key=f"field_flip_{i}")
+            from PIL import ImageDraw
+            draw=ImageDraw.Draw(preview)
+            w,h=preview.size
+            draw.rectangle((w*x0/100,h*y0/100,w*x1/100,h*y1/100),outline="#58ead3",width=3)
+            st.image(preview,caption="Selected region; manual guidance, not automatic segmentation.")
+    signature=(tuple(hashlib.sha256(f.getvalue()).hexdigest() if f else None for f in (left,right)),tuple(boxes),tuple(mirrors))
     if st.session_state.get("live_scan_signature")!=signature:
         st.session_state.pop("live_scan_result",None)
     if st.button("Run biometric scan",disabled=not(left and right),key="live_run"):
@@ -33,7 +58,7 @@ def render(fingerprint_gray,match_view):
         try:
             t=time.perf_counter()
             with st.spinner("Extracting local features and checking geometric correspondence"):
-                g,fa=prepare(left.getvalue()); h,fb=prepare(right.getvalue())
+                g,fa=prepare(left.getvalue(),boxes[0],mirrors[0]); h,fb=prepare(right.getvalue(),boxes[1],mirrors[1])
                 if min(len(fa),len(fb))<8: raise ValueError("Insufficient local features. Try sharper scale crops.")
                 x,y=fingerprint_gray(g,fa),fingerprint_gray(h,fb)
                 image,count=match_view(x,y,fa,fb)
