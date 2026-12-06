@@ -1,5 +1,6 @@
 """Private, bounded, in-session live comparison of two manually aligned scale ROIs."""
-import io,time
+import io,time,hashlib
+from social_card import card
 from pathlib import Path
 import cv2
 import numpy as np
@@ -24,6 +25,9 @@ def render(fingerprint_gray,match_view):
     a,b=st.columns(2)
     left=a.file_uploader("Reference crop",type=["jpg","jpeg","png"],key="live_reference")
     right=b.file_uploader("Query crop",type=["jpg","jpeg","png"],key="live_query")
+    signature=tuple(hashlib.sha256(f.getvalue()).hexdigest() if f else None for f in (left,right))
+    if st.session_state.get("live_scan_signature")!=signature:
+        st.session_state.pop("live_scan_result",None)
     if st.button("Run biometric scan",disabled=not(left and right),key="live_run"):
         st.session_state.pop("live_scan_result",None)
         try:
@@ -37,6 +41,7 @@ def render(fingerprint_gray,match_view):
                 neural=None
                 if modelpath.exists():
                     neural=pair_score(fa.des,fb.des,load_metric(modelpath))
+                st.session_state["live_scan_signature"]=signature
                 st.session_state["live_scan_result"]=(x,y,image,len(fa),len(fb),count,neural,(time.perf_counter()-t)*1000)
         except Exception as e:
             st.error(str(e))
@@ -51,5 +56,8 @@ def render(fingerprint_gray,match_view):
             st.metric("Research MLP pair score",f"{neural:.4f}")
             st.caption("Neural score is not a calibrated probability. It does not override geometry.")
         st.warning("Manual review required. Pair comparison is not a gallery identification; no validated field-photo threshold.")
+        if st.checkbox("Include these private crops in a shareable image",key="live_share_consent"):
+            poster=card(Image.fromarray(image),count,"Live scale comparison","Manual review required / research pair scan",neural)
+            st.download_button("Download private scan card",poster,"supina-live-scan.png","image/png",key="live_poster")
         if st.button("Clear scan",key="live_clear"):
             st.session_state.pop("live_scan_result",None);st.rerun()
