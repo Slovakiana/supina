@@ -107,6 +107,19 @@ def render():
         if hybrid["alpha"]==0:
             st.info("Geometry retained: the validation procedure selected zero neural contribution. No hybrid improvement demonstrated.")
     st.markdown("### 06 / MODEL CONTROL")
+    v2=read("vision-v2.json")
+    if v2:
+        st.metric("Vision transfer v0.2 / TOP-1",f"{v2['test_top1']*100:.2f}%",delta=f"{(v2['test_top1']-cnn['test_top1'])*100:.2f} pp" if cnn else None)
+        st.caption("Frozen ResNet18 + learned projection. Exploratory comparison on reused test identities.")
+    st.markdown("#### System readiness")
+    st.table(pd.DataFrame([
+        {"Subsystem":"Research compute","State":"Published evidence"},
+        {"Subsystem":"Neural weights","State":"Research candidates"},
+        {"Subsystem":"Persistent memory","State":"Staging integration / not connected here"},
+        {"Subsystem":"Mobile API","State":"Deployment required"},
+        {"Subsystem":"Automatic model promotion","State":"Disabled"}
+    ]))
+    st.caption("Configuration status, not live infrastructure monitoring. No private memory is queried in public mode.")
     st.table(pd.DataFrame([{"Engine":"Geometry / RootSIFT","Role":"Research reference"},{"Engine":"Neural metric MLP","Role":"Trained candidate" if mlp else "Awaiting report"},{"Engine":"Vision CNN","Role":"Trained candidate" if cnn else "Awaiting report"},{"Engine":"Hybrid","Role":"Evaluated / research only" if hybrid else "Awaiting validation"}]))
     st.caption("No candidate has been promoted to production. Field-photo validation is required.")
     st.markdown("[Public dataset · CC BY 4.0](https://zenodo.org/records/7654255) · [Compute logs](https://github.com/Slovakiana/supina/actions)")
