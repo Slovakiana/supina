@@ -1,0 +1,22 @@
+{
+  "run_id": "47691427003",
+  "model": "geometry-mlp-hybrid-v0",
+  "status": "research_candidate",
+  "validation_identities": 6,
+  "test_identities": 6,
+  "test_queries": 36,
+  "alpha": 0.0,
+  "threshold": 15,
+  "baseline_threshold": 15,
+  "baseline": {
+    "top1": 0.9722222222222222,
+    "known_accept": 0.8888888888888888,
+    "simulated_unknown_accept": 0.027777777777777776
+  },
+  "hybrid": {
+    "top1": 0.9722222222222222,
+    "known_accept": 0.8888888888888888,
+    "simulated_unknown_accept": 0.027777777777777776
+  },
+  "note": "Same identity split as MLP; fixed first-session gallery; simulated unknown by excluding own identity. Not field-photo validation."
+}
