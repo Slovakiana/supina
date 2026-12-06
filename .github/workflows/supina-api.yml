@@ -1,0 +1,27 @@
+name: Supina API contract
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths:
+      - '.github/workflows/supina-api.yml'
+      - 'brain/service/**'
+      - 'brain/supina_brain/**'
+      - 'brain/requirements.txt'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  offline-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: brain
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt fastapi httpx python-multipart
+      - run: python -m compileall -q service supina_brain lab
+      - run: python -m unittest service.test_contract -v
