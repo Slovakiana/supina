@@ -1,0 +1,41 @@
+name: Supina external image discovery
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths:
+      - '.github/workflows/supina-external-discovery.yml'
+      - 'brain/memory/discover_commons.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: supina-external-discovery
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python brain/memory/discover_commons.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: external-candidate-manifest
+          path: brain/lab/results/external-discovery.json
+          retention-days: 30
+      - name: Publish attribution manifest only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add brain/lab/results/external-discovery.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish external candidate metadata [skip ci]"
+          git fetch origin brain-lab-v1
+          git rebase origin/brain-lab-v1
+          git push origin HEAD:brain-lab-v1
