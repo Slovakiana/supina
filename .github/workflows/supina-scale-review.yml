@@ -1,0 +1,33 @@
+name: Supina scale proposal review
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-scale-review.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: melops-selected-crops
+          run-id: 47696074725
+          github-token: ${{ github.token }}
+          path: melops-crops
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r brain/requirements.txt Pillow
+      - run: PYTHONPATH=brain python brain/lab/review_scale_proposals.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scale-review
+          path: scale-review/
+          retention-days: 30
