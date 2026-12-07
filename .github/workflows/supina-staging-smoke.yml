@@ -1,0 +1,47 @@
+name: Supina staging container smoke
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-staging-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t supina-staging:ci brain
+      - name: Start isolated staging service
+        run: |
+          docker run -d --name brain-smoke --memory=4g --cpus=2 --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:8080:8080 -e SUPABASE_URL=https://example.invalid -e SUPABASE_KEY=offline-test -e BRAIN_WARMUP=1 -e HF_HUB_OFFLINE=1 -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 supina-staging:ci
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/ready > readiness.json; then exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' brain-smoke)" != true ]; then docker logs brain-smoke; exit 1; fi
+            sleep 2
+          done
+          exit 1
+      - name: Verify HTTP contract
+        run: |
+          curl -fsS http://127.0.0.1:8080/health > health.json
+          curl -fsS http://127.0.0.1:8080/v2/capabilities > capabilities.json
+          python -c "import json; assert json.load(open('readiness.json'))['ready']; assert not json.load(open('capabilities.json'))['automatic_identity_write']"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/enroll -H 'Content-Type: application/json' -d '{"catch_id":"test"}')" = 401
+          docker stats --no-stream brain-smoke > resources.txt
+      - name: Capture diagnostics
+        if: always()
+        run: docker logs brain-smoke > container.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-smoke
+          path: |
+            readiness.json
+            health.json
+            capabilities.json
+            resources.txt
+            container.log
+          retention-days: 14
+      - if: always()
+        run: docker rm -f brain-smoke || true
