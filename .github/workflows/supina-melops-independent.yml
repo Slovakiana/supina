@@ -1,0 +1,30 @@
+name: Supina independent Melops cohort
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-melops-independent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install Pillow
+      - run: python brain/memory/select_melops.py --offset 100 --limit 80 --output independent-selection.json
+      - run: python brain/memory/import_melops.py --selection independent-selection.json --output independent-crops --report independent-import.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: melops-independent-cohort
+          path: |
+            independent-selection.json
+            independent-import.json
+            independent-crops/
+          retention-days: 7
