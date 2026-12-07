@@ -31,3 +31,4 @@ jobs:
           name: scale-review
           path: scale-review/
           retention-days: 30
+      - run: test -s scale-review/reviews-template.json
