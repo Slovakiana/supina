@@ -1219,8 +1219,8 @@ class _MatchScreenState extends State<MatchScreen> {
                 child: SingleChildScrollView(
                   child: EmptyState(
                     icon: Icons.emoji_events,
-                    title: tr('Túto rybu tu ešte nikto nechytil'),
-                    message: result.isDemo || matches.isEmpty
+                    title: result.isDemo ? tr('Túto rybu tu ešte nikto nechytil') : tr('Nová ryba?'),
+                    message: !result.isDemo ? (result.problem ?? tr('Porovnaj vzor šupín na fotkách a rozhodni sám.')) : matches.isEmpty
                         ? tr(
                             'V tomto revíri sme podobnú rybu nenašli. '
                             'Si prvý, môžeš ju pomenovať!',
@@ -1346,7 +1346,7 @@ class _CompareCard extends StatelessWidget {
     final pct = (match.score * 100).round();
     final manual = match.points == null && match.score == 0;
     final detail = switch (match.points) {
-      final p? => trf('istota {0} % · {1} bodov šupín', [pct, p]),
+      final p? => '$p ${tr('bodov šupín')}',
       null when manual => tr('vyber ručne'),
       null => trf('podobnosť {0} %', [pct]),
     };
@@ -1398,7 +1398,7 @@ class _CompareCard extends StatelessWidget {
                         trf('Chytená {0}× · {1}', [catches.length, detail]),
                         style: theme.textTheme.bodySmall,
                       ),
-                      if (!manual) ...[
+                      if (!manual && match.points == null) ...[
                         const SizedBox(height: 6),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(4),
