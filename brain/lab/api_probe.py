@@ -11,7 +11,7 @@ def reply(data,status=200):
     return JSONResponse(data,status_code=status,headers={"Cache-Control":"no-store"})
 
 async def health(request):
-    return reply({"ok":True,"service":"supina-streamlit-probe","identification_enabled":False,"revision":"cloud-diagnostics-v1"})
+    return reply({"ok":True,"service":"supina-streamlit-probe","identification_enabled":False,"revision":"cloud-diagnostics-v2"})
 
 async def capabilities(request):
     return reply({"api_version":2,"identification_enabled":False,"automatic_identity_write":False,"diagnostic":"synthetic_geometry_only","requires_auth_for_future_identification":True})
@@ -22,9 +22,21 @@ async def diagnostic(request):
     result=await run_in_threadpool(self_test)
     return reply(result,503 if result["status"]=="busy" else 200 if result["status"]=="ok" else 500)
 
+async def image_diagnostic(request):
+    from cloud_diagnostics import image_test,fixture_bytes
+    expected=len(fixture_bytes())
+    raw=bytearray()
+    async for chunk in request.stream():
+        if len(raw)+len(chunk)>expected:return reply({"status":"fixture_too_large"},413)
+        raw.extend(chunk)
+    result=await run_in_threadpool(image_test,bytes(raw))
+    status={"ok":200,"busy":503,"fixture_required":400,"failed":500}[result["status"]]
+    return reply(result,status)
+
 app=st.App(str(Path(__file__).with_name("app.py")),routes=[
     Route("/api/health",health,methods=["GET"]),
     Route("/healthz-supina",health,methods=["GET"]),
     Route("/api/capabilities",capabilities,methods=["GET"]),
     Route("/api/diagnostic",diagnostic,methods=["POST"]),
+    Route("/api/diagnostic/image",image_diagnostic,methods=["POST"]),
 ])
