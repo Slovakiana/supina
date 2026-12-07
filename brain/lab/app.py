@@ -2,5 +2,5 @@
 import streamlit as st
 from brain_console import render
 
-st.set_page_config(page_title="Šupina Brain Console",page_icon=">_",layout="wide")
+st.set_page_config(page_title="Šupina Brain Console",page_icon="🧠",layout="wide")
 render()
