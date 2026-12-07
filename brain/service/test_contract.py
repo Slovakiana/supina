@@ -115,3 +115,11 @@ class V2Tests(unittest.TestCase):
     def test_enroll_backend_500(self,get,token):
         get.return_value.status_code=500
         self.assertEqual(self.client.post("/enroll",json={"catch_id":"test"}).status_code,503)
+
+    @patch.object(svc,"identify")
+    def test_partial_gallery(self,identify):
+        identify.return_value=svc.IdentifyResult(is_new=True,candidates=[],model="test",gallery=1,gallery_requested=2,gallery_complete=False,took_ms=12)
+        r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"test","image/jpeg")}).json()
+        self.assertEqual(r["status"],"incomplete_gallery")
+        self.assertFalse(r["gallery_complete"])
+        self.assertEqual(r["gallery_requested"],2)
