@@ -123,3 +123,20 @@ class V2Tests(unittest.TestCase):
         self.assertEqual(r["status"],"incomplete_gallery")
         self.assertFalse(r["gallery_complete"])
         self.assertEqual(r["gallery_requested"],2)
+
+    def test_inference_busy(self):
+        lock=MagicMock()
+        lock.acquire.return_value=False
+        with patch.object(svc,"_lock",lock):
+            with self.assertRaises(svc.HTTPException) as ctx:
+                with svc._inference_slot():pass
+            self.assertEqual(ctx.exception.status_code,503)
+            self.assertEqual(ctx.exception.headers["Retry-After"],"5")
+            lock.release.assert_not_called()
+    def test_inference_releases_on_error(self):
+        lock=MagicMock()
+        lock.acquire.return_value=True
+        with patch.object(svc,"_lock",lock):
+            with self.assertRaises(ValueError):
+                with svc._inference_slot():raise ValueError("failure")
+            lock.release.assert_called_once()
