@@ -93,6 +93,7 @@ class IdentifyResult(BaseModel):
     gallery: int
     took_ms: int
     gallery_requested: int = 0
+    gallery_unusable: int = 0  # fotky galérie, na ktorých sa ryba nedá nájsť
     gallery_complete: bool = True
 
 
@@ -213,10 +214,35 @@ def _prints_for(row: dict, token: str) -> F.Features | None:
     return _gallery_entry(row, token, neural=False)[0]
 
 
+# Stav fotky galérie: OK = porovnateľná; UNUSABLE = stiahnutá, ale ryba sa na nej
+# nedá nájsť (výsledok sa pamätá, kým sa nezmení model alebo fotka);
+# UNAVAILABLE = nepodarilo sa ju získať (sieť, zmazaná) – hľadanie je neúplné.
+OK, UNUSABLE, UNAVAILABLE = "ok", "unusable", "unavailable"
+
+
+def _unusable_file(catch_id: str, photo_path: str, side: str) -> Path:
+    cf = _cache_file(catch_id, photo_path, side)
+    return cf.with_name(f"{cf.stem}.unusable")
+
+
+def _mark_unusable(path: Path, reason: str) -> None:
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        path.write_text(reason[:200], encoding="utf-8")
+    except OSError:
+        log.warning("Cannot record unusable gallery photo")
+
+
 def _gallery_entry(row: dict, token: str, neural: bool) -> tuple[F.Features | None, dict]:
-    """Odtlačok a neurónové vektory fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
+    f, emb, _ = _gallery_entry_status(row, token, neural)
+    return f, emb
+
+
+def _gallery_entry_status(row: dict, token: str, neural: bool) -> tuple[F.Features | None, dict, str]:
+    """Odtlačok, neurónové vektory a stav fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
     cf = _cache_file(row["id"], row["photo_path"], row["side"])
     ef = _emb_file(row["id"], row["photo_path"], row["side"])
+    uf = _unusable_file(row["id"], row["photo_path"], row["side"])
     # Galéria sú úlovky, ktoré rybárovi ukázala databáza (RLS na catches,
     # súkromné úlovky iných tam nie sú). Fotky v buckete sú verejné, ale
     # Storage dovolí cez /authenticated čítať iba vlastné súbory, takže by
@@ -227,7 +253,9 @@ def _gallery_entry(row: dict, token: str, neural: bool) -> tuple[F.Features | No
     try:
         with httpx.stream("GET", url, headers=_headers(token), timeout=30) as r:
             if r.status_code != 200:
-                return None, {}
+                return None, {}, UNAVAILABLE
+            if uf.exists():
+                return None, {}, UNUSABLE
             cached = None
             if cf.exists():
                 try:
@@ -238,18 +266,21 @@ def _gallery_entry(row: dict, token: str, neural: bool) -> tuple[F.Features | No
                     log.warning("Invalid cached fingerprint; recomputing")
             emb = _load_emb(ef) if neural else {}
             if cached is not None and emb is not None:
-                return cached, emb
+                return cached, emb, OK
             data = bytearray()
             for block in r.iter_bytes():
                 data.extend(block)
                 if len(data) > MAX_UPLOAD:
-                    return None, {}
+                    _mark_unusable(uf, "too large")
+                    return None, {}, UNUSABLE
     except httpx.RequestError:
-        return None, {}
+        return None, {}, UNAVAILABLE
     try:
         img=_decode_photo(data)
-    except HTTPException:
-        return None, {}
+    except HTTPException as e:
+        _mark_unusable(uf, f"invalid photo: {e.detail}")
+        return None, {}, UNUSABLE
+    from supina_brain import segment
     emb = {}
     try:
         prints, cut = _analyze(img, row["side"] == "right")
@@ -257,14 +288,18 @@ def _gallery_entry(row: dict, token: str, neural: bool) -> tuple[F.Features | No
         if neural:
             emb = N.embed(cut.image, cut.mask)
             _save_npz(ef, **emb)
-    except Exception as e:  # noqa: BLE001 – fotka bez ryby a pod.
-        log.warning("galéria %s: %s", row["id"], e)
-        f = F.Features(np.zeros((0, 2), np.float32),
-                       np.zeros((0, 128), np.float32))
+    except segment.NoFish as e:
+        log.warning("galéria %s: %s (zapamätané, nepoužiteľná)", row["id"], e)
+        _mark_unusable(uf, f"no fish: {e}")
+        return None, {}, UNUSABLE
+    except Exception as e:  # noqa: BLE001 – neočakávaná chyba, skúsi sa znova
+        log.warning("galéria %s: %r", row["id"], e)
+        return None, {}, UNAVAILABLE
     if len(f)<8:
-        return None, emb
+        _mark_unusable(uf, f"insufficient detail: {len(f)} points")
+        return None, emb, UNUSABLE
     _save_npz(cf, xy=f.xy, des=f.des)
-    return f, emb
+    return f, emb, OK
 
 
 @app.get("/health")
@@ -306,8 +341,10 @@ def identify(
         brain = Brain(threshold=THRESHOLD, slope=SLOPE)
         catch_of: dict[str, str] = {}
         neural_best: dict[str, tuple[float, str]] = {}
+        unusable = 0
         for row in rows:
-            f, emb = _gallery_entry(row, token, neural=bool(q_emb))
+            f, emb, state = _gallery_entry_status(row, token, neural=bool(q_emb))
+            unusable += state == UNUSABLE
             if f is not None:
                 brain.records.append(Record(row["fish_id"], row["id"], f))
             s = N.similarity(q_emb, emb) if q_emb else None
@@ -340,7 +377,8 @@ def identify(
         gallery=len(brain.records),
         took_ms=int((time.time() - t0) * 1000),
         gallery_requested=len(rows),
-        gallery_complete=len(brain.records)==len(rows),
+        gallery_unusable=unusable,
+        gallery_complete=len(brain.records)+unusable>=len(rows),
     )
 
 
@@ -437,6 +475,7 @@ def identify_v2(photo:UploadFile=File(...),water_id:UUID=Form(...),
                 for c in result.candidates]
     return {"api_version":2,"model":result.model,"status":"incomplete_gallery" if not result.gallery_complete else "manual_review" if candidates else "insufficient_evidence",
             "candidates":candidates,"gallery":result.gallery,"gallery_requested":result.gallery_requested,
+            "gallery_unusable":result.gallery_unusable,
             "gallery_complete":result.gallery_complete,"took_ms":result.took_ms,
             "automatic_identity_write":False,"calibrated_probability":False}
 

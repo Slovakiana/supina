@@ -66,7 +66,7 @@ class FusionTests(unittest.TestCase):
             o /= np.linalg.norm(o)
             v = (s * q["ROI1"] + np.sqrt(1 - s * s) * o).astype(np.float32)
             feats = F.Features(np.zeros((20, 2), np.float32), np.zeros((20, 128), np.float32))
-            return feats, {"ROI1": v}
+            return feats, {"ROI1": v}, svc.OK
 
         dec = Decision([GeoCandidate(fid, sc, f"c{list(neural_sims).index(fid)}", .5) for fid, sc in geo], not geo)
         feats = F.Features(np.zeros((20, 2), np.float32), np.zeros((20, 128), np.float32))
@@ -74,7 +74,7 @@ class FusionTests(unittest.TestCase):
              patch.object(svc, "_decode_photo", return_value=np.zeros((10, 10, 3), np.uint8)), \
              patch.object(svc, "_gallery", return_value=rows), \
              patch.object(svc, "_analyze", return_value=([feats], FakeCut())), \
-             patch.object(svc, "_gallery_entry", side_effect=entry), \
+             patch.object(svc, "_gallery_entry_status", side_effect=entry), \
              patch.object(N, "status", return_value={"enabled": True}), \
              patch.object(N, "embed", return_value=q), \
              patch.object(svc.Brain, "identify", return_value=dec):
@@ -103,6 +103,73 @@ class FusionTests(unittest.TestCase):
     def test_weak_neural_alone_insufficient(self):
         body = self.run_identify([], {"A": .3})
         self.assertEqual(body["status"], "insufficient_evidence")
+
+
+class UnusableGalleryTests(unittest.TestCase):
+    """A gallery photo without a detectable fish is remembered and does not block search."""
+
+    class Resp:
+        status_code = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def iter_bytes(self):
+            import io
+            from PIL import Image
+            b = io.BytesIO(); Image.new("RGB", (32, 32)).save(b, format="JPEG")
+            yield b.getvalue()
+
+    def test_no_fish_remembered(self):
+        import tempfile
+        from pathlib import Path
+        from supina_brain import segment
+        row = {"id": "c1", "fish_id": "A", "photo_path": "u/x.jpg", "side": "left"}
+        calls = []
+        def nofish(img, head_right):
+            calls.append(1); raise segment.NoFish("Na fotke som nenašiel rybu.")
+        with tempfile.TemporaryDirectory() as d, patch.object(svc, "CACHE", Path(d)), \
+             patch.object(svc.httpx, "stream", lambda *a, **k: self.Resp()), \
+             patch.object(svc, "_analyze", side_effect=nofish):
+            self.assertEqual(svc._gallery_entry_status(row, "t", False)[2], svc.UNUSABLE)
+            self.assertEqual(svc._gallery_entry_status(row, "t", False)[2], svc.UNUSABLE)
+        self.assertEqual(len(calls), 1)  # second call answered from the marker
+
+    def test_transient_error_not_remembered(self):
+        import tempfile
+        from pathlib import Path
+        row = {"id": "c1", "fish_id": "A", "photo_path": "u/x.jpg", "side": "left"}
+        with tempfile.TemporaryDirectory() as d, patch.object(svc, "CACHE", Path(d)), \
+             patch.object(svc.httpx, "stream", lambda *a, **k: self.Resp()), \
+             patch.object(svc, "_analyze", side_effect=RuntimeError("CUDA OOM")):
+            self.assertEqual(svc._gallery_entry_status(row, "t", False)[2], svc.UNAVAILABLE)
+            self.assertFalse(list(Path(d).glob("*.unusable")))
+
+    def test_unusable_counts_as_searched(self):
+        rows = [{"id": "c1", "fish_id": "A", "photo_path": "a.jpg", "side": "left"},
+                {"id": "c2", "fish_id": "B", "photo_path": "b.jpg", "side": "left"},
+                {"id": "c3", "fish_id": "C", "photo_path": "c.jpg", "side": "left"}]
+        feats = F.Features(np.zeros((20, 2), np.float32), np.zeros((20, 128), np.float32))
+        states = {"c1": (feats, {}, svc.OK), "c2": (None, {}, svc.UNUSABLE), "c3": (None, {}, svc.UNAVAILABLE)}
+
+        def post(rows_):
+            with patch.object(svc, "_token", return_value="t"), \
+                 patch.object(svc, "_decode_photo", return_value=np.zeros((10, 10, 3), np.uint8)), \
+                 patch.object(svc, "_gallery", return_value=rows_), \
+                 patch.object(svc, "_analyze", return_value=([feats], FakeCut())), \
+                 patch.object(svc, "_gallery_entry_status", side_effect=lambda r, t, neural: states[r["id"]]), \
+                 patch.object(N, "status", return_value={"enabled": False}), \
+                 patch.object(svc.Brain, "identify", return_value=Decision([GeoCandidate("A", 30, "c1", .5)], False)):
+                return TestClient(svc.app).post(
+                    "/v2/identify",
+                    data={"water_id": "12345678-1234-1234-1234-123456789abc", "species": "Kapor lysec", "side": "left"},
+                    files={"photo": ("a.jpg", b"x", "image/jpeg")}, headers={"Authorization": "Bearer t"}).json()
+
+        body = post(rows[:2])
+        self.assertTrue(body["gallery_complete"])
+        self.assertEqual(body["gallery_unusable"], 1)
+        self.assertEqual(body["status"], "manual_review")
+        body = post(rows)  # a photo that could not be fetched still makes the search incomplete
+        self.assertFalse(body["gallery_complete"])
+        self.assertEqual(body["status"], "incomplete_gallery")
 
 
 if __name__ == "__main__":
