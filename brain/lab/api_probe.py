@@ -52,6 +52,7 @@ app=st.App(str(Path(__file__).with_name("app.py")),routes=[
     Route("/api/health",health,methods=["GET"]),
     Route("/healthz-supina",health,methods=["GET"]),
     Route("/api/capabilities",capabilities,methods=["GET"]),
+    Route("/api/v2/capabilities",capabilities,methods=["GET"]),
     Route("/api/diagnostic",diagnostic,methods=["POST"]),
     Route("/api/diagnostic/image",image_diagnostic,methods=["POST"]),
     Route("/api/diagnostic/auth-header",auth_probe,methods=["POST"]),
