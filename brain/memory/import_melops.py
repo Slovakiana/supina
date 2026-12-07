@@ -30,8 +30,10 @@ class RemoteZip(io.RawIOBase):
         if len(data)!=n:raise RuntimeError("Incomplete range")
         self.used+=n;self.pos+=n;return data
 def main():
-    selection=json.loads(Path("brain/lab/results/melops-selection.json").read_text())
-    out=Path("melops-crops");out.mkdir(exist_ok=True)
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument("--selection",default="brain/lab/results/melops-selection.json");p.add_argument("--output",default="melops-crops");p.add_argument("--report",default="brain/lab/results/melops-import.json");args=p.parse_args()
+    selection=json.loads(Path(args.selection).read_text())
+    out=Path(args.output);out.mkdir(exist_ok=True)
     records=[];seen=set()
     remote=RemoteZip(URL)
     with zipfile.ZipFile(remote) as z:
@@ -54,7 +56,7 @@ def main():
             seen.add(sha);records.append({**row,"file":sha+".jpg","sha256":sha,"original_sha256":sha,"crop_sha256":hashlib.sha256((out/(sha+".jpg")).read_bytes()).hexdigest()})
     (out/"manifest.json").write_text(json.dumps(records))
     report={"downloaded":len(records),"bytes_transferred":remote.used,"selected":len(selection["records"]),"source":URL,"license":"CC BY 4.0","status":"auxiliary_species_only"}
-    Path("brain/lab/results/melops-import.json").write_text(json.dumps(report))
+    Path(args.report).write_text(json.dumps(report))
     print(report)
     if not records:raise RuntimeError("No exact image identifiers found")
 if __name__=="__main__":main()
