@@ -8,7 +8,7 @@ from safetensors.torch import load_file,save_file
 from train_carp_neural import CarpEncoder,contrastive
 from train_vision import load
 from carp_training_manifest import admit
-from brain_runtime import Brain,DIGEST
+from brain_runtime import DIGEST
 
 REGIONS=("ROI1","ROI2")
 THRESHOLD=.575
@@ -79,7 +79,7 @@ def metrics(model,data,ids,events):
 def no_regression(before,after):
     return after["known_correct_accept"]>=before["known_correct_accept"] and after["known_wrong_accept"]<=before["known_wrong_accept"] and after["unknown_accept"]<=before["unknown_accept"]
 
-def learn(weights,manifest,root,out,audit_reference):
+def learn(weights,manifest,root,out,audit_reference,on_epoch=None):
     if not audit_reference.strip():raise ValueError("Independent human audit reference required")
     weights=Path(weights);manifest=Path(manifest);out=Path(out)
     if out.exists():raise ValueError("Candidate directory must not exist")
@@ -115,6 +115,7 @@ def learn(weights,manifest,root,out,audit_reference):
         m_old=metrics(model,old,old_ids["val"],old_events);m_new=metrics(model,fresh,splits["validation"],events)
         row=dict(epoch=epoch+1,loss=float(np.mean(losses)),old_validation=m_old,new_validation=m_new)
         history.append(row);print(json.dumps(row),flush=True)
+        if on_epoch is not None:on_epoch(row)
         if no_regression(base_old,m_old) and no_regression(base_new,m_new) and m_new["known_correct_accept"]>best_score:
             best=copy.deepcopy(model.state_dict());best_score=m_new["known_correct_accept"]
     # Independent new-data test is only evaluated after validation selection.
