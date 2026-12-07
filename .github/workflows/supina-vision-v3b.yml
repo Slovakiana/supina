@@ -1,0 +1,38 @@
+name: Supina auxiliary vision v3b
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-vision-v3b.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: melops-selected-crops
+          run-id: 47696074725
+          github-token: ${{ github.token }}
+          path: melops-crops
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: PYTHONPATH=brain python brain/lab/train_vision_v3b.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add brain/lab/results/vision-v3b-aux.json brain/lab/results/vision-v3b-aux-weights.safetensors
+          git commit -m "Publish regularized auxiliary candidate [skip ci]"
+          git fetch origin brain-lab-v1
+          git rebase origin/brain-lab-v1
+          git push origin HEAD:brain-lab-v1
