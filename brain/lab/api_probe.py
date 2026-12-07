@@ -12,7 +12,7 @@ def reply(data,status=200):
     return JSONResponse(data,status_code=status,headers={"Cache-Control":"no-store"})
 
 async def health(request):
-    return reply({"ok":True,"service":"supina-streamlit-probe","identification_enabled":False,"revision":"cloud-diagnostics-v2"})
+    return reply({"ok":True,"service":"supina-streamlit-probe","identification_enabled":False,"revision":"cloud-diagnostics-v3"})
 
 async def capabilities(request):
     return reply({"api_version":2,"identification_enabled":False,"automatic_identity_write":False,"diagnostic":"synthetic_geometry_only","requires_auth_for_future_identification":True})
@@ -48,6 +48,9 @@ async def auth_probe(request):
         return reply({"status":"unauthorized","identification_enabled":False},401)
     return reply({"status":"ok","authorization_forwarded":True,"identification_enabled":False})
 
+async def disabled_identify(request):
+    return reply({"status":"identification_disabled","automatic_identity_write":False},503)
+
 app=st.App(str(Path(__file__).with_name("app.py")),routes=[
     Route("/api/health",health,methods=["GET"]),
     Route("/healthz-supina",health,methods=["GET"]),
@@ -56,4 +59,5 @@ app=st.App(str(Path(__file__).with_name("app.py")),routes=[
     Route("/api/diagnostic",diagnostic,methods=["POST"]),
     Route("/api/diagnostic/image",image_diagnostic,methods=["POST"]),
     Route("/api/diagnostic/auth-header",auth_probe,methods=["POST"]),
+    Route("/api/v2/identify",disabled_identify,methods=["POST"]),
 ])
