@@ -32,3 +32,4 @@ jobs:
           path: scale-review/
           retention-days: 30
       - run: test -s scale-review/reviews-template.json
+      - run: PYTHONPATH=brain python brain/lab/train_scale_classifier.py scale-review scale-review/reviews-template.json scale-candidate
