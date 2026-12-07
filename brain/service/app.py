@@ -91,8 +91,10 @@ def _session(authorization: str | None) -> tuple[str,str]:
         r = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers=_headers(token), timeout=10)
     except httpx.RequestError as e:
         raise HTTPException(503, "Overenie prihlásenia je dočasne nedostupné.") from e
-    if r.status_code != 200:
+    if r.status_code in (401,403):
         raise HTTPException(401, "Neplatné prihlásenie.")
+    if r.status_code != 200:
+        raise HTTPException(503, "Overenie prihlásenia je dočasne nedostupné.")
     try:
         owner=str(UUID(r.json()["id"]))
     except (ValueError,KeyError,TypeError) as e:
@@ -265,12 +267,14 @@ def enroll(req: EnrollRequest, authorization: str | None = Header(None)) -> dict
                   params={"select": "id,fish_id,photo_path,side",
                           "id": f"eq.{req.catch_id}"},
                   headers=_headers(token), timeout=10)
-    rows = r.json() if r.status_code == 200 else []
+    if r.status_code != 200:
+        raise HTTPException(503,"Catch lookup unavailable")
+    rows = r.json()
     if not rows or not rows[0].get("photo_path"):
         raise HTTPException(404, "Úlovok s fotkou neexistuje.")
     with _lock:
         f = _prints_for(rows[0], token)
-    return {"ok": True, "points": len(f) if f else 0}
+    return {"ok": bool(f is not None and len(f)>=8), "points": len(f) if f is not None else 0}
 
 
 # Staging read endpoints; disabled unless explicitly enabled by deployment.
