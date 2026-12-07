@@ -19,6 +19,7 @@ Na nič na Cloudflare nesiahaj bez výslovného súhlasu používateľa.
 - `flutter run --dart-define=DEMO=true` spustí appku s ukážkovými dátami bez servera.
 - Rozpoznávanie: mozog Šupiny v `brain/` (Python: OWLv2 + SAM 2 vyrezanie, RootSIFT +
   geometrické overenie), služba `brain/service/app.py`, architektúra v `docs/mozog-architektura.md`.
-  Appka ho volá, ak je zostavená s `--dart-define=BRAIN_URL=...`; inak je zhoda náhodné demo.
+  Appka ho volá cez `/v2` (HTTPS), ak je zostavená s `--dart-define=BRAIN_URL=...`
+  a služba hlási `identification_enabled`; inak rybár vyberá rybu ručne (náhodné demo len s `DEMO=true`).
   Voľby rybárov sa ukladajú do tabuľky `match_feedback` (učenie mozgu).
   Zmeny mozgu over cez `cd brain && python3 -m supina_brain eval <dataset>`.
