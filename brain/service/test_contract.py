@@ -92,3 +92,16 @@ class V2Tests(unittest.TestCase):
         f=io.BytesIO();Image.new("RGB",(32,32)).save(f,format="GIF")
         with self.assertRaises(svc.HTTPException) as ctx:svc._decode_photo(f.getvalue())
         self.assertEqual(ctx.exception.status_code,400)
+
+    def test_readiness_unloaded(self):
+        from supina_brain import segment
+        with tempfile.TemporaryDirectory() as d,patch.object(svc,"CACHE",Path(d)),patch.object(segment,"_models",{}):
+            response=self.client.get("/ready")
+            self.assertEqual(response.status_code,503)
+            self.assertFalse(response.json()["models_loaded"])
+    def test_readiness_local_only(self):
+        from supina_brain import segment
+        with tempfile.TemporaryDirectory() as d,patch.object(svc,"CACHE",Path(d)),patch.object(segment,"_models",dict.fromkeys(("dp","dm","sp","sm"),object())),patch.dict(os.environ,{"SUPABASE_URL":"https://example.invalid","SUPABASE_KEY":"test"}):
+            response=self.client.get("/ready")
+            self.assertEqual(response.status_code,200)
+            self.assertFalse(response.json()["live_backend_verified"])
