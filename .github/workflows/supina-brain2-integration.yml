@@ -20,11 +20,29 @@ jobs:
           python-version: '3.12'
       - run: pip install -r brain/requirements.txt
       - run: PYTHONPATH=brain python brain/lab/test_brain2_pipeline.py
-      - run: |
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brain2-integration-${{ github.run_id }}
+          path: |
+            brain/lab/results/brain2-end-to-end.json
+          retention-days: 30
+      - name: Publish isolated run snapshot
+        run: |
+          set -eu
+          tmp=$(mktemp -d)
+          cp brain/lab/results/brain2-end-to-end.json "$tmp/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add brain/lab/results/brain2-end-to-end.json
-          git commit -m "Publish end-to-end research smoke evidence [skip ci]"
-          git fetch origin brain-lab-v1
-          git rebase origin/brain-lab-v1
-          git push origin HEAD:brain-lab-v1
+          for attempt in 1 2 3 4 5; do
+            git fetch origin brain-lab-v1
+            git reset --hard origin/brain-lab-v1
+            dest="brain/lab/results/runs/brain2-integration/${GITHUB_RUN_ID}"
+            mkdir -p "$dest"
+            cp "$tmp/"* "$dest/"
+            git add "$dest"
+            git diff --cached --quiet && exit 0
+            git commit -m "Publish brain2-integration run ${GITHUB_RUN_ID} [skip ci]"
+            if git push origin HEAD:brain-lab-v1; then exit 0; fi
+            sleep "$attempt"
+          done
+          exit 1
