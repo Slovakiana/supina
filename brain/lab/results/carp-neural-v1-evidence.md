@@ -15,5 +15,5 @@ Similarity + margin (0.50, 0.325): test known correct accept 217/360, wrong know
 The smaller gallery and changed protocol prevent direct comparison with the original 5/36 unknown statistic. Do not treat repeated partitions as independent observations. Neither rule is approved for deployment. No claim of field-photo accuracy or automatic identity decisions.
 
 Memory unit checks: https://github.com/Slovakiana/supina/actions/runs/47840982284 (success).
-Actual trained-weight memory reload and resumed training not yet confirmed at time of writing.
+Actual trained-weight memory reload: https://github.com/Slovakiana/supina/actions/runs/47840574517 (success). Verified SHA256, 12 reference embeddings, six held-out identities, 31/36 correct queries. Same controlled test cohort; no independent field evidence. Resumed training not yet confirmed.
 Next priority: independent consented carp recapture photos with identity and capture-event labels; freeze an independent test cohort before further model selection.
