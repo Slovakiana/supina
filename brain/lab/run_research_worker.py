@@ -20,7 +20,9 @@ def main():
         p=(root/r["file"]).resolve()
         if not p.is_relative_to(root.resolve()) or p.stat().st_size>8*1024*1024:raise ValueError("Invalid image")
         raw=p.read_bytes()
-        valid.append((r,hashlib.sha256(raw).hexdigest()))
+        h=hashlib.sha256(raw).hexdigest()
+        if r.get("crop_sha256") and r["crop_sha256"]!=h:raise ValueError("Crop integrity mismatch")
+        valid.append((r,h))
     seen={}
     for r,h in valid:
         if h in seen and seen[h]!=r["identity"]:raise ValueError("Conflicting labels")
