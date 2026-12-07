@@ -10,12 +10,20 @@ services:
       SUPABASE_KEY: ${SUPABASE_KEY:?Set public Supabase key}
       BRAIN_CACHE: /data/prints
       HF_HOME: /models
+      BRAIN_MEMORY_ENABLED: ${BRAIN_MEMORY_ENABLED:-0}
+      BRAIN_MEMORY_WRITES_ENABLED: ${BRAIN_MEMORY_WRITES_ENABLED:-0}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - brain-cache:/data
+      - brain-models:/models
     restart: unless-stopped
     init: true
+    cpus: 2.0
+    mem_limit: 4g
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=5).close()"]
       interval: 30s
@@ -24,3 +32,4 @@ services:
       start_period: 90s
 volumes:
   brain-cache:
+  brain-models:
