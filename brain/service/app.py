@@ -75,6 +75,8 @@ class IdentifyResult(BaseModel):
     model: str
     gallery: int
     took_ms: int
+    gallery_requested: int = 0
+    gallery_complete: bool = True
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -252,6 +254,8 @@ def identify(
         model=MODEL,
         gallery=len(brain.records),
         took_ms=int((time.time() - t0) * 1000),
+        gallery_requested=len(rows),
+        gallery_complete=len(brain.records)==len(rows),
     )
 
 
@@ -336,8 +340,9 @@ def identify_v2(photo:UploadFile=File(...),water_id:UUID=Form(...),
     result=identify(photo,str(water_id),species,side,authorization)
     candidates=[{"fish_id":c.fish_id,"catch_id":c.catch_id,"geometric_score":c.score}
                 for c in result.candidates]
-    return {"api_version":2,"model":result.model,"status":"manual_review" if candidates else "insufficient_evidence",
-            "candidates":candidates,"gallery":result.gallery,"took_ms":result.took_ms,
+    return {"api_version":2,"model":result.model,"status":"incomplete_gallery" if not result.gallery_complete else "manual_review" if candidates else "insufficient_evidence",
+            "candidates":candidates,"gallery":result.gallery,"gallery_requested":result.gallery_requested,
+            "gallery_complete":result.gallery_complete,"took_ms":result.took_ms,
             "automatic_identity_write":False,"calibrated_probability":False}
 
 
