@@ -1,0 +1,26 @@
+{
+  "conditions": {
+    "blur": {
+      "median_score": 52.5,
+      "median_ms": 81.58493099999475
+    },
+    "brightness": {
+      "median_score": 977.0,
+      "median_ms": 89.29208549999146
+    },
+    "occlusion": {
+      "median_score": 843.0,
+      "median_ms": 90.19144100000176
+    },
+    "rotation": {
+      "median_score": 519.5,
+      "median_ms": 91.57184650000261
+    },
+    "unrelated_texture": {
+      "median_score": 0.0,
+      "median_ms": 78.28650099999379
+    }
+  },
+  "cases": 40,
+  "note": "Synthetic textures only; not estimates of fish identification accuracy."
+}

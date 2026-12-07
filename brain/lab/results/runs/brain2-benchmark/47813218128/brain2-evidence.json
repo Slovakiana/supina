@@ -1,0 +1,22 @@
+{
+  "model": "brain2-evidence-mlp",
+  "run_id": "47813218128",
+  "test_queries": 36,
+  "baseline": {
+    "alpha": 0.0,
+    "threshold": 20,
+    "margin": 0.5,
+    "top1": 0.9444444444444444,
+    "known_accept": 0.8055555555555556,
+    "simulated_unknown_accept": 0.0
+  },
+  "neural_candidate": {
+    "alpha": 0.0,
+    "threshold": 20,
+    "margin": 0.5,
+    "top1": 0.9444444444444444,
+    "known_accept": 0.8055555555555556,
+    "simulated_unknown_accept": 0.0
+  },
+  "note": "Exploratory: existing MLP trained on same train identities, no field calibration or independent unknowns; no auto activation."
+}
