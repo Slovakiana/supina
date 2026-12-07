@@ -1,0 +1,34 @@
+name: Supina neural weights reload
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-neural-reload.yml','brain/lab/verify_carp_neural.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtain training artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=47839630911
+          gh run watch "$run" --exit-status --interval 30
+          gh run download "$run" -n carp-neural-v1 -D neural-weights
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/verify_carp_neural.py neural-weights
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carp-neural-memory-verification
+          path: neural-weights/memory-verification.json
+          if-no-files-found: error
+          retention-days: 30
