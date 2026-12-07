@@ -26,7 +26,7 @@ def main():
         name=f"review-{i+1:02d}"
         cv2.imwrite(str(out/(name+"-original.png")),img)
         cv2.imwrite(str(out/(name+"-proposals.png")),overlay)
-        report.append({"image_id":r["image_id"],"file":name,"candidates":len(result["proposals"]),"ellipses":result["proposals"],"verified_scales":None})
+        report.append({"image_id":r["image_id"],"identity":r["identity"],"file":name,"candidates":len(result["proposals"]),"ellipses":result["proposals"],"verified_scales":None})
     (out/"report.json").write_text(json.dumps({"source":"https://doi.org/10.5281/zenodo.17404087","status":"manual_annotation_required","images":report},indent=2))
     from memory.scale_annotations import template
     (out/"reviews-template.json").write_text(json.dumps(template({"images":report}),indent=2))
