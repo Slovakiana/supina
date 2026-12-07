@@ -1,0 +1,36 @@
+name: Supina Streamlit custom API probe
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-streamlit-probe.yml','brain/lab/api_probe.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'streamlit>=1.60,<2' -r brain/lab/requirements.txt
+      - name: Test actual Streamlit CLI custom route
+        run: |
+          streamlit run brain/lab/api_probe.py --server.headless true --server.port 8501 > streamlit.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8501/api/health > probe.json; then
+              if python -c "import json; d=json.load(open('probe.json')); assert d['service']=='supina-streamlit-probe' and d['identification_enabled'] is False"; then exit 0; fi
+            fi
+            sleep 2
+          done
+          cat streamlit.log
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: streamlit-probe
+          path: |
+            streamlit.log
+            probe.json
