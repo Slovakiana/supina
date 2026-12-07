@@ -105,3 +105,13 @@ class V2Tests(unittest.TestCase):
             response=self.client.get("/ready")
             self.assertEqual(response.status_code,200)
             self.assertFalse(response.json()["live_backend_verified"])
+
+    @patch.object(svc.httpx,"get")
+    def test_auth_backend_500(self,get):
+        get.return_value.status_code=500
+        self.assertEqual(self.client.post("/enroll",json={"catch_id":"test"},headers={"Authorization":"Bearer test"}).status_code,503)
+    @patch.object(svc,"_token",return_value="test")
+    @patch.object(svc.httpx,"get")
+    def test_enroll_backend_500(self,get,token):
+        get.return_value.status_code=500
+        self.assertEqual(self.client.post("/enroll",json={"catch_id":"test"}).status_code,503)
