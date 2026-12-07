@@ -1,0 +1,30 @@
+name: Supina Brain 2 integration
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-brain2-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: brain-lab-v1
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r brain/requirements.txt
+      - run: PYTHONPATH=brain python brain/lab/test_brain2_pipeline.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add brain/lab/results/brain2-end-to-end.json
+          git commit -m "Publish end-to-end research smoke evidence [skip ci]"
+          git fetch origin brain-lab-v1
+          git rebase origin/brain-lab-v1
+          git push origin HEAD:brain-lab-v1
