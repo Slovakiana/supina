@@ -74,3 +74,21 @@ class V2Tests(unittest.TestCase):
         with self.assertRaises(svc.HTTPException) as ctx:
             svc._gallery("token","water","carp","left")
         self.assertEqual(ctx.exception.status_code,503)
+
+    def test_decode_valid(self):
+        import io
+        from PIL import Image
+        f=io.BytesIO();Image.new("RGB",(32,32)).save(f,format="JPEG")
+        self.assertEqual(svc._decode_photo(f.getvalue()).shape,(32,32,3))
+    def test_decode_large_header(self):
+        import io,struct,zlib
+        def chunk(name,data):return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
+        png=b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",6000,6000,8,2,0,0,0))+chunk(b"IDAT",zlib.compress(b""))+chunk(b"IEND",b"")
+        with self.assertRaises(svc.HTTPException) as ctx:svc._decode_photo(png)
+        self.assertEqual(ctx.exception.status_code,413)
+    def test_decode_unsupported(self):
+        import io
+        from PIL import Image
+        f=io.BytesIO();Image.new("RGB",(32,32)).save(f,format="GIF")
+        with self.assertRaises(svc.HTTPException) as ctx:svc._decode_photo(f.getvalue())
+        self.assertEqual(ctx.exception.status_code,400)
