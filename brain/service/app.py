@@ -30,6 +30,8 @@ import time
 from pathlib import Path
 
 import cv2
+from PIL import Image, UnidentifiedImageError
+import io
 import httpx
 import numpy as np
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -130,6 +132,22 @@ def _cache_file(catch_id: str, photo_path: str, side: str) -> Path:
     return CACHE / f"{key}.npz"
 
 
+def _decode_photo(data):
+    if len(data)>MAX_UPLOAD:raise HTTPException(413,'Photo too large')
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if im.width*im.height>25000000:raise HTTPException(413,'Maximum 25 MP')
+            if im.format not in ('JPEG','PNG','WEBP'):raise HTTPException(400,'Unsupported photo format')
+            im.verify()
+    except (Image.DecompressionBombError,):
+        raise HTTPException(413,'Maximum 25 MP')
+    except (UnidentifiedImageError,OSError,ValueError,SyntaxError):
+        raise HTTPException(400,'Invalid photo')
+    img=cv2.imdecode(np.frombuffer(data,np.uint8),cv2.IMREAD_COLOR)
+    if img is None:raise HTTPException(400,'Invalid photo')
+    return img
+
+
 def _prints_for(row: dict, token: str) -> F.Features | None:
     """Odtlačok fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
     cf = _cache_file(row["id"], row["photo_path"], row["side"])
@@ -143,7 +161,7 @@ def _prints_for(row: dict, token: str) -> F.Features | None:
             if cf.exists():
                 try:
                     with np.load(cf, allow_pickle=False) as z:
-                        if len(z["xy"]):
+                        if (z["xy"].ndim==2 and z["xy"].shape[1]==2 and 8<=len(z["xy"])<=10000 and z["des"].shape==(len(z["xy"]),128) and np.isfinite(z["xy"]).all() and np.isfinite(z["des"]).all() and z["des"].dtype==np.float32 and z["xy"].dtype==np.float32):
                             return F.Features(z["xy"], z["des"])
                 except (OSError, ValueError, KeyError):
                     log.warning("Invalid cached fingerprint; recomputing")
@@ -155,15 +173,18 @@ def _prints_for(row: dict, token: str) -> F.Features | None:
     except httpx.RequestError:
         return None
     with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
-        tmp.write(data)
-        tmp.flush()
+        try:
+            img=_decode_photo(data)
+        except HTTPException:
+            return None
+        if not cv2.imwrite(tmp.name,img):return None
         try:
             f = F.from_photo(tmp.name, head_right=row["side"] == "right")[0]
         except Exception as e:  # noqa: BLE001 – fotka bez ryby a pod.
             log.warning("galéria %s: %s", row["id"], e)
             f = F.Features(np.zeros((0, 2), np.float32),
                            np.zeros((0, 128), np.float32))
-    if not len(f):
+    if len(f)<8:
         return None
     CACHE.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=CACHE, suffix=".npz", delete=False) as tmp:
@@ -194,11 +215,7 @@ def identify(
     data = photo.file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "Fotka je príliš veľká.")
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(400, "Neviem prečítať fotku.")
-    if img.shape[0] * img.shape[1] > 25_000_000:
-        raise HTTPException(413, "Maximum 25 MP.")
+    img = _decode_photo(data)
     try:
         rows = _gallery(token, water_id, species, side)
     except httpx.RequestError as e:
