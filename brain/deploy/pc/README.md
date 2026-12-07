@@ -17,6 +17,21 @@ Poradie kandidátov je spojenie poradí oboch signálov. Neurónový signál sá
 pridá kandidáta až od `BRAIN_NEURAL_FLOOR` (0.65). Žiadne skóre nie je
 pravdepodobnosť a nič sa nezapisuje automaticky.
 
+## Tréningová sada (krok 1 učenia)
+
+Identitu ryby potvrdzuje rybár v appke („To je ona“ / „Nová ryba“) a ukladá
+sa ako `catches.fish_id`. Služba pri hľadaní a pri `/enroll` (vždy s tokenom
+rybára, teda len to, čo dovolí RLS) zapisuje do `BRAIN_DATASET_DIR`
+(`C:\Supina\brain-state\dataset`):
+
+- `dataset.db` – úlovok → ryba, druh, revír, bok, stav (`usable`/`unusable`), udalosti,
+- `photos/` – originály podľa SHA-256, `flanks/` – zarovnaný výrez ryby a maska.
+
+Zbierajú sa iba verejné úlovky. Fotky bez ryby sa označia `unusable`.
+Zmazaný alebo skrytý úlovok sa zo sady odstráni aj so súbormi.
+Stav: `cd C:\Supina\supina\brain` a `..\.venv\Scripts\python.exe -m service.dataset`.
+Jednorazové doplnenie z exportu: `python -m service.dataset backfill rows.json`.
+
 ## Spustenie
 
 1. Predpoklady: `C:\Supina\supina\.venv`, modely v `C:\Supina\model-cache`,

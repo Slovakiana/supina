@@ -18,6 +18,8 @@ set "SUPABASE_URL=https://pspcrmvqmspfzxfzqrtd.supabase.co"
 set "SUPABASE_KEY=sb_publishable_yUo7zs1AZF9zeedNZFBdDQ_K_9MGOjW"
 set "BRAIN_CACHE=%SUPINA_HOME%\brain-state\prints"
 set "BRAIN_ENCODER=%SUPINA_HOME%\models\carp-v1\weights.safetensors"
+rem Lokalna treningova sada z potvrdenych verejnych ulovkov (krok 1 ucenia).
+set "BRAIN_DATASET_DIR=%SUPINA_HOME%\brain-state\dataset"
 set "BRAIN_WARMUP=1"
 cd /d "%SUPINA_HOME%\supina\brain"
 title Supina Brain API (port 8600)

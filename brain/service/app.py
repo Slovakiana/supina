@@ -40,6 +40,7 @@ from pydantic import BaseModel
 from uuid import UUID
 from service.memory_store import Memory, MemoryUnavailable
 from service import neural as N
+from service import dataset as D
 
 from supina_brain import __version__
 from supina_brain import features as F
@@ -130,7 +131,7 @@ def _gallery(token: str, water_id: str, species: str, side: str) -> list[dict]:
     r = httpx.get(
         f"{SUPABASE_URL}/rest/v1/catches",
         params={
-            "select": "id,fish_id,photo_path,side,fish!inner(water_id,species)",
+            "select": "id,fish_id,photo_path,side,visibility,fish!inner(water_id,species)",
             "fish.water_id": f"eq.{water_id}",
             "fish.species": f"eq.{species}",
             "side": f"eq.{side}",
@@ -249,9 +250,13 @@ def _gallery_entry_status(row: dict, token: str, neural: bool) -> tuple[F.Featur
     # mozog porovnával len s vlastnými úlovkami. Preto verejná adresa.
     url = (f"{SUPABASE_URL}/storage/v1/object/public/{PHOTO_BUCKET}/"
            + quote(row["photo_path"], safe="/"))
+    if "visibility" in row and row["visibility"] != "public":
+        D.forget(row["id"])  # súkromný úlovok do tréningovej sady nepatrí
     # Aj pri odtlačku z cache over, že fotka ešte existuje (zmazaný úlovok).
     try:
         with httpx.stream("GET", url, headers=_headers(token), timeout=30) as r:
+            if r.status_code == 404:
+                D.forget(row["id"])
             if r.status_code != 200:
                 return None, {}, UNAVAILABLE
             if uf.exists():
@@ -265,7 +270,7 @@ def _gallery_entry_status(row: dict, token: str, neural: bool) -> tuple[F.Featur
                 except (OSError, ValueError, KeyError):
                     log.warning("Invalid cached fingerprint; recomputing")
             emb = _load_emb(ef) if neural else {}
-            if cached is not None and emb is not None:
+            if cached is not None and emb is not None and D.known(row):
                 return cached, emb, OK
             data = bytearray()
             for block in r.iter_bytes():
@@ -275,6 +280,7 @@ def _gallery_entry_status(row: dict, token: str, neural: bool) -> tuple[F.Featur
                     return None, {}, UNUSABLE
     except httpx.RequestError:
         return None, {}, UNAVAILABLE
+    data = bytes(data)
     try:
         img=_decode_photo(data)
     except HTTPException as e:
@@ -291,14 +297,17 @@ def _gallery_entry_status(row: dict, token: str, neural: bool) -> tuple[F.Featur
     except segment.NoFish as e:
         log.warning("galéria %s: %s (zapamätané, nepoužiteľná)", row["id"], e)
         _mark_unusable(uf, f"no fish: {e}")
+        D.record(row, data, unusable_reason=f"no fish: {e}")
         return None, {}, UNUSABLE
     except Exception as e:  # noqa: BLE001 – neočakávaná chyba, skúsi sa znova
         log.warning("galéria %s: %r", row["id"], e)
         return None, {}, UNAVAILABLE
     if len(f)<8:
         _mark_unusable(uf, f"insufficient detail: {len(f)} points")
+        D.record(row, data, unusable_reason=f"insufficient detail: {len(f)} points")
         return None, emb, UNUSABLE
     _save_npz(cf, xy=f.xy, des=f.des)
+    D.record(row, data, cut, points=len(f), rois=list(emb) if neural else list(N.rois(cut.image, cut.mask)))
     return f, emb, OK
 
 
@@ -391,7 +400,7 @@ def enroll(req: EnrollRequest, authorization: str | None = Header(None)) -> dict
     """Predpočíta odtlačok nového úlovku, aby bolo ďalšie hľadanie rýchle."""
     token = _token(authorization)
     r = httpx.get(f"{SUPABASE_URL}/rest/v1/catches",
-                  params={"select": "id,fish_id,photo_path,side",
+                  params={"select": "id,fish_id,photo_path,side,visibility,fish(water_id,species)",
                           "id": f"eq.{req.catch_id}"},
                   headers=_headers(token), timeout=10)
     if r.status_code != 200:
@@ -460,6 +469,7 @@ def capabilities():
             "sides":["left","right"],"automatic_identity_write":False,
             "identification_enabled":_identification_enabled(),
             "neural_enabled":N.status()["enabled"],
+            "training_collection":D.enabled(),
             "memory_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1",
             "memory_writes_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1" and os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")=="1"}
 
