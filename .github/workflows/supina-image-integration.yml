@@ -36,7 +36,8 @@ jobs:
             sleep 2
           done
           exit 1
-      - run: python brain/service/staging_image_smoke.py
+      - name: Assert all three identity rankings
+        run: python brain/service/staging_image_smoke.py
       - if: always()
         run: |
           docker logs brain-integration > integration-container.log 2>&1 || true
