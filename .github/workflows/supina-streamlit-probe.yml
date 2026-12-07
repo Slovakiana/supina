@@ -56,13 +56,32 @@ jobs:
             sleep 10
           done
           python -c "import json; assert json.load(open('public-health.json')).get('revision')=='cloud-diagnostics-v2'"
-          curl -sS --max-time 30 -X POST "$base/diagnostic" -w "\nHTTP %{http_code}\n" | tee public-post-response.txt
-          sed '$d' public-post-response.txt > public-post.json
+      - name: Public geometry POST
+        if: always()
+        run: |
+          base='https://supina-brain-api.streamlit.app/~/+/api'
+          code=$(curl -sS --max-time 30 -X POST "$base/diagnostic" -o public-post.json -w '%{http_code}')
+          echo "Geometry HTTP $code"; cat public-post.json; echo
+          test "$code" = 200
           python -c "import json; assert json.load(open('public-post.json'))['status']=='ok'"
-          curl -fsS --max-time 30 -X POST --data-binary @fixture.pgm "$base/diagnostic/image" > public-image.json
-          python -c "import json; assert all(json.load(open(f))['status']=='ok' for f in ('public-post.json','public-image.json'))"
-          test "$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$base/diagnostic/auth-header")" = 401
-          curl -fsS --max-time 30 -X POST -H 'Authorization: Bearer supina-public-header-probe-v1' "$base/diagnostic/auth-header" > public-auth.json
+      - name: Public binary image POST
+        if: always()
+        run: |
+          base='https://supina-brain-api.streamlit.app/~/+/api'
+          code=$(curl -sS --max-time 30 -X POST -H 'Content-Type: application/octet-stream' --data-binary @fixture.pgm "$base/diagnostic/image" -o public-image.json -w '%{http_code}')
+          echo "Image HTTP $code"; cat public-image.json; echo
+          test "$code" = 200
+          python -c "import json; assert json.load(open('public-image.json'))['status']=='ok'"
+      - name: Public authorization header POST
+        if: always()
+        run: |
+          base='https://supina-brain-api.streamlit.app/~/+/api'
+          missing=$(curl -sS --max-time 30 -o public-auth-missing.json -w '%{http_code}' -X POST "$base/diagnostic/auth-header")
+          echo "Missing authorization HTTP $missing"; cat public-auth-missing.json; echo
+          code=$(curl -sS --max-time 30 -X POST -H 'Authorization: Bearer supina-public-header-probe-v1' "$base/diagnostic/auth-header" -o public-auth.json -w '%{http_code}')
+          echo "Sentinel HTTP $code"; cat public-auth.json; echo
+          test "$missing" = 401
+          test "$code" = 200
           python -c "import json; assert json.load(open('public-auth.json'))['authorization_forwarded'] is True"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -77,7 +96,7 @@ jobs:
             image-probe.json
             public-health.json
             public-post.json
-            public-post-response.txt
             public-image.json
             auth-probe.json
             public-auth.json
+            public-auth-missing.json
