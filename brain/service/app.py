@@ -284,3 +284,26 @@ def memory_confirm(observation:UUID,body:ConfirmObservation,authorization:str|No
         return {"identity_id":store.confirm(owner,observation,body.identity_id)}
     except MemoryUnavailable as e:
         raise HTTPException(409,"Observation cannot be confirmed") from e
+
+
+# Versioned conservative integration endpoint; legacy contract stays intact.
+@app.get("/v2/capabilities")
+def capabilities():
+    return {"api_version":2,"model":MODEL,"decision_policy":"manual_review_only",
+            "max_upload_bytes":MAX_UPLOAD,"max_pixels":25000000,
+            "sides":["left","right"],"automatic_identity_write":False,
+            "memory_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1",
+            "memory_writes_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1" and os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")=="1"}
+
+@app.post("/v2/identify")
+def identify_v2(photo:UploadFile=File(...),water_id:UUID=Form(...),
+                species:str=Form(...,min_length=1,max_length=80),
+                side:str=Form(...,pattern="^(left|right)$"),
+                authorization:str|None=Header(None)):
+    # The existing gallery and segmentation path is used until Brain2 is field validated.
+    result=identify(photo,str(water_id),species,side,authorization)
+    candidates=[{"fish_id":c.fish_id,"catch_id":c.catch_id,"geometric_score":c.score}
+                for c in result.candidates]
+    return {"api_version":2,"model":result.model,"status":"manual_review" if candidates else "insufficient_evidence",
+            "candidates":candidates,"gallery":result.gallery,"took_ms":result.took_ms,
+            "automatic_identity_write":False,"calibrated_probability":False}
