@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+from contextlib import contextmanager
 
 import cv2
 from PIL import Image, UnidentifiedImageError
@@ -60,6 +61,15 @@ MODEL = f"supina-brain-{__version__}"
 log = logging.getLogger("supina-brain")
 app = FastAPI(title="Šupina Brain", version=__version__)
 _lock = threading.Lock()  # modely bežia po jednom (CPU)
+
+@contextmanager
+def _inference_slot():
+    if not _lock.acquire(timeout=3):
+        raise HTTPException(503, 'Brain busy; retry later', headers={'Retry-After':'5'})
+    try:
+        yield
+    finally:
+        _lock.release()
 
 
 class Candidate(BaseModel):
@@ -225,7 +235,7 @@ def identify(
     except httpx.RequestError as e:
         raise HTTPException(503, "Gallery temporarily unavailable") from e
 
-    with _lock:
+    with _inference_slot():
         with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
             cv2.imwrite(tmp.name, img)
             try:
@@ -235,6 +245,8 @@ def identify(
                 raise HTTPException(
                     422, "Na fotke som nenašiel rybu. Odfoť celý bok ryby "
                          "v rámčeku.") from e
+        if not any(len(f)>=8 for f in query):
+            raise HTTPException(422, 'Insufficient biometric detail; recapture the fish flank')
         brain = Brain(threshold=THRESHOLD, slope=SLOPE)
         catch_of: dict[str, str] = {}
         for row in rows:
@@ -276,7 +288,7 @@ def enroll(req: EnrollRequest, authorization: str | None = Header(None)) -> dict
     rows = r.json()
     if not rows or not rows[0].get("photo_path"):
         raise HTTPException(404, "Úlovok s fotkou neexistuje.")
-    with _lock:
+    with _inference_slot():
         f = _prints_for(rows[0], token)
     return {"ok": bool(f is not None and len(f)>=8), "points": len(f) if f is not None else 0}
 
