@@ -25,7 +25,7 @@ class Handler(BaseHTTPRequestHandler):
             if "id" in query:result=[r for r in gallery if query["id"]==["eq."+r["id"]]]
             return self.send(200,json.dumps(result).encode())
         name=u.path.rsplit("/",1)[-1]
-        if u.path.startswith("/storage/v1/object/authenticated/catch-photos/") and name in files:
+        if u.path.startswith("/storage/v1/object/public/catch-photos/") and name in files:
             p=(root/files[name]).resolve()
             if p.is_relative_to(root):return self.send(200,p.read_bytes(),"image/jpeg")
         self.send(404,b"{}")

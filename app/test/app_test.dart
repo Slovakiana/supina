@@ -366,7 +366,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Túto rybu tu ešte nikto nechytil'), findsOneWidget);
+    expect(find.text('Nová ryba?'), findsWidgets);
+    expect(
+      find.text('Porovnaj vzor šupín na fotkách a rozhodni sám.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Ukáž najbližšie ryby'));
     await tester.pumpAndSettle();
     expect(find.textContaining('4 bodov šupín'), findsOneWidget);

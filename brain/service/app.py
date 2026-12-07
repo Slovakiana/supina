@@ -165,9 +165,13 @@ def _decode_photo(data):
 def _prints_for(row: dict, token: str) -> F.Features | None:
     """Odtlačok fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
     cf = _cache_file(row["id"], row["photo_path"], row["side"])
-    url = (f"{SUPABASE_URL}/storage/v1/object/authenticated/{PHOTO_BUCKET}/"
+    # Galéria sú úlovky, ktoré rybárovi ukázala databáza (RLS na catches,
+    # súkromné úlovky iných tam nie sú). Fotky v buckete sú verejné, ale
+    # Storage dovolí cez /authenticated čítať iba vlastné súbory, takže by
+    # mozog porovnával len s vlastnými úlovkami. Preto verejná adresa.
+    url = (f"{SUPABASE_URL}/storage/v1/object/public/{PHOTO_BUCKET}/"
            + quote(row["photo_path"], safe="/"))
-    # Check storage authorization even for cached descriptors.
+    # Aj pri odtlačku z cache over, že fotka ešte existuje (zmazaný úlovok).
     try:
         with httpx.stream("GET", url, headers=_headers(token), timeout=30) as r:
             if r.status_code != 200:
@@ -334,12 +338,20 @@ def memory_confirm(observation:UUID,body:ConfirmObservation,authorization:str|No
         raise HTTPException(409,"Observation cannot be confirmed") from e
 
 
+def _identification_enabled() -> bool:
+    """Rozpoznávanie je zapnuté, ak je nastavený backend a nevypol ho
+    prevádzkovateľ (BRAIN_IDENTIFY_ENABLED=0)."""
+    return (os.environ.get("BRAIN_IDENTIFY_ENABLED", "1") == "1"
+            and SUPABASE_URL.startswith("https://") and bool(SUPABASE_KEY))
+
+
 # Versioned conservative integration endpoint; legacy contract stays intact.
 @app.get("/v2/capabilities")
 def capabilities():
     return {"api_version":2,"model":MODEL,"decision_policy":"manual_review_only",
             "max_upload_bytes":MAX_UPLOAD,"max_pixels":25000000,"max_gallery":MAX_GALLERY,
             "sides":["left","right"],"automatic_identity_write":False,
+            "identification_enabled":_identification_enabled(),
             "memory_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1",
             "memory_writes_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1" and os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")=="1"}
 

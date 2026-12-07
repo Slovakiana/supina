@@ -19,3 +19,9 @@ Check GET /ready before staging smoke tests. HTTP 503 means local model/cache/co
 ## Retry and gallery completeness
 
 Treat incomplete_gallery as an incomplete search, not evidence of a new identity. Display gallery_requested and gallery when useful. A 503 with Retry-After: 5 indicates a busy worker; retry only the read-only identification request with bounded backoff. HTTP 422 may mean insufficient biometric detail, not absence of a fish. Do not retry catch creation automatically. Keep manual confirmation mandatory.
+
+## Zapnutie rozpoznávania
+
+Appka posiela fotku na /v2/identify iba vtedy, keď /v2/capabilities vráti `identification_enabled: true`. Služba v `service/app.py` ho vracia, keď má nastavený SUPABASE_URL (https) a SUPABASE_KEY; prevádzkovateľ ho vypne cez `BRAIN_IDENTIFY_ENABLED=0`. Streamlit sonda (`lab/api_probe.py`) rozpoznávanie nerobí a vracia `false`, takže APK nasmerovaná na ňu vždy ponúkne ručný výber.
+
+Galéria sa sťahuje z verejnej adresy fotky (`/object/public/`). Ktoré úlovky do nej patria, určuje databáza (RLS na `catches`, súkromné úlovky iných rybárov tam nie sú). Cez `/object/authenticated/` by Storage pustil iba vlastné fotky rybára.

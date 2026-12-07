@@ -50,6 +50,21 @@ class V2Tests(unittest.TestCase):
         r=self.client.get("/v2/capabilities").json()
         self.assertEqual(r["api_version"],2)
         self.assertFalse(r["automatic_identity_write"])
+        self.assertTrue(r["identification_enabled"])
+    def test_capabilities_kill_switch(self):
+        with patch.dict(os.environ,{"BRAIN_IDENTIFY_ENABLED":"0"}):
+            self.assertFalse(self.client.get("/v2/capabilities").json()["identification_enabled"])
+    def test_gallery_uses_public_photo_url(self):
+        seen=[]
+        class R:
+            status_code=404
+            def __enter__(self):return self
+            def __exit__(self,*a):return False
+        def fake(method,url,**kw):
+            seen.append(url);return R()
+        with patch.object(svc.httpx,"stream",fake):
+            self.assertIsNone(svc._prints_for({"id":"c","photo_path":"u/a b.jpg","side":"left"},"t"))
+        self.assertIn("/storage/v1/object/public/catch-photos/u/a%20b.jpg",seen[0])
     def test_auth(self):
         r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"bad","image/jpeg")})
         self.assertEqual(r.status_code,401)

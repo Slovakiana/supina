@@ -477,4 +477,9 @@ const csTexts = <String, String>{
       'Okolí ryby se před zveřejněním rozmaže, aby nebyl poznat revír.',
   'Mrena': 'Parma',
   'Šťuka': 'Štika',
+  'Porovnaj vzor šupín na fotkách a rozhodni sám.':
+      'Porovnej vzor šupin na fotkách a rozhodni sám.',
+  'bodov šupín': 'bodů šupin',
+  'Mozog Šupiny neprehľadal všetky ryby revíru. Vyber rybu ručne alebo to skús neskôr.': 'Mozek Šupiny neprohledal všechny ryby revíru. Vyber rybu ručně nebo to zkus později.',
+  'Mozog Šupiny nenašiel rybu s rovnakým vzorom šupín. Porovnaj ryby ručne alebo pomenuj novú.': 'Mozek Šupiny nenašel rybu se stejným vzorem šupin. Porovnej ryby ručně nebo pojmenuj novou.',
 };

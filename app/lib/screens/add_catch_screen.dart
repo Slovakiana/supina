@@ -1219,8 +1219,15 @@ class _MatchScreenState extends State<MatchScreen> {
                 child: SingleChildScrollView(
                   child: EmptyState(
                     icon: Icons.emoji_events,
-                    title: result.isDemo ? tr('Túto rybu tu ešte nikto nechytil') : tr('Nová ryba?'),
-                    message: !result.isDemo ? (result.problem ?? tr('Porovnaj vzor šupín na fotkách a rozhodni sám.')) : matches.isEmpty
+                    title: result.isDemo
+                        ? tr('Túto rybu tu ešte nikto nechytil')
+                        : tr('Nová ryba?'),
+                    message: !result.isDemo
+                        ? (result.problem ??
+                              tr(
+                                'Porovnaj vzor šupín na fotkách a rozhodni sám.',
+                              ))
+                        : matches.isEmpty
                         ? tr(
                             'V tomto revíri sme podobnú rybu nenašli. '
                             'Si prvý, môžeš ju pomenovať!',

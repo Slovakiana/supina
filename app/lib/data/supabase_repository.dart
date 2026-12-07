@@ -727,8 +727,11 @@ class SupabaseRepository extends SupinaRepository {
     }
     try {
       final base = Uri.parse(brainUrl);
-      if (base.scheme != 'https' || base.host.isEmpty ||
-          base.userInfo.isNotEmpty || base.hasQuery || base.hasFragment) {
+      if (base.scheme != 'https' ||
+          base.host.isEmpty ||
+          base.userInfo.isNotEmpty ||
+          base.hasQuery ||
+          base.hasFragment) {
         return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
       }
       final root = brainUrl.replaceFirst(RegExp(r'/+$'), '');
@@ -736,10 +739,14 @@ class SupabaseRepository extends SupinaRepository {
         ..followRedirects = false;
       final client = http.Client();
       try {
-        final caps = await client.send(probe).then(http.Response.fromStream)
+        final caps = await client
+            .send(probe)
+            .then(http.Response.fromStream)
             .timeout(const Duration(seconds: 15));
         if (caps.statusCode != 200) {
-          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+          return manual(
+            tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'),
+          );
         }
         final capabilities = jsonDecode(caps.body) as Map;
         if (capabilities['identification_enabled'] != true ||
@@ -747,20 +754,33 @@ class SupabaseRepository extends SupinaRepository {
             capabilities['automatic_identity_write'] != false ||
             capabilities['decision_policy'] != 'manual_review_only' ||
             _sb.auth.currentSession == null) {
-          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+          return manual(
+            tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'),
+          );
         }
         final bytes = await cleanPhoto(photoPath);
         if (bytes.length > 15 * 1024 * 1024) {
-          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+          return manual(
+            tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'),
+          );
         }
-        final req = http.MultipartRequest('POST', Uri.parse('$root/v2/identify'))
-          ..followRedirects = false
-          ..headers.addAll(_brainAuth)
-          ..fields['water_id'] = waterId
-          ..fields['species'] = species
-          ..fields['side'] = side.name
-          ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: 'fish.jpg'));
-        final res = await client.send(req).then(http.Response.fromStream)
+        final req =
+            http.MultipartRequest('POST', Uri.parse('$root/v2/identify'))
+              ..followRedirects = false
+              ..headers.addAll(_brainAuth)
+              ..fields['water_id'] = waterId
+              ..fields['species'] = species
+              ..fields['side'] = side.name
+              ..files.add(
+                http.MultipartFile.fromBytes(
+                  'photo',
+                  bytes,
+                  filename: 'fish.jpg',
+                ),
+              );
+        final res = await client
+            .send(req)
+            .then(http.Response.fromStream)
             .timeout(const Duration(seconds: 120));
         if (res.statusCode == 422) {
           return manual(
@@ -776,8 +796,32 @@ class SupabaseRepository extends SupinaRepository {
           );
         }
         final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
-        if (body['api_version'] != 2 || body['gallery_complete'] != true || body['status'] != 'manual_review' || body['automatic_identity_write'] != false) {
-          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        if (body['api_version'] != 2 ||
+            body['automatic_identity_write'] != false) {
+          return manual(
+            tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'),
+          );
+        }
+        if (body['gallery_complete'] != true) {
+          return manual(
+            tr(
+              'Mozog Šupiny neprehľadal všetky ryby revíru. Vyber rybu '
+              'ručne alebo to skús neskôr.',
+            ),
+          );
+        }
+        if (body['status'] == 'insufficient_evidence') {
+          return manual(
+            tr(
+              'Mozog Šupiny nenašiel rybu s rovnakým vzorom šupín. '
+              'Porovnaj ryby ručne alebo pomenuj novú.',
+            ),
+          );
+        }
+        if (body['status'] != 'manual_review') {
+          return manual(
+            tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'),
+          );
         }
         final candidates = <MatchCandidate>[];
         for (final c in (body['candidates'] as List).cast<Map>()) {
@@ -792,7 +836,14 @@ class SupabaseRepository extends SupinaRepository {
             ),
           );
         }
-        if (candidates.isEmpty) return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        if (candidates.isEmpty) {
+          return manual(
+            tr(
+              'Mozog Šupiny nenašiel rybu s rovnakým vzorom šupín. '
+              'Porovnaj ryby ručne alebo pomenuj novú.',
+            ),
+          );
+        }
         return MatchResult(
           candidates: candidates,
           brainSaidNew: false,
@@ -808,8 +859,22 @@ class SupabaseRepository extends SupinaRepository {
   }
 
   /// Povie mozgu, nech si predpočíta odtlačok nového úlovku.
+  /// Len cez HTTPS; chyba nevadí, odtlačok sa spočíta pri hľadaní.
   void _enroll(String catchId) {
-    // Disabled for cloud pilot until authenticated enrollment is verified.
+    final base = Uri.tryParse(brainUrl);
+    if (base == null || base.scheme != 'https' || base.host.isEmpty) return;
+    if (_sb.auth.currentSession == null) return;
+    final root = brainUrl.replaceFirst(RegExp(r'/+$'), '');
+    unawaited(
+      http
+          .post(
+            Uri.parse('$root/enroll'),
+            headers: {..._brainAuth, 'Content-Type': 'application/json'},
+            body: jsonEncode({'catch_id': catchId}),
+          )
+          .timeout(const Duration(seconds: 60))
+          .then<void>((_) {}, onError: (Object e) => debugPrint('enroll: $e')),
+    );
   }
 
   @override
