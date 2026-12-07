@@ -21,3 +21,18 @@ def enqueue(db_path,manifest,inventory):
         ok,reason=decide(manifest,prev,now)
         if ok:db.execute("INSERT INTO jobs VALUES(?,?,?,?)",(manifest["manifest_sha256"],now.isoformat(),"queued",manifest["counts"]["train"]["photos"]))
         return ok,reason
+
+
+def claim(db_path):
+    with sqlite3.connect(db_path,timeout=10) as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM jobs WHERE status='running' LIMIT 1").fetchone():return None
+        row=db.execute("SELECT digest FROM jobs WHERE status='queued' ORDER BY created_at LIMIT 1").fetchone()
+        if row is None:return None
+        db.execute("UPDATE jobs SET status='running' WHERE digest=? AND status='queued'",row)
+        return row[0]
+
+def finish(db_path,digest,success):
+    with sqlite3.connect(db_path,timeout=10) as db:
+        cur=db.execute("UPDATE jobs SET status=? WHERE digest=? AND status='running'",("completed" if success else "failed",digest))
+        if cur.rowcount!=1:raise ValueError("Job not running")
