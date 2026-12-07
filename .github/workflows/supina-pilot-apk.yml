@@ -37,6 +37,8 @@ jobs:
           BRAIN_URL: ${{ inputs.brain_url || 'https://supina-brain-api.streamlit.app/~/+/api' }}
         run: |
           case "$BRAIN_URL" in https://*) ;; *) echo "BRAIN_URL must be https"; exit 1;; esac
+          # Lint in camera_android_camerax crashes (NoSuchMethodError in lint itself); skip lintVital for the pilot only.
+          printf '\nsubprojects { tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false } }\n' >> android/build.gradle.kts
           sed -i '/applicationId = "sk.supina.supina"/s/sk.supina.supina/sk.supina.supina.brainpilot/' android/app/build.gradle.kts
           sed -i 's/android:label="Šupina"/android:label="Šupina Brain Pilot"/' android/app/src/main/AndroidManifest.xml
           flutter build apk --release --split-per-abi --target-platform android-arm64 --dart-define=BRAIN_URL="$BRAIN_URL"
