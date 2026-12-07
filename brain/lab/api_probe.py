@@ -1,11 +1,30 @@
-"""Non-sensitive Streamlit custom HTTP route compatibility probe."""
+"""Public cloud probe. No private images, credentials, or identity writes."""
 from pathlib import Path
+import sys
 import streamlit as st
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.concurrency import run_in_threadpool
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+
+def reply(data,status=200):
+    return JSONResponse(data,status_code=status,headers={"Cache-Control":"no-store"})
 
 async def health(request):
-    return JSONResponse({"ok": True, "service": "supina-streamlit-probe", "identification_enabled": False}, headers={"Cache-Control": "no-store"})
+    return reply({"ok":True,"service":"supina-streamlit-probe","identification_enabled":False,"revision":"cloud-diagnostics-v1"})
 
-app = st.App(str(Path(__file__).with_name("app.py")), routes=[Route("/api/health", health, methods=["GET"]), Route("/healthz-supina", health, methods=["GET"])])
+async def capabilities(request):
+    return reply({"api_version":2,"identification_enabled":False,"automatic_identity_write":False,"diagnostic":"synthetic_geometry_only","requires_auth_for_future_identification":True})
 
+async def diagnostic(request):
+    # No upload/body consumption or external calls, fixed small computation.
+    from cloud_diagnostics import self_test
+    result=await run_in_threadpool(self_test)
+    return reply(result,503 if result["status"]=="busy" else 200 if result["status"]=="ok" else 500)
+
+app=st.App(str(Path(__file__).with_name("app.py")),routes=[
+    Route("/api/health",health,methods=["GET"]),
+    Route("/healthz-supina",health,methods=["GET"]),
+    Route("/api/capabilities",capabilities,methods=["GET"]),
+    Route("/api/diagnostic",diagnostic,methods=["POST"]),
+])
