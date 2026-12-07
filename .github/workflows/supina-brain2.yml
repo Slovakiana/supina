@@ -27,10 +27,11 @@ jobs:
           path: brain/lab/results
       - run: pip install -r brain/requirements.txt scikit-learn
       - run: PYTHONPATH=brain python brain/lab/train_brain2_evidence.py brain/lab/results
+      - run: PYTHONPATH=brain python brain/lab/benchmark_robustness.py
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add brain/lab/results/brain2-evidence.json brain/lab/results/brain2-evidence-weights.npz
+          git add brain/lab/results/robustness-synthetic.json brain/lab/results/brain2-evidence.json brain/lab/results/brain2-evidence-weights.npz
           git commit -m "Publish Brain 2 evidence candidate [skip ci]"
           git fetch origin brain-lab-v1
           git rebase origin/brain-lab-v1
