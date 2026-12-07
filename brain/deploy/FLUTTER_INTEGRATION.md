@@ -1,0 +1,15 @@
+# Šupina Brain – staging integration v2
+
+Use HTTPS base URL supplied by deployment. Never embed a service role key.
+Use the current authenticated Supabase user's access token as Authorization: Bearer TOKEN.
+
+1. GET /health and GET /v2/capabilities. These are liveness and contract discovery, not proof of segmentation readiness.
+2. POST /v2/identify as multipart: photo (JPEG), water_id (UUID), species (existing database species value), side (left/right). Max 15 MiB and 25 MP. Do not send an owner ID.
+3. Render candidates using fish_id, catch_id and geometric_score. Score is not a probability.
+4. manual_review: show possible matches, require explicit human choice. insufficient_evidence: allow retry or manual creation, never automatically assert a new identity.
+5. Persist selected identity using the existing authorized catch workflow. POST /enroll with catch_id only after catch creation; this warms the fingerprint cache, not consent or identity confirmation.
+6. Separate experimental memory endpoints require server configuration and staged migrations; do not invoke them as a substitute for existing catch writes.
+
+Errors: 400 invalid image; 401 reauthenticate; 413 resize; 422 recapture/check fields; 502/503 retry with backoff. Network timeout is not a new fish. Do not replay non-idempotent catch writes automatically.
+
+Staging acceptance: real full-photo segmentation, both sides, wrong-side rejection, RLS permissions across accounts, gallery completeness, latency and resource limits, retry and offline behavior. No production rollout or calibrated confidence until these pass.
