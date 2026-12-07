@@ -1,0 +1,36 @@
+{
+  "run_id": "47811318522",
+  "test_queries": 41,
+  "validation_queries": 46,
+  "methods": {
+    "geometry": {
+      "threshold": 9.0,
+      "alpha": 0.0,
+      "top1": 0.8780487804878049,
+      "known_accept": 0.7804878048780488,
+      "simulated_unknown_accept": 0.07317073170731707
+    },
+    "pretrained": {
+      "threshold": 0.937418520450592,
+      "alpha": 0.0,
+      "top1": 0.14634146341463414,
+      "known_accept": 0.0,
+      "simulated_unknown_accept": 0.0
+    },
+    "learned": {
+      "threshold": 0.8943213224411011,
+      "alpha": 0.0,
+      "top1": 0.12195121951219512,
+      "known_accept": 0.024390243902439025,
+      "simulated_unknown_accept": 0.0
+    },
+    "hybrid": {
+      "threshold": 2.5296672858918425,
+      "alpha": 0.25,
+      "top1": 0.8536585365853658,
+      "known_accept": 0.6585365853658537,
+      "simulated_unknown_accept": 0.07317073170731707
+    }
+  },
+  "note": "Same Melops split reused for exploratory diagnosis. Unknown simulated by excluding own identity; not carp validation."
+}
