@@ -1,0 +1,34 @@
+name: Supina learning supervisor
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/learning_supervisor.py','brain/lab/test_learning_supervisor.py','.github/workflows/supina-learning-supervisor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python brain/lab/test_learning_supervisor.py
+      - name: Obtain verified research artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 47842625445 -n carp-neural-continued-v1 -D encoder
+          gh run download 47847468385 -n cognitive-evidence-v1 -D evidence
+          gh run download 47847616192 -n continual-carp-v1 -D continual
+          gh run download 47847848248 -n cognitive-agent-verification -D agent
+      - run: python brain/lab/learning_supervisor.py encoder evidence continual agent supervisor.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-supervisor-audit
+          path: supervisor.json
+          if-no-files-found: error
+          retention-days: 30
