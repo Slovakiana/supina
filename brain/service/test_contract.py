@@ -41,3 +41,28 @@ class ContractTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+class V2Tests(unittest.TestCase):
+    def setUp(self):
+        self.client=TestClient(svc.app)
+        self.data={"water_id":"12345678-1234-1234-1234-123456789abc","species":"carp","side":"left"}
+    def test_capabilities(self):
+        r=self.client.get("/v2/capabilities").json()
+        self.assertEqual(r["api_version"],2)
+        self.assertFalse(r["automatic_identity_write"])
+    def test_auth(self):
+        r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"bad","image/jpeg")})
+        self.assertEqual(r.status_code,401)
+    @patch.object(svc,"identify")
+    def test_manual_review(self,identify):
+        identify.return_value=svc.IdentifyResult(is_new=False,candidates=[svc.Candidate(fish_id="a",catch_id="b",score=40,confidence=.99)],model="test",gallery=1,took_ms=12)
+        r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"test","image/jpeg")}).json()
+        self.assertEqual(r["status"],"manual_review")
+        self.assertEqual(r["candidates"][0]["geometric_score"],40)
+        self.assertNotIn("confidence",r["candidates"][0])
+        self.assertFalse(r["automatic_identity_write"])
+    @patch.object(svc,"identify")
+    def test_empty_gallery(self,identify):
+        identify.return_value=svc.IdentifyResult(is_new=True,candidates=[],model="test",gallery=0,took_ms=12)
+        r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"test","image/jpeg")}).json()
+        self.assertEqual(r["status"],"insufficient_evidence")
