@@ -43,11 +43,13 @@ jobs:
           python -c "import json; d=json.load(open('image-probe.json')); assert d['status']=='ok' and d['score']>=8 and d['identification_enabled'] is False"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary invalid http://127.0.0.1:8502/api/diagnostic/image)" = 400
       - name: Verify deployed public cloud route
-        continue-on-error: true
         run: |
           base='https://supina-brain-api.streamlit.app/~/+/api'
-          curl -fsS --max-time 30 "$base/health" > public-health.json
-          python -c "import json; assert json.load(open('public-health.json'))['revision']=='cloud-diagnostics-v2'"
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 15 "$base/health" > public-health.json && python -c "import json; assert json.load(open('public-health.json')).get('revision')=='cloud-diagnostics-v2'"; then break; fi
+            sleep 10
+          done
+          python -c "import json; assert json.load(open('public-health.json')).get('revision')=='cloud-diagnostics-v2'"
           curl -fsS --max-time 30 -X POST "$base/diagnostic" > public-post.json
           curl -fsS --max-time 30 -X POST --data-binary @fixture.pgm "$base/diagnostic/image" > public-image.json
           python -c "import json; assert all(json.load(open(f))['status']=='ok' for f in ('public-post.json','public-image.json'))"
