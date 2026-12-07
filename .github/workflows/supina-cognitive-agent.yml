@@ -1,0 +1,33 @@
+name: Supina cognitive agent integration
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/cognitive_agent.py','brain/lab/verify_cognitive_agent.py','.github/workflows/supina-cognitive-agent.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run watch 47847468385 --exit-status --interval 30
+          gh run download 47847468385 -n cognitive-evidence-v1 -D evidence
+          gh run download 47842625445 -n carp-neural-continued-v1 -D encoder
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/verify_cognitive_agent.py encoder evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cognitive-agent-verification
+          path: evidence/agent-verification.json
+          if-no-files-found: error
+          retention-days: 30
