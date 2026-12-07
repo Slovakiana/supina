@@ -1,6 +1,7 @@
 """Public cloud probe. No private images, credentials, or identity writes."""
 from pathlib import Path
 import sys
+import logging
 import streamlit as st
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -18,12 +19,20 @@ async def capabilities(request):
 
 async def diagnostic(request):
     # No upload/body consumption or external calls, fixed small computation.
-    from cloud_diagnostics import self_test
-    result=await run_in_threadpool(self_test)
+    try:
+        from cloud_diagnostics import self_test
+        result=await run_in_threadpool(self_test)
+    except Exception as exc:
+        logging.getLogger("supina.cloud").exception("Geometry diagnostic failed")
+        return reply({"status":"runtime_error","error_type":type(exc).__name__},500)
     return reply(result,503 if result["status"]=="busy" else 200 if result["status"]=="ok" else 500)
 
 async def image_diagnostic(request):
-    from cloud_diagnostics import image_test,fixture_bytes
+    try:
+        from cloud_diagnostics import image_test,fixture_bytes
+    except Exception as exc:
+        logging.getLogger("supina.cloud").exception("Image diagnostic import failed")
+        return reply({"status":"runtime_error","error_type":type(exc).__name__},500)
     expected=len(fixture_bytes())
     raw=bytearray()
     async for chunk in request.stream():
