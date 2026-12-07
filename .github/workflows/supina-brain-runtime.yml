@@ -2,7 +2,7 @@ name: Supina brain runtime
 on:
   push:
     branches: [brain-lab-v1]
-    paths: ['brain/lab/brain_runtime.py','brain/lab/run_brain_experience.py','.github/workflows/supina-brain-runtime.yml']
+    paths: ['brain/lab/brain_runtime.py','brain/lab/run_brain_experience.py','brain/lab/brain_learn.py','brain/lab/brain_cycle.py','brain/lab/test_brain_cycle.py','brain/lab/brain_operator.py','.github/workflows/supina-brain-runtime.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
           python-version: '3.12'
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python -m py_compile brain/lab/brain_runtime.py brain/lab/brain_learn.py brain/lab/brain_cycle.py brain/lab/brain_operator.py
+      - run: python brain/lab/test_brain_cycle.py
       - run: python brain/lab/run_brain_experience.py encoder
       - uses: actions/upload-artifact@v4
         with:
