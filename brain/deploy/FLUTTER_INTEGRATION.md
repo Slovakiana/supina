@@ -13,3 +13,5 @@ Use the current authenticated Supabase user's access token as Authorization: Bea
 Errors: 400 invalid image; 401 reauthenticate; 413 resize; 422 recapture/check fields; 502/503 retry with backoff. Network timeout is not a new fish. Do not replay non-idempotent catch writes automatically.
 
 Staging acceptance: real full-photo segmentation, both sides, wrong-side rejection, RLS permissions across accounts, gallery completeness, latency and resource limits, retry and offline behavior. No production rollout or calibrated confidence until these pass.
+
+Check GET /ready before staging smoke tests. HTTP 503 means local model/cache/config readiness is incomplete. HTTP 200 does not verify live Supabase access. Accepted input formats JPEG, PNG, WEBP. The initial gallery ceiling is 200 reference photographs; a larger gallery produces 503, not a truncated match list.
