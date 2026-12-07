@@ -56,7 +56,9 @@ jobs:
             sleep 10
           done
           python -c "import json; assert json.load(open('public-health.json')).get('revision')=='cloud-diagnostics-v2'"
-          curl -fsS --max-time 30 -X POST "$base/diagnostic" > public-post.json
+          curl -sS --max-time 30 -X POST "$base/diagnostic" -w "\nHTTP %{http_code}\n" | tee public-post-response.txt
+          sed '$d' public-post-response.txt > public-post.json
+          python -c "import json; assert json.load(open('public-post.json'))['status']=='ok'"
           curl -fsS --max-time 30 -X POST --data-binary @fixture.pgm "$base/diagnostic/image" > public-image.json
           python -c "import json; assert all(json.load(open(f))['status']=='ok' for f in ('public-post.json','public-image.json'))"
           test "$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$base/diagnostic/auth-header")" = 401
@@ -75,6 +77,7 @@ jobs:
             image-probe.json
             public-health.json
             public-post.json
+            public-post-response.txt
             public-image.json
             auth-probe.json
             public-auth.json
