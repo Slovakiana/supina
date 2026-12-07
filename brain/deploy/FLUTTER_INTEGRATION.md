@@ -15,3 +15,7 @@ Errors: 400 invalid image; 401 reauthenticate; 413 resize; 422 recapture/check f
 Staging acceptance: real full-photo segmentation, both sides, wrong-side rejection, RLS permissions across accounts, gallery completeness, latency and resource limits, retry and offline behavior. No production rollout or calibrated confidence until these pass.
 
 Check GET /ready before staging smoke tests. HTTP 503 means local model/cache/config readiness is incomplete. HTTP 200 does not verify live Supabase access. Accepted input formats JPEG, PNG, WEBP. The initial gallery ceiling is 200 reference photographs; a larger gallery produces 503, not a truncated match list.
+
+## Retry and gallery completeness
+
+Treat incomplete_gallery as an incomplete search, not evidence of a new identity. Display gallery_requested and gallery when useful. A 503 with Retry-After: 5 indicates a busy worker; retry only the read-only identification request with bounded backoff. HTTP 422 may mean insufficient biometric detail, not absence of a fish. Do not retry catch creation automatically. Keep manual confirmation mandatory.
