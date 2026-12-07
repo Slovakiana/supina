@@ -7,5 +7,5 @@ from starlette.routing import Route
 async def health(request):
     return JSONResponse({"ok": True, "service": "supina-streamlit-probe", "identification_enabled": False}, headers={"Cache-Control": "no-store"})
 
-app = st.App(str(Path(__file__).with_name("app.py")), routes=[Route("/api/health", health, methods=["GET"])])
+app = st.App(str(Path(__file__).with_name("app.py")), routes=[Route("/api/health", health, methods=["GET"]), Route("/healthz-supina", health, methods=["GET"])])
 
