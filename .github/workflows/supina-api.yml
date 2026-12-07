@@ -23,6 +23,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -r requirements.txt fastapi httpx python-multipart
+      - run: pip install -r requirements.txt fastapi httpx python-multipart Pillow
       - run: python -m compileall -q service supina_brain lab memory
       - run: python -m unittest service.test_contract service.test_memory memory.test_manifest memory.test_training_gate service.test_multiregion memory.test_training_queue service.test_brain2 service.test_persistent_memory service.test_quality memory.test_verified_admission service.test_promotion service.test_landmark_graph service.test_scale_proposals memory.test_scale_annotations service.test_scale_classifier -v
