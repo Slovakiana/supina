@@ -1,0 +1,30 @@
+name: Supina carp neural open set
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/evaluate_carp_open_set.py','.github/workflows/supina-carp-open-set.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47839630911 -n carp-neural-v1 -D neural-weights
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/evaluate_carp_open_set.py neural-weights
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carp-neural-open-set
+          path: neural-weights/open-set.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,37 @@
+name: Supina continued neural candidate verification
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-carp-candidate-verify.yml','brain/lab/verify_carp_persistent_pipeline.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Obtain training artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=47842625445
+          gh run watch "$run" --exit-status --interval 30
+          gh run download "$run" -n carp-neural-continued-v1 -D neural-weights
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/verify_carp_persistent_pipeline.py neural-weights
+      - run: python brain/lab/evaluate_carp_open_set.py neural-weights
+      - uses: actions/upload-artifact@v4
+        with:
+          name: continued-neural-verification
+          path: |
+            neural-weights/persistent-verification.json
+            neural-weights/open-set.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,32 @@
+name: Supina brain runtime
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/brain_runtime.py','brain/lab/run_brain_experience.py','brain/lab/brain_learn.py','brain/lab/brain_cycle.py','brain/lab/test_brain_cycle.py','brain/lab/brain_operator.py','.github/workflows/supina-brain-runtime.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47842625445 -n carp-neural-continued-v1 -D encoder
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python -m py_compile brain/lab/brain_runtime.py brain/lab/brain_learn.py brain/lab/brain_cycle.py brain/lab/brain_operator.py
+      - run: python brain/lab/test_brain_cycle.py
+      - run: python brain/lab/run_brain_experience.py encoder
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brain-runtime-experience
+          path: runtime-experience.json
+          if-no-files-found: error
+          retention-days: 30

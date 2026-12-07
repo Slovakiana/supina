@@ -1,0 +1,29 @@
+name: Supina brain console checks
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/app.py','brain/lab/brain_console.py','brain/lab/console_events.py','brain/lab/test_console_events.py','.github/workflows/supina-brain-console.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install streamlit==1.68.0
+      - run: python brain/lab/test_console_events.py
+      - run: python -m py_compile brain/lab/app.py brain/lab/brain_console.py brain/lab/legacy_lab.py brain/lab/api_probe.py
+      - name: Render console without network access
+        working-directory: brain/lab
+        run: |
+          python - <<'PY'
+          from unittest.mock import patch
+          from streamlit.testing.v1 import AppTest
+          with patch("brain_console.collect",return_value={"observed_at":"2026-12-07T14:00:00Z","runs":[],"active":[],"events":[],"details":{},"errors":[]}):
+              app=AppTest.from_file("app.py").run(timeout=20)
+              assert not app.exception, app.exception
+              assert any("IDLE" in x.value for x in app.code)
+          PY

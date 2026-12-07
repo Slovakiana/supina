@@ -1,0 +1,30 @@
+name: Supina learned cognitive evidence
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/learned_cognitive_core.py','brain/lab/train_cognitive_evidence.py','.github/workflows/supina-learned-cognition.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download 47842625445 -n carp-neural-continued-v1 -D neural-weights
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/train_cognitive_evidence.py neural-weights
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cognitive-evidence-v1
+          path: brain/lab/results/cognitive-evidence-v1/
+          if-no-files-found: error
+          retention-days: 30
