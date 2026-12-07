@@ -5,7 +5,7 @@ import csv,io,json,re,urllib.request,collections,random
 from pathlib import Path
 from datetime import datetime
 URL="https://zenodo.org/records/17404087/files/Melops_metadata.txt?download=1"
-def select(raw,limit=100):
+def select(raw,limit=100,offset=0):
     text=raw.decode("utf-8-sig")
     dialect=csv.Sniffer().sniff(text[:16384],delimiters="\t,;")
     reader=csv.DictReader(io.StringIO(text),dialect=dialect)
@@ -24,7 +24,7 @@ def select(raw,limit=100):
         groups[fid,side].setdefault(date,row["filename_year"])
     ids=sorted({fid for (fid,side),dates in groups.items() if len(dates)>=2})
     random.Random(42).shuffle(ids)
-    selected=ids[:limit];records=[]
+    selected=ids[offset:offset+limit];records=[]
     for j,fid in enumerate(selected):
         split="train" if j<int(.6*len(selected)) else "validation" if j<int(.8*len(selected)) else "test"
         for side in ("left","right"):
@@ -37,8 +37,11 @@ def main():
     req=urllib.request.Request(URL,headers={"User-Agent":"SupinaResearch/1.0"})
     with urllib.request.urlopen(req,timeout=60) as f:raw=f.read(8*1024*1024+1)
     if len(raw)>8*1024*1024:raise ValueError("Metadata limit exceeded")
-    report=select(raw)
+    import argparse
+    p=argparse.ArgumentParser();p.add_argument("--offset",type=int,default=0);p.add_argument("--limit",type=int,default=100);p.add_argument("--output",default="brain/lab/results/melops-selection.json");args=p.parse_args()
+    if not 0<=args.offset<=1800 or not 1<=args.limit<=100:raise ValueError("Selection outside bounded limits")
+    report=select(raw,args.limit,args.offset)
     if not report["observations"]:raise ValueError("No eligible observations; check source schema")
-    Path("brain/lab/results/melops-selection.json").write_text(json.dumps(report,indent=2))
+    Path(args.output).write_text(json.dumps(report,indent=2))
     print({k:v for k,v in report.items() if k!="records"})
 if __name__=="__main__":main()
