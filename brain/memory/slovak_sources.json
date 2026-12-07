@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "sources": [
+    {
+      "url": "https://www.srzmichalovce.sk/fotoalbumy/",
+      "name": "SRZ Michalovce",
+      "scope": "Zemplinska sirava",
+      "status": "permission_required"
+    },
+    {
+      "url": "https://www.srztopolcany.sk/galeria-ulovkov.php?action=view&fish=kapor",
+      "name": "SRZ Topolcany",
+      "status": "permission_required"
+    },
+    {
+      "url": "https://mosrzdunajskaluzna.wbl.sk/VASE-ULOVKY30.html",
+      "name": "SRZ Dunajska Luzna",
+      "status": "permission_required"
+    },
+    {
+      "url": "https://lotoslake.sk/rybolov/",
+      "name": "LotosLake",
+      "status": "permission_required"
+    }
+  ],
+  "recapture_leads": [
+    {
+      "url": "https://www.slovenskyrybar.sk/magazin/8-2022/majova-vyprava-na-strkovisko",
+      "description": "20.4 kg common carp, reported recapture after two days",
+      "status": "author_reported_not_biometrically_verified"
+    },
+    {
+      "url": "https://www.slovenskyrybar.sk/magazin/6-2015/vody-nasmu-srdcu-blizke",
+      "description": "95 cm carp at Motova, reported recapture",
+      "status": "author_reported_not_biometrically_verified"
+    }
+  ],
+  "policy": "No image download or training from these sources until rights and intended use are verified. No inferred identity labels."
+}
