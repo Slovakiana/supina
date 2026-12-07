@@ -1,0 +1,24 @@
+# Optional HTTPS overlay for the first isolated pilot.
+# docker compose -f compose.yaml -f compose.https.yaml up -d --build
+services:
+  gateway:
+    image: caddy:2
+    environment:
+      BRAIN_DOMAIN: ${BRAIN_DOMAIN:?Set staging DNS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - gateway-data:/data
+      - gateway-config:/config
+    restart: unless-stopped
+    depends_on:
+      brain:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+volumes:
+  gateway-data:
+  gateway-config:
