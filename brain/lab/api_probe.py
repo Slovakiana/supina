@@ -33,10 +33,17 @@ async def image_diagnostic(request):
     status={"ok":200,"busy":503,"fixture_required":400,"failed":500}[result["status"]]
     return reply(result,status)
 
+async def auth_probe(request):
+    # Fixed public sentinel only; never echo credentials or perform account lookup.
+    if request.headers.get("authorization")!="Bearer supina-public-header-probe-v1":
+        return reply({"status":"unauthorized","identification_enabled":False},401)
+    return reply({"status":"ok","authorization_forwarded":True,"identification_enabled":False})
+
 app=st.App(str(Path(__file__).with_name("app.py")),routes=[
     Route("/api/health",health,methods=["GET"]),
     Route("/healthz-supina",health,methods=["GET"]),
     Route("/api/capabilities",capabilities,methods=["GET"]),
     Route("/api/diagnostic",diagnostic,methods=["POST"]),
     Route("/api/diagnostic/image",image_diagnostic,methods=["POST"]),
+    Route("/api/diagnostic/auth-header",auth_probe,methods=["POST"]),
 ])
