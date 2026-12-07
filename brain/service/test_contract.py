@@ -66,3 +66,11 @@ class V2Tests(unittest.TestCase):
         identify.return_value=svc.IdentifyResult(is_new=True,candidates=[],model="test",gallery=0,took_ms=12)
         r=self.client.post("/v2/identify",data=self.data,files={"photo":("a.jpg",b"test","image/jpeg")}).json()
         self.assertEqual(r["status"],"insufficient_evidence")
+
+    @patch.object(svc.httpx,"get")
+    def test_gallery_overflow(self,get):
+        get.return_value.status_code=200
+        get.return_value.json.return_value=[{}]*(svc.MAX_GALLERY+1)
+        with self.assertRaises(svc.HTTPException) as ctx:
+            svc._gallery("token","water","carp","left")
+        self.assertEqual(ctx.exception.status_code,503)
