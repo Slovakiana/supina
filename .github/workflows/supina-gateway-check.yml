@@ -1,0 +1,23 @@
+name: Supina gateway configuration
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-gateway-check.yml','brain/deploy/compose*.yaml','brain/deploy/Caddyfile']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose configuration
+        working-directory: brain/deploy
+        env:
+          SUPABASE_URL: https://example.invalid
+          SUPABASE_KEY: fixture-key
+          BRAIN_DOMAIN: brain.example.invalid
+        run: docker compose -f compose.yaml -f compose.https.yaml config --quiet
+      - name: Validate gateway configuration without certificate issuance
+        run: docker run --rm -e BRAIN_DOMAIN=brain.example.invalid -v "$PWD/brain/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile --validate
