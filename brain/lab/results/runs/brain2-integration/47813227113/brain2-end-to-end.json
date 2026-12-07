@@ -1,0 +1,70 @@
+{
+  "status": "passed",
+  "elapsed_ms": 300.7422219999967,
+  "result": {
+    "status": "manual_review",
+    "candidates": [
+      {
+        "identity": "0",
+        "observation": "0",
+        "score": 1141,
+        "regions": {
+          "middle": 1131,
+          "rear": 1141,
+          "upper": 1135
+        },
+        "neural": {
+          "middle": 0.9999999942760693,
+          "rear": 0.9999999902960358,
+          "upper": 0.9999999946756033
+        },
+        "evidence_network": {
+          "middle": 1.0,
+          "rear": 1.0,
+          "upper": 1.0
+        }
+      },
+      {
+        "identity": "1",
+        "observation": "1",
+        "score": 2,
+        "regions": {
+          "middle": 2,
+          "rear": 2,
+          "upper": 0
+        },
+        "neural": {
+          "middle": 0.9999990469703531,
+          "rear": 0.9999951498296304,
+          "upper": 0.9999995442238879
+        },
+        "evidence_network": {
+          "middle": 0.0006965536851542714,
+          "rear": 3.153343190511657e-06,
+          "upper": 1.309221827197636e-05
+        }
+      }
+    ],
+    "trace": [
+      {
+        "stage": "vision",
+        "regions": [
+          "middle",
+          "rear",
+          "upper"
+        ]
+      },
+      {
+        "stage": "memory",
+        "compared_identities": 2
+      },
+      {
+        "stage": "decision",
+        "margin": 1139,
+        "neural_role": "advisory_only",
+        "policy": "research"
+      }
+    ]
+  },
+  "note": "Synthetic textures, local staged memory, not field validation or live deployment."
+}
