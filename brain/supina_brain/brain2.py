@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from .multiregion import compare_regions
 from .model_registry import pair_score
-import math
+from .evidence_network import evidence_score
 
 @dataclass
 class MemoryRecord:
@@ -13,8 +13,9 @@ class MemoryRecord:
     regions: dict
 
 class Brain2:
-    def __init__(self, metric=None, max_records=200):
+    def __init__(self, metric=None, max_records=200, evidence=None):
         self.metric=metric
+        self.evidence=evidence
         self.max_records=max_records
         self.records=[]
     def remember(self, record, *, confirmed=False):
@@ -32,11 +33,15 @@ class Brain2:
             if r.species!=species or r.side!=side or r.observation==exclude_observation:continue
             ev=compare_regions(regions,r.regions)
             if not ev["usable_regions"]:continue
-            neural={}
+            neural={};fusion={}
             if self.metric is not None:
                 for name in ev["regions"]:
                     neural[name]=pair_score(regions[name].des,r.regions[name].des,self.metric)
-            row={"identity":r.identity,"observation":r.observation,"score":ev["best_region_score"],"regions":ev["regions"],"neural":neural}
+                    if self.evidence is not None:
+                        n=min(len(regions[name]),len(r.regions[name]))
+                        s=ev["regions"][name]
+                        if 0<=s<=n and n>=8:fusion[name]=evidence_score(s,n,neural[name],self.evidence)
+            row={"identity":r.identity,"observation":r.observation,"score":ev["best_region_score"],"regions":ev["regions"],"neural":neural,"evidence_network":fusion}
             if r.identity not in best or row["score"]>best[r.identity]["score"]:best[r.identity]=row
         ranked=sorted(best.values(),key=lambda x:(-x["score"],x["identity"]))
         trace.append({"stage":"memory","compared_identities":len(ranked)})
