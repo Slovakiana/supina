@@ -4,6 +4,11 @@ on:
     branches: [brain-lab-v1]
     paths: ['app/**','.github/workflows/supina-pilot-apk.yml']
   workflow_dispatch:
+    inputs:
+      brain_url:
+        description: 'HTTPS adresa mozgu (napr. Tailscale Funnel https://<pc>.<tailnet>.ts.net)'
+        required: false
+        default: 'https://supina-brain-api.streamlit.app/~/+/api'
 permissions:
   contents: read
 jobs:
@@ -28,10 +33,13 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - name: Build isolated pilot
+        env:
+          BRAIN_URL: ${{ inputs.brain_url || 'https://supina-brain-api.streamlit.app/~/+/api' }}
         run: |
+          case "$BRAIN_URL" in https://*) ;; *) echo "BRAIN_URL must be https"; exit 1;; esac
           sed -i '/applicationId = "sk.supina.supina"/s/sk.supina.supina/sk.supina.supina.brainpilot/' android/app/build.gradle.kts
           sed -i 's/android:label="Šupina"/android:label="Šupina Brain Pilot"/' android/app/src/main/AndroidManifest.xml
-          flutter build apk --debug --dart-define=BRAIN_URL=https://supina-brain-api.streamlit.app/~/+/api
+          flutter build apk --debug --dart-define=BRAIN_URL="$BRAIN_URL"
           sha256sum build/app/outputs/flutter-apk/app-debug.apk > build/app/outputs/flutter-apk/app-debug.apk.sha256
       - uses: actions/upload-artifact@v4
         with:

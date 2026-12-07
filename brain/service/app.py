@@ -39,6 +39,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel
 from uuid import UUID
 from service.memory_store import Memory, MemoryUnavailable
+from service import neural as N
 
 from supina_brain import __version__
 from supina_brain import features as F
@@ -56,7 +57,12 @@ THRESHOLD = float(os.environ.get("BRAIN_THRESHOLD", "25"))
 SLOPE = float(os.environ.get("BRAIN_SLOPE", "0.12"))
 MAX_UPLOAD = 15 * 1024 * 1024
 MAX_GALLERY = 200
+MAX_CANDIDATES = 5
 MODEL = f"supina-brain-{__version__}"
+NEURAL_MODEL = f"carp-neural-{N.DIGEST[:12]}"
+# Kosínus, od ktorého neurónový signál sám pridá kandidáta (prah 0.65 z open-set
+# experimentu na kontrolovaných dátach; v teréne nekalibrovaný).
+NEURAL_FLOOR = float(os.environ.get("BRAIN_NEURAL_FLOOR", "0.65"))
 
 log = logging.getLogger("supina-brain")
 app = FastAPI(title="Šupina Brain", version=__version__)
@@ -77,6 +83,7 @@ class Candidate(BaseModel):
     score: int
     confidence: float
     catch_id: str
+    neural_similarity: float | None = None
 
 
 class IdentifyResult(BaseModel):
@@ -162,9 +169,54 @@ def _decode_photo(data):
     return img
 
 
+def _analyze(img: np.ndarray, head_right: bool | None) -> tuple[list[F.Features], object]:
+    """Vyreže rybu a spočíta odtlačok (ako F.from_photo, ale bez dočasného súboru)."""
+    from supina_brain import segment
+    c = segment.cut(img, head_right)
+    out = [F.extract(*F.prepare(c.image, c.mask))]
+    if c.uncertain:
+        out.append(F.extract(*F.prepare(cv2.flip(c.image, 1), cv2.flip(c.mask, 1))))
+    return out, c
+
+
+def _emb_file(catch_id: str, photo_path: str, side: str) -> Path:
+    cf = _cache_file(catch_id, photo_path, side)
+    return cf.with_name(f"{cf.stem}.{N.DIGEST[:12]}.emb.npz")
+
+
+def _load_emb(path: Path) -> dict[str, np.ndarray] | None:
+    if not path.exists():
+        return None
+    try:
+        with np.load(path, allow_pickle=False) as z:
+            out = {k: z[k] for k in z.files if k in N.REGIONS}
+        if all(v.shape == (256,) and v.dtype == np.float32 and np.isfinite(v).all() for v in out.values()):
+            return out
+    except (OSError, ValueError, KeyError):
+        pass
+    log.warning("Invalid cached embedding; recomputing")
+    return None
+
+
+def _save_npz(target: Path, **arrays) -> None:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(dir=CACHE, suffix=".npz")
+    os.close(fd)
+    try:
+        np.savez(name, **arrays)
+        os.replace(name, target)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def _prints_for(row: dict, token: str) -> F.Features | None:
-    """Odtlačok fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
+    return _gallery_entry(row, token, neural=False)[0]
+
+
+def _gallery_entry(row: dict, token: str, neural: bool) -> tuple[F.Features | None, dict]:
+    """Odtlačok a neurónové vektory fotky úlovku z galérie (z cache, inak stiahne a spočíta)."""
     cf = _cache_file(row["id"], row["photo_path"], row["side"])
+    ef = _emb_file(row["id"], row["photo_path"], row["side"])
     # Galéria sú úlovky, ktoré rybárovi ukázala databáza (RLS na catches,
     # súkromné úlovky iných tam nie sú). Fotky v buckete sú verejné, ale
     # Storage dovolí cez /authenticated čítať iba vlastné súbory, takže by
@@ -175,44 +227,44 @@ def _prints_for(row: dict, token: str) -> F.Features | None:
     try:
         with httpx.stream("GET", url, headers=_headers(token), timeout=30) as r:
             if r.status_code != 200:
-                return None
+                return None, {}
+            cached = None
             if cf.exists():
                 try:
                     with np.load(cf, allow_pickle=False) as z:
                         if (z["xy"].ndim==2 and z["xy"].shape[1]==2 and 8<=len(z["xy"])<=10000 and z["des"].shape==(len(z["xy"]),128) and np.isfinite(z["xy"]).all() and np.isfinite(z["des"]).all() and z["des"].dtype==np.float32 and z["xy"].dtype==np.float32):
-                            return F.Features(z["xy"], z["des"])
+                            cached = F.Features(z["xy"], z["des"])
                 except (OSError, ValueError, KeyError):
                     log.warning("Invalid cached fingerprint; recomputing")
+            emb = _load_emb(ef) if neural else {}
+            if cached is not None and emb is not None:
+                return cached, emb
             data = bytearray()
             for block in r.iter_bytes():
                 data.extend(block)
                 if len(data) > MAX_UPLOAD:
-                    return None
+                    return None, {}
     except httpx.RequestError:
-        return None
-    with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
-        try:
-            img=_decode_photo(data)
-        except HTTPException:
-            return None
-        if not cv2.imwrite(tmp.name,img):return None
-        try:
-            f = F.from_photo(tmp.name, head_right=row["side"] == "right")[0]
-        except Exception as e:  # noqa: BLE001 – fotka bez ryby a pod.
-            log.warning("galéria %s: %s", row["id"], e)
-            f = F.Features(np.zeros((0, 2), np.float32),
-                           np.zeros((0, 128), np.float32))
-    if len(f)<8:
-        return None
-    CACHE.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=CACHE, suffix=".npz", delete=False) as tmp:
-        name = tmp.name
+        return None, {}
     try:
-        np.savez(name, xy=f.xy, des=f.des)
-        os.replace(name, cf)
-    finally:
-        Path(name).unlink(missing_ok=True)
-    return f
+        img=_decode_photo(data)
+    except HTTPException:
+        return None, {}
+    emb = {}
+    try:
+        prints, cut = _analyze(img, row["side"] == "right")
+        f = prints[0]
+        if neural:
+            emb = N.embed(cut.image, cut.mask)
+            _save_npz(ef, **emb)
+    except Exception as e:  # noqa: BLE001 – fotka bez ryby a pod.
+        log.warning("galéria %s: %s", row["id"], e)
+        f = F.Features(np.zeros((0, 2), np.float32),
+                       np.zeros((0, 128), np.float32))
+    if len(f)<8:
+        return None, emb
+    _save_npz(cf, xy=f.xy, des=f.des)
+    return f, emb
 
 
 @app.get("/health")
@@ -239,35 +291,52 @@ def identify(
     except httpx.RequestError as e:
         raise HTTPException(503, "Gallery temporarily unavailable") from e
 
+    neural = N.is_carp(species) and N.status()["enabled"]
     with _inference_slot():
-        with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
-            cv2.imwrite(tmp.name, img)
-            try:
-                query = F.from_photo(tmp.name, head_right=side == "right")
-            except Exception as e:  # noqa: BLE001
-                log.warning("identify: %r", e)
-                raise HTTPException(
-                    422, "Na fotke som nenašiel rybu. Odfoť celý bok ryby "
-                         "v rámčeku.") from e
+        try:
+            query, cut = _analyze(img, side == "right")
+        except Exception as e:  # noqa: BLE001
+            log.warning("identify: %r", e)
+            raise HTTPException(
+                422, "Na fotke som nenašiel rybu. Odfoť celý bok ryby "
+                     "v rámčeku.") from e
         if not any(len(f)>=8 for f in query):
             raise HTTPException(422, 'Insufficient biometric detail; recapture the fish flank')
+        q_emb = N.embed(cut.image, cut.mask) if neural else {}
         brain = Brain(threshold=THRESHOLD, slope=SLOPE)
         catch_of: dict[str, str] = {}
+        neural_best: dict[str, tuple[float, str]] = {}
         for row in rows:
-            f = _prints_for(row, token)
+            f, emb = _gallery_entry(row, token, neural=bool(q_emb))
             if f is not None:
                 brain.records.append(Record(row["fish_id"], row["id"], f))
+            s = N.similarity(q_emb, emb) if q_emb else None
+            if s is not None and s > neural_best.get(row["fish_id"], (-2.0, ""))[0]:
+                neural_best[row["fish_id"]] = (s, row["id"])
         d = brain.identify(query, top=3)
-        for c in d.candidates:
-            catch_of[c.fish_id] = c.photo_id
+
+    geo = {c.fish_id: c for c in d.candidates if c.score > 0}
+    for c in geo.values():
+        catch_of[c.fish_id] = c.photo_id
+    strong = {fid: v for fid, v in neural_best.items() if v[0] >= NEURAL_FLOOR}
+    for fid, (_, cid) in strong.items():
+        catch_of.setdefault(fid, cid)
+    # Poradie: spojenie poradí oboch signálov (reciprocal rank fusion), nie
+    # zlúčené skóre – geometria a kosínus majú rôzne, nekalibrované stupnice.
+    geo_rank = {fid: i for i, fid in enumerate(sorted(geo, key=lambda k: -geo[k].score))}
+    neu_rank = {fid: i for i, fid in enumerate(sorted(neural_best, key=lambda k: -neural_best[k][0]))}
+    fused = sorted(set(geo) | set(strong), key=lambda k: -(
+        (1 / (10 + geo_rank[k]) if k in geo_rank else 0) +
+        (1 / (10 + neu_rank[k]) if k in neu_rank else 0)))[:MAX_CANDIDATES]
 
     return IdentifyResult(
-        is_new=d.is_new,
-        candidates=[Candidate(fish_id=c.fish_id, score=c.score,
-                              confidence=round(c.confidence, 3),
-                              catch_id=catch_of[c.fish_id])
-                    for c in d.candidates if c.score > 0],
-        model=MODEL,
+        is_new=d.is_new and not strong,
+        candidates=[Candidate(fish_id=fid, score=geo[fid].score if fid in geo else 0,
+                              confidence=round(geo[fid].confidence, 3) if fid in geo else 0.0,
+                              catch_id=catch_of[fid],
+                              neural_similarity=round(neural_best[fid][0], 4) if fid in neural_best else None)
+                    for fid in fused],
+        model=MODEL + ("+" + NEURAL_MODEL if q_emb else ""),
         gallery=len(brain.records),
         took_ms=int((time.time() - t0) * 1000),
         gallery_requested=len(rows),
@@ -352,6 +421,7 @@ def capabilities():
             "max_upload_bytes":MAX_UPLOAD,"max_pixels":25000000,"max_gallery":MAX_GALLERY,
             "sides":["left","right"],"automatic_identity_write":False,
             "identification_enabled":_identification_enabled(),
+            "neural_enabled":N.status()["enabled"],
             "memory_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1",
             "memory_writes_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1" and os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")=="1"}
 
@@ -362,7 +432,8 @@ def identify_v2(photo:UploadFile=File(...),water_id:UUID=Form(...),
                 authorization:str|None=Header(None)):
     # The existing gallery and segmentation path is used until Brain2 is field validated.
     result=identify(photo,str(water_id),species,side,authorization)
-    candidates=[{"fish_id":c.fish_id,"catch_id":c.catch_id,"geometric_score":c.score}
+    candidates=[{"fish_id":c.fish_id,"catch_id":c.catch_id,"geometric_score":c.score,
+                 "neural_similarity":c.neural_similarity}
                 for c in result.candidates]
     return {"api_version":2,"model":result.model,"status":"incomplete_gallery" if not result.gallery_complete else "manual_review" if candidates else "insufficient_evidence",
             "candidates":candidates,"gallery":result.gallery,"gallery_requested":result.gallery_requested,
@@ -391,3 +462,4 @@ def warmup_if_enabled():
     if os.environ.get("BRAIN_WARMUP")=="1":
         from supina_brain.segment import _load
         with _lock:_load()
+        log.info("neural: %s", N.status())
