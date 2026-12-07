@@ -736,7 +736,7 @@ class SupabaseRepository extends SupinaRepository {
         ..followRedirects = false;
       final client = http.Client();
       try {
-        final caps = await http.Response.fromStream(await client.send(probe))
+        final caps = await client.send(probe).then(http.Response.fromStream)
             .timeout(const Duration(seconds: 15));
         if (caps.statusCode != 200) {
           return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
@@ -760,45 +760,45 @@ class SupabaseRepository extends SupinaRepository {
           ..fields['species'] = species
           ..fields['side'] = side.name
           ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: 'fish.jpg'));
-        final res = await http.Response.fromStream(await client.send(req))
+        final res = await client.send(req).then(http.Response.fromStream)
             .timeout(const Duration(seconds: 120));
-      if (res.statusCode == 422) {
-        return manual(
-          tr(
-            'Na fotke som nenašiel rybu. Vyber rybu ručne alebo odfoť '
-            'celý bok ryby v rámčeku.',
-          ),
+        if (res.statusCode == 422) {
+          return manual(
+            tr(
+              'Na fotke som nenašiel rybu. Vyber rybu ručne alebo odfoť '
+              'celý bok ryby v rámčeku.',
+            ),
+          );
+        }
+        if (res.statusCode != 200) {
+          return manual(
+            trf('Mozog Šupiny teraz neodpovedá ({0}).', [res.statusCode]),
+          );
+        }
+        final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+        if (body['api_version'] != 2 || body['gallery_complete'] != true || body['status'] != 'manual_review' || body['automatic_identity_write'] != false) {
+          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        }
+        final candidates = <MatchCandidate>[];
+        for (final c in (body['candidates'] as List).cast<Map>()) {
+          final fish = fishCache[c['fish_id'] as String];
+          if (fish == null) continue;
+          candidates.add(
+            MatchCandidate(
+              fish: fish,
+              score: 0,
+              points: c['geometric_score'] as int?,
+              catchId: c['catch_id'] as String?,
+            ),
+          );
+        }
+        if (candidates.isEmpty) return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        return MatchResult(
+          candidates: candidates,
+          brainSaidNew: false,
+          model: body['model'] as String,
+          tookMs: body['took_ms'] as int?,
         );
-      }
-      if (res.statusCode != 200) {
-        return manual(
-          trf('Mozog Šupiny teraz neodpovedá ({0}).', [res.statusCode]),
-        );
-      }
-      final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
-      if (body['api_version'] != 2 || body['gallery_complete'] != true || body['status'] != 'manual_review' || body['automatic_identity_write'] != false) {
-        return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
-      }
-      final candidates = <MatchCandidate>[];
-      for (final c in (body['candidates'] as List).cast<Map>()) {
-        final fish = fishCache[c['fish_id'] as String];
-        if (fish == null) continue;
-        candidates.add(
-          MatchCandidate(
-            fish: fish,
-            score: 0,
-            points: c['geometric_score'] as int?,
-            catchId: c['catch_id'] as String?,
-          ),
-        );
-      }
-      if (candidates.isEmpty) return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
-      return MatchResult(
-        candidates: candidates,
-        brainSaidNew: false,
-        model: body['model'] as String,
-        tookMs: body['took_ms'] as int?,
-      );
       } finally {
         client.close();
       }
