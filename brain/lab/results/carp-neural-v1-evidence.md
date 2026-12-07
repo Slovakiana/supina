@@ -17,3 +17,7 @@ The smaller gallery and changed protocol prevent direct comparison with the orig
 Memory unit checks: https://github.com/Slovakiana/supina/actions/runs/47840982284 (success).
 Actual trained-weight memory reload: https://github.com/Slovakiana/supina/actions/runs/47840574517 (success). Verified SHA256, 12 reference embeddings, six held-out identities, 31/36 correct queries. Same controlled test cohort; no independent field evidence. Resumed training not yet confirmed.
 Next priority: independent consented carp recapture photos with identity and capture-event labels; freeze an independent test cohort before further model selection.
+
+## Continued training and persistent memory
+Continued training run https://github.com/Slovakiana/supina/actions/runs/47842625445 succeeded. Candidate digest 790eb7e2ed3d801c88639fe37078d3588cf9e635d5289b7ea441efe84cfdfdc5. Validation 33/36 vs 32/36; reused test 33/36 vs 31/36; simulated unknown acceptance 0/36 vs 5/36; known correct acceptance 24/36 vs 25/36. Same training data, not new experience. Research only; no promotion.
+Persistent pipeline https://github.com/Slovakiana/supina/actions/runs/47844503499 succeeded with parent weights, 31/36 after reopening SQLite. Manifest admission unit test https://github.com/Slovakiana/supina/actions/runs/47844926871 succeeded.
