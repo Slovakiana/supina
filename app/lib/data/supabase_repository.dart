@@ -716,30 +716,52 @@ class SupabaseRepository extends SupinaRepository {
     required String species,
     required FishSide side,
   }) async {
-    if (brainUrl.isEmpty) {
-      return super.findMatches(
-        photoPath: photoPath,
-        waterId: waterId,
-        species: species,
-        side: side,
-      );
-    }
     MatchResult manual(String problem) => MatchResult(
       candidates: manualCandidates(waterId, species),
       brainSaidNew: false,
       model: 'offline',
       problem: problem,
     );
+    if (brainUrl.isEmpty) {
+      return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+    }
     try {
-      final req = http.MultipartRequest('POST', Uri.parse('$brainUrl/identify'))
-        ..headers.addAll(_brainAuth)
-        ..fields['water_id'] = waterId
-        ..fields['species'] = species
-        ..fields['side'] = side.name
-        ..files.add(await http.MultipartFile.fromPath('photo', photoPath));
-      final res = await http.Response.fromStream(
-        await req.send().timeout(const Duration(seconds: 60)),
-      );
+      final base = Uri.parse(brainUrl);
+      if (base.scheme != 'https' || base.host.isEmpty ||
+          base.userInfo.isNotEmpty || base.hasQuery || base.hasFragment) {
+        return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+      }
+      final root = brainUrl.replaceFirst(RegExp(r'/+$'), '');
+      final probe = http.Request('GET', Uri.parse('$root/v2/capabilities'))
+        ..followRedirects = false;
+      final client = http.Client();
+      try {
+        final caps = await http.Response.fromStream(await client.send(probe))
+            .timeout(const Duration(seconds: 15));
+        if (caps.statusCode != 200) {
+          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        }
+        final capabilities = jsonDecode(caps.body) as Map;
+        if (capabilities['identification_enabled'] != true ||
+            capabilities['api_version'] != 2 ||
+            capabilities['automatic_identity_write'] != false ||
+            capabilities['decision_policy'] != 'manual_review_only' ||
+            _sb.auth.currentSession == null) {
+          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        }
+        final bytes = await cleanPhoto(photoPath);
+        if (bytes.length > 15 * 1024 * 1024) {
+          return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+        }
+        final req = http.MultipartRequest('POST', Uri.parse('$root/v2/identify'))
+          ..followRedirects = false
+          ..headers.addAll(_brainAuth)
+          ..fields['water_id'] = waterId
+          ..fields['species'] = species
+          ..fields['side'] = side.name
+          ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: 'fish.jpg'));
+        final res = await http.Response.fromStream(await client.send(req))
+            .timeout(const Duration(seconds: 120));
       if (res.statusCode == 422) {
         return manual(
           tr(
@@ -754,6 +776,9 @@ class SupabaseRepository extends SupinaRepository {
         );
       }
       final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+      if (body['api_version'] != 2 || body['gallery_complete'] != true || body['status'] != 'manual_review' || body['automatic_identity_write'] != false) {
+        return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
+      }
       final candidates = <MatchCandidate>[];
       for (final c in (body['candidates'] as List).cast<Map>()) {
         final fish = fishCache[c['fish_id'] as String];
@@ -761,36 +786,30 @@ class SupabaseRepository extends SupinaRepository {
         candidates.add(
           MatchCandidate(
             fish: fish,
-            score: (c['confidence'] as num).toDouble(),
-            points: c['score'] as int?,
+            score: 0,
+            points: c['geometric_score'] as int?,
             catchId: c['catch_id'] as String?,
           ),
         );
       }
+      if (candidates.isEmpty) return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
       return MatchResult(
         candidates: candidates,
-        brainSaidNew: body['is_new'] as bool,
+        brainSaidNew: false,
         model: body['model'] as String,
         tookMs: body['took_ms'] as int?,
       );
-    } on Exception catch (e) {
-      debugPrint('mozog: $e');
+      } finally {
+        client.close();
+      }
+    } catch (_) {
       return manual(tr('Mozog Šupiny je nedostupný, skontroluj pripojenie.'));
     }
   }
 
   /// Povie mozgu, nech si predpočíta odtlačok nového úlovku.
   void _enroll(String catchId) {
-    if (brainUrl.isEmpty) return;
-    unawaited(
-      http
-          .post(
-            Uri.parse('$brainUrl/enroll'),
-            headers: {..._brainAuth, 'Content-Type': 'application/json'},
-            body: jsonEncode({'catch_id': catchId}),
-          )
-          .then<void>((_) {}, onError: (Object e) => debugPrint('enroll: $e')),
-    );
+    // Disabled for cloud pilot until authenticated enrollment is verified.
   }
 
   @override
@@ -800,14 +819,14 @@ class SupabaseRepository extends SupinaRepository {
     required String? chosenFishId,
     required bool choseNew,
   }) async {
-    if (result.isDemo) return;
+    if (result.isDemo || result.model == 'offline') return;
     try {
       await _sb.from('match_feedback').insert({
         'catch_id': catchId,
         'model': result.model,
         'suggested': [
           for (final c in result.candidates)
-            {'fish_id': c.fish.id, 'score': c.points, 'confidence': c.score},
+            {'fish_id': c.fish.id, 'score': c.points, 'confidence': null},
         ],
         'brain_said_new': result.brainSaidNew,
         'chosen_fish_id': chosenFishId,
