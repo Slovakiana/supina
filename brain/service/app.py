@@ -52,6 +52,7 @@ CACHE = Path(os.environ.get("BRAIN_CACHE", "/data/prints"))
 THRESHOLD = float(os.environ.get("BRAIN_THRESHOLD", "25"))
 SLOPE = float(os.environ.get("BRAIN_SLOPE", "0.12"))
 MAX_UPLOAD = 15 * 1024 * 1024
+MAX_GALLERY = 200
 MODEL = f"supina-brain-{__version__}"
 
 log = logging.getLogger("supina-brain")
@@ -110,11 +111,18 @@ def _gallery(token: str, water_id: str, species: str, side: str) -> list[dict]:
             "fish.species": f"eq.{species}",
             "side": f"eq.{side}",
             "photo_path": "not.is.null",
+            "order": "id.asc",
+            "limit": MAX_GALLERY + 1,
         },
         headers=_headers(token), timeout=20)
     if r.status_code != 200:
         raise HTTPException(502, "Nepodarilo sa načítať galériu revíru.")
-    return r.json()
+    rows = r.json()
+    if not isinstance(rows, list):
+        raise HTTPException(502, "Invalid gallery response")
+    if len(rows) > MAX_GALLERY:
+        raise HTTPException(503, "Gallery capacity exceeded; narrow the search")
+    return rows
 
 
 def _cache_file(catch_id: str, photo_path: str, side: str) -> Path:
@@ -191,7 +199,10 @@ def identify(
         raise HTTPException(400, "Neviem prečítať fotku.")
     if img.shape[0] * img.shape[1] > 25_000_000:
         raise HTTPException(413, "Maximum 25 MP.")
-    rows = _gallery(token, water_id, species, side)
+    try:
+        rows = _gallery(token, water_id, species, side)
+    except httpx.RequestError as e:
+        raise HTTPException(503, "Gallery temporarily unavailable") from e
 
     with _lock:
         with tempfile.NamedTemporaryFile(suffix=".jpg") as tmp:
@@ -290,7 +301,7 @@ def memory_confirm(observation:UUID,body:ConfirmObservation,authorization:str|No
 @app.get("/v2/capabilities")
 def capabilities():
     return {"api_version":2,"model":MODEL,"decision_policy":"manual_review_only",
-            "max_upload_bytes":MAX_UPLOAD,"max_pixels":25000000,
+            "max_upload_bytes":MAX_UPLOAD,"max_pixels":25000000,"max_gallery":MAX_GALLERY,
             "sides":["left","right"],"automatic_identity_write":False,
             "memory_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1",
             "memory_writes_enabled":os.environ.get("BRAIN_MEMORY_ENABLED")=="1" and os.environ.get("BRAIN_MEMORY_WRITES_ENABLED")=="1"}
