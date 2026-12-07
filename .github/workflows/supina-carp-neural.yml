@@ -1,0 +1,26 @@
+name: Supina carp neural training
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['brain/lab/train_carp_neural.py','.github/workflows/supina-carp-neural.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -r brain/lab/requirements.txt safetensors
+      - run: python brain/lab/train_carp_neural.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carp-neural-v1
+          path: brain/lab/results/carp-neural-v1/
+          if-no-files-found: error
+          retention-days: 30
