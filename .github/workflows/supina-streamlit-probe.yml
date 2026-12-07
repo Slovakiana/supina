@@ -27,6 +27,15 @@ jobs:
           done
           cat streamlit.log
           exit 1
+      - name: Verify POST and geometry
+        run: |
+          streamlit run brain/lab/api_probe.py --server.headless true --server.port 8502 > diagnostic-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8502/api/capabilities > capabilities.json; then break; fi
+            sleep 2
+          done
+          curl -fsS -X POST http://127.0.0.1:8502/api/diagnostic > diagnostic.json
+          python -c "import json; d=json.load(open('diagnostic.json')); assert d['status']=='ok' and d['same_score']>=40 and d['unrelated_score']<8"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -34,3 +43,6 @@ jobs:
           path: |
             streamlit.log
             probe.json
+            diagnostic.json
+            capabilities.json
+            diagnostic-server.log
