@@ -22,6 +22,7 @@ WORKFLOWS={
     "supina-cognitive-agent.yml":"AGENT",
     "supina-brain-console.yml":"CONSOLE",
     "supina-learning-supervisor.yml":"SUPERVISOR",
+    "supina-brain-runtime.yml":"RUNTIME",
 }
 ACTIVE={"queued","in_progress","waiting","requested","pending"}
 
