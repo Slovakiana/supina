@@ -1,0 +1,56 @@
+name: Supina real image HTTP integration
+on:
+  push:
+    branches: [brain-lab-v1]
+    paths: ['.github/workflows/supina-image-integration.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: melops-selected-crops
+          run-id: 47696074725
+          github-token: ${{ github.token }}
+          path: melops-crops
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install httpx
+      - run: docker build -t supina-integration:ci brain
+      - name: Start fixture and isolated brain
+        run: |
+          python brain/service/staging_fixture.py > fixture.log 2>&1 &
+          for i in $(seq 1 10); do [ -s fixture-selection.json ] && break; sleep 1; done
+          test -s fixture-selection.json
+          docker run -d --name brain-integration --memory=4g --cpus=2 --cap-drop=ALL --security-opt=no-new-privileges --add-host=host.docker.internal:host-gateway -p 127.0.0.1:8080:8080 -e SUPABASE_URL=http://host.docker.internal:8091 -e SUPABASE_KEY=fixture-key -e BRAIN_WARMUP=1 -e HF_HUB_OFFLINE=1 -e OMP_NUM_THREADS=2 -e MKL_NUM_THREADS=2 supina-integration:ci
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8080/ready; then exit 0; fi
+            if [ "$(docker inspect -f '{{.State.Running}}' brain-integration)" != true ]; then docker logs brain-integration; exit 1; fi
+            sleep 2
+          done
+          exit 1
+      - run: python brain/service/staging_image_smoke.py
+      - if: always()
+        run: |
+          docker logs brain-integration > integration-container.log 2>&1 || true
+          docker stats --no-stream brain-integration > integration-resources.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: image-http-integration
+          path: |
+            fixture-selection.json
+            image-integration.json
+            fixture.log
+            integration-container.log
+            integration-resources.txt
+          retention-days: 14
+      - if: always()
+        run: docker rm -f brain-integration || true
