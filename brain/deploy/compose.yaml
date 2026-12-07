@@ -21,9 +21,11 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - brain-cache:/data
-      - brain-models:/models
     restart: unless-stopped
     init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
     cpus: 2.0
     mem_limit: 4g
     healthcheck:
@@ -34,4 +36,3 @@ services:
       start_period: 180s
 volumes:
   brain-cache:
-  brain-models:
