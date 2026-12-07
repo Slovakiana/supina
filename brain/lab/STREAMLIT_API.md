@@ -9,3 +9,5 @@ This probe does not load segmentation models, accept images or expose private da
 
 ## Confirmed Community Cloud routing (2026-12-07)
 Owner verified in Safari that https://supina-brain-api.streamlit.app/~/+/api/health returns the expected probe JSON. The root UI also loads. Unprefixed custom paths showed the UI instead. Use /~/+/ as the public route prefix. This confirms GET routing, not authenticated POST, model memory capacity, or production readiness. Identification remains disabled pending those tests.
+
+Cloud diagnostics revision: GET /~/+/api/capabilities and POST /~/+/api/diagnostic (empty body). Synthetic geometry only; no auth token or photos needed. Identification remains disabled. No full photo model dependencies added to the shared lab environment.
