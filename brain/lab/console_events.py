@@ -21,6 +21,7 @@ WORKFLOWS={
     "supina-continual-carp.yml":"CONTINUAL",
     "supina-cognitive-agent.yml":"AGENT",
     "supina-brain-console.yml":"CONSOLE",
+    "supina-learning-supervisor.yml":"SUPERVISOR",
 }
 ACTIVE={"queued","in_progress","waiting","requested","pending"}
 
