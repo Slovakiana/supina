@@ -42,6 +42,12 @@ jobs:
           curl -fsS -X POST --data-binary @fixture.pgm http://127.0.0.1:8502/api/diagnostic/image > image-probe.json
           python -c "import json; d=json.load(open('image-probe.json')); assert d['status']=='ok' and d['score']>=8 and d['identification_enabled'] is False"
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary invalid http://127.0.0.1:8502/api/diagnostic/image)" = 400
+      - name: Verify authorization header transport locally
+        run: |
+          url=http://127.0.0.1:8502/api/diagnostic/auth-header
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$url")" = 401
+          curl -fsS -X POST -H 'Authorization: Bearer supina-public-header-probe-v1' "$url" > auth-probe.json
+          python -c "import json; assert json.load(open('auth-probe.json'))['authorization_forwarded'] is True"
       - name: Verify deployed public cloud route
         run: |
           base='https://supina-brain-api.streamlit.app/~/+/api'
@@ -53,6 +59,9 @@ jobs:
           curl -fsS --max-time 30 -X POST "$base/diagnostic" > public-post.json
           curl -fsS --max-time 30 -X POST --data-binary @fixture.pgm "$base/diagnostic/image" > public-image.json
           python -c "import json; assert all(json.load(open(f))['status']=='ok' for f in ('public-post.json','public-image.json'))"
+          test "$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$base/diagnostic/auth-header")" = 401
+          curl -fsS --max-time 30 -X POST -H 'Authorization: Bearer supina-public-header-probe-v1' "$base/diagnostic/auth-header" > public-auth.json
+          python -c "import json; assert json.load(open('public-auth.json'))['authorization_forwarded'] is True"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,3 +76,5 @@ jobs:
             public-health.json
             public-post.json
             public-image.json
+            auth-probe.json
+            public-auth.json
