@@ -335,3 +335,26 @@ def identify_v2(photo:UploadFile=File(...),water_id:UUID=Form(...),
     return {"api_version":2,"model":result.model,"status":"manual_review" if candidates else "insufficient_evidence",
             "candidates":candidates,"gallery":result.gallery,"took_ms":result.took_ms,
             "automatic_identity_write":False,"calibrated_probability":False}
+
+
+@app.get("/ready")
+def readiness():
+    """Local readiness only; no live auth calls or automatic model downloads."""
+    from fastapi.responses import JSONResponse
+    from supina_brain import segment
+    loaded=all(k in segment._models for k in ("dp","dm","sp","sm"))
+    cache_ok=False
+    try:
+        CACHE.mkdir(parents=True,exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=CACHE) as f:f.write(b"ready");f.flush()
+        cache_ok=True
+    except OSError:pass
+    configured=bool(os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_KEY"))
+    ok=loaded and cache_ok and configured
+    return JSONResponse(status_code=200 if ok else 503,content={"ready":ok,"models_loaded":loaded,"cache_writable":cache_ok,"backend_configured":configured,"live_backend_verified":False})
+
+@app.on_event("startup")
+def warmup_if_enabled():
+    if os.environ.get("BRAIN_WARMUP")=="1":
+        from supina_brain.segment import _load
+        with _lock:_load()
