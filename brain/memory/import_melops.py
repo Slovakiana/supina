@@ -51,7 +51,7 @@ def main():
                 if im.width*im.height>24_000_000:continue
                 im=ImageOps.exif_transpose(im).convert("RGB");im.thumbnail((640,640))
                 im.save(out/(sha+".jpg"),quality=92)
-            seen.add(sha);records.append({**row,"file":sha+".jpg","sha256":sha})
+            seen.add(sha);records.append({**row,"file":sha+".jpg","sha256":sha,"original_sha256":sha,"crop_sha256":hashlib.sha256((out/(sha+".jpg")).read_bytes()).hexdigest()})
     (out/"manifest.json").write_text(json.dumps(records))
     report={"downloaded":len(records),"bytes_transferred":remote.used,"selected":len(selection["records"]),"source":URL,"license":"CC BY 4.0","status":"auxiliary_species_only"}
     Path("brain/lab/results/melops-import.json").write_text(json.dumps(report))
