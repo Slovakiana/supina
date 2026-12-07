@@ -18,6 +18,11 @@ def main():
         assert ref["response"]["gallery_complete"],ref
         assert ref["response"]["candidates"][0]["fish_id"]=="fish-a",ref
         assert not ref["response"]["automatic_identity_write"],ref
-        for row in report["cases"]:assert row["http_status"]==200,row
+        for row in report["cases"]:
+            assert row["http_status"]==200,row
+            assert row["response"]["gallery_complete"],row
+            assert not row["response"]["automatic_identity_write"],row
+            expected="fish-b" if row["case"]=="other" else "fish-a"
+            assert row["response"]["candidates"][0]["fish_id"]==expected,row
     print(json.dumps(report,indent=2))
 if __name__=="__main__":main()
