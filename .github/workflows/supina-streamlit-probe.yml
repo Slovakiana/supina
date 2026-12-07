@@ -36,6 +36,21 @@ jobs:
           done
           curl -fsS -X POST http://127.0.0.1:8502/api/diagnostic > diagnostic.json
           python -c "import json; d=json.load(open('diagnostic.json')); assert d['status']=='ok' and d['same_score']>=40 and d['unrelated_score']<8"
+      - name: Verify bounded image upload locally
+        run: |
+          python -c "import hashlib; open('fixture.pgm','wb').write(b'P5\\n256 256\\n255\\n'+hashlib.shake_256(b'supina-cloud-fixture-v1').digest(256*256))"
+          curl -fsS -X POST --data-binary @fixture.pgm http://127.0.0.1:8502/api/diagnostic/image > image-probe.json
+          python -c "import json; d=json.load(open('image-probe.json')); assert d['status']=='ok' and d['score']>=8 and d['identification_enabled'] is False"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST --data-binary invalid http://127.0.0.1:8502/api/diagnostic/image)" = 400
+      - name: Verify deployed public cloud route
+        continue-on-error: true
+        run: |
+          base='https://supina-brain-api.streamlit.app/~/+/api'
+          curl -fsS --max-time 30 "$base/health" > public-health.json
+          python -c "import json; assert json.load(open('public-health.json'))['revision']=='cloud-diagnostics-v2'"
+          curl -fsS --max-time 30 -X POST "$base/diagnostic" > public-post.json
+          curl -fsS --max-time 30 -X POST --data-binary @fixture.pgm "$base/diagnostic/image" > public-image.json
+          python -c "import json; assert all(json.load(open(f))['status']=='ok' for f in ('public-post.json','public-image.json'))"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -46,3 +61,7 @@ jobs:
             diagnostic.json
             capabilities.json
             diagnostic-server.log
+            image-probe.json
+            public-health.json
+            public-post.json
+            public-image.json
