@@ -1,0 +1,24 @@
+{$BRAIN_DOMAIN} {
+    request_body {
+        max_size 16MB
+    }
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        Cache-Control "no-store"
+    }
+    @pilot {
+        path /health /ready /v2/capabilities /v2/identify /enroll
+    }
+    handle @pilot {
+        reverse_proxy brain:8080 {
+            transport http {
+                dial_timeout 5s
+                response_header_timeout 180s
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
+}
