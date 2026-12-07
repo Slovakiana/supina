@@ -11,5 +11,6 @@ const demoMode = bool.fromEnvironment('DEMO');
 
 /// Adresa služby mozgu Šupiny (rozpoznávanie rýb), napr.
 /// `--dart-define=BRAIN_URL=https://supina-brain.fly.dev`.
-/// Bez nej appka použije skúšobné (náhodné) rozpoznávanie.
+/// Cloud pilot: --dart-define=BRAIN_URL=https://supina-brain-api.streamlit.app/~/+/api
+/// Bez dostupného v2 rozhrania použije ostrý režim ručný výber.
 const brainUrl = String.fromEnvironment('BRAIN_URL');
