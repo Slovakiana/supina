@@ -10,6 +10,7 @@
   python -m supina_home schval SHA        nasadí kandidáta (len človek)
   python -m supina_home zamietni SHA
   python -m supina_home stav
+  python -m supina_home modely            všetky modely, ich skúšky a ktorý je nasadený
   python -m supina_home beh               beží stále: prijíma, rozmýšľa, v noci sa učí
   python -m supina_home panel             ovládací panel v prehliadači (len tento PC)
 
@@ -19,6 +20,7 @@ Dátový priečinok: --home alebo premenná SUPINA_HOME (predvolene ~/SupinaMozo
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -158,6 +160,48 @@ def cmd_stav(args):
                   f" ({r.get('why', '')})")
 
 
+def cmd_modely(args):
+    """Prehľad všetkých modelov: čo sa naučili, ako dopadli skúšky, ktorý je nasadený."""
+    home = _home(args)
+    names = {"active": "NASADENÝ", "candidate": "kandidát", "retired": "bol nasadený",
+             "rejected": "zamietnutý"}
+    best = None
+    for m in sorted(home.model_list(), key=lambda m: m["created"]):
+        r = m["report"]
+        print(f"{m['created'][:16]}  {m['sha'][:12]}  {m['kind']:7} {names.get(m['status'], m['status'])}")
+        if m["kind"] == "zaklad":
+            continue
+        zn, zo = r.get("zenodo_new"), r.get("zenodo_old")
+        if zn and zo:
+            print(f"    verejné kapre: {zn['top1']}/{zn['queries']} správne (predtým {zo['top1']}/{zo['queries']})")
+        fn, fo = r.get("field_new", {}), r.get("field_old", {})
+        if "holdout" in fn and "holdout" in fo:
+            print(f"    potvrdené ryby: {fn['holdout']['top1']}/{fn['holdout']['queries']} "
+                  f"(predtým {fo['holdout']['top1']}), priemerné poradie {fn['holdout']['mean_rank']} "
+                  f"(predtým {fo['holdout']['mean_rank']})")
+        else:
+            print("    potvrdené ryby: málo potvrdených rýb na skúšku")
+        if "robust" in fn and "robust" in fo:
+            print(f"    odolnosť: {fn['robust']['top1']}/{fn['robust']['queries']} (predtým {fo['robust']['top1']})")
+        print(f"    úlovkov {r.get('catches')}, krokov {r.get('steps')}, strata {r.get('loss_last')}, "
+              f"{r.get('device')}")
+        print(f"    verdikt: {'odporúčam nasadiť' if r.get('recommend') else 'neodporúčam'} – {r.get('why', '')}")
+        if r.get("recommend") and m["status"] in ("candidate", "active"):
+            best = m
+    act = home.active_model()
+    print()
+    if act is None:
+        print("Nasadený nie je žiadny model.")
+    elif act["kind"] == "zaklad" and best is None:
+        print("Nasadený je základ a žiadny kandidát nebol lepší – to je správne.")
+    elif act["kind"] == "zaklad":
+        print(f"Kandidát {best['sha'][:12]} je odporúčaný, ale nasadený je stále základ.")
+    elif json.loads(act["report"] or "{}").get("recommend"):
+        print("Nasadený model mal pri skúške odporúčanie – v poriadku.")
+    else:
+        print("Pozor: nasadený model pri skúške NEBOL odporúčaný. Zváž návrat na predošlý (python -m supina_home schval SHA).")
+
+
 def cmd_beh(args):
     """Stále beží: každú minútu inbox; po nových úlovkoch rozmýšľa; v noci sa učí."""
     from .ingest import ingest_inbox
@@ -230,6 +274,7 @@ def main(argv=None):
     s = sub.add_parser("schval"); s.add_argument("sha"); s.set_defaults(f=cmd_schval)
     s = sub.add_parser("zamietni"); s.add_argument("sha"); s.set_defaults(f=cmd_zamietni)
     sub.add_parser("stav").set_defaults(f=cmd_stav)
+    sub.add_parser("modely").set_defaults(f=cmd_modely)
     s = sub.add_parser("beh")
     s.add_argument("--interval", type=int, default=60)
     s.add_argument("--nove", type=int, default=20, help="učiť sa po toľkých nových úlovkoch")

@@ -67,6 +67,7 @@ Fotky kopíruj do `C:\Users\<ty>\SupinaMozog\inbox` (podpriečinky smú byť). T
 ```
 cd $HOME\supina\brain
 .venv-mozog\Scripts\python -m supina_home stav
+.venv-mozog\Scripts\python -m supina_home modely
 .venv-mozog\Scripts\python -m supina_home prijmi
 .venv-mozog\Scripts\python -m supina_home rozmyslaj
 .venv-mozog\Scripts\python -m supina_home navrhy
