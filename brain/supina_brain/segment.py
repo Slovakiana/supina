@@ -24,6 +24,17 @@ WORK = 1024  # detekcia a maska bežia na zmenšenej fotke
 _models: dict = {}
 
 
+def device() -> str:
+    """BRAIN_DEVICE=cuda zapne grafickú kartu (mozog doma); služba ostáva na CPU."""
+    import os
+    want = os.environ.get("BRAIN_DEVICE", "cpu")
+    if want == "cuda":
+        import torch
+        if torch.cuda.is_available():
+            return "cuda"
+    return "cpu"
+
+
 @dataclass
 class FishCut:
     image: np.ndarray  # BGR, hlava vpravo, os vodorovne, tesný výrez
@@ -45,9 +56,11 @@ def _load():
         from transformers import (Owlv2ForObjectDetection, Owlv2Processor,
                                   Sam2Model, Sam2Processor)
         _models["dp"] = Owlv2Processor.from_pretrained(DETECTOR)
-        _models["dm"] = Owlv2ForObjectDetection.from_pretrained(DETECTOR).eval()
+        dev = device()
+        _models["dm"] = Owlv2ForObjectDetection.from_pretrained(DETECTOR).eval().to(dev)
         _models["sp"] = Sam2Processor.from_pretrained(SEGMENTER)
-        _models["sm"] = Sam2Model.from_pretrained(SEGMENTER).eval()
+        _models["sm"] = Sam2Model.from_pretrained(SEGMENTER).eval().to(dev)
+        _models["dev"] = dev
     return _models
 
 
@@ -57,16 +70,17 @@ def detect(rgb: np.ndarray) -> tuple[list[float], float]:
     m = _load()
     h, w = rgb.shape[:2]
     inputs = m["dp"](text=[["a photo of a fish", "a carp", "a sturgeon"]],
-                     images=rgb, return_tensors="pt")
+                     images=rgb, return_tensors="pt").to(m["dev"])
     out = m["dm"](**inputs)
     side = max(h, w)  # OWLv2 dopĺňa obrázok na štvorec (vpravo a dole)
     res = m["dp"].post_process_grounded_object_detection(
-        out, threshold=0.05, target_sizes=torch.tensor([[side, side]]))[0]
+        out, threshold=0.05,
+        target_sizes=torch.tensor([[side, side]], device=m["dev"]))[0]
     if len(res["scores"]) == 0:
         raise NoFish("Na fotke som nenašiel rybu.")
     # Najistejší rámik; pri remíze väčší (celá ryba, nie len hlava).
-    boxes = res["boxes"].numpy()
-    scores = res["scores"].numpy()
+    boxes = res["boxes"].cpu().numpy()
+    scores = res["scores"].cpu().numpy()
     area = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     i = int(np.argmax(scores + 0.05 * area / area.max()))
     x0, y0, x1, y1 = boxes[i]
@@ -76,10 +90,10 @@ def detect(rgb: np.ndarray) -> tuple[list[float], float]:
 
 def mask_for(rgb: np.ndarray, box: list[float]) -> np.ndarray:
     m = _load()
-    inputs = m["sp"](images=rgb, input_boxes=[[box]], return_tensors="pt")
+    inputs = m["sp"](images=rgb, input_boxes=[[box]], return_tensors="pt").to(m["dev"])
     out = m["sm"](**inputs, multimask_output=False)
-    masks = m["sp"].post_process_masks(out.pred_masks,
-                                       inputs["original_sizes"])[0]
+    masks = m["sp"].post_process_masks(out.pred_masks.cpu(),
+                                       inputs["original_sizes"].cpu())[0]
     mk = masks.reshape(-1, *masks.shape[-2:])[0].numpy().astype(np.uint8)
     # Iba najväčšia súvislá časť (bez odleskov a kúskov pozadia).
     n, lab, stats, _ = cv2.connectedComponentsWithStats(mk)
@@ -99,7 +113,7 @@ def head_position(img: np.ndarray) -> float:
     rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     h, w = rgb.shape[:2]
     out = m["dm"](**m["dp"](text=[["the head of a fish"]], images=rgb,
-                            return_tensors="pt"))
+                            return_tensors="pt").to(m["dev"]))
     j = int(out.logits[0, :, 0].argmax())
     return float(out.pred_boxes[0, j, 0]) * max(h, w) / w
 

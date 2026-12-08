@@ -1,0 +1,215 @@
+"""Mozog Šupiny doma – príkazy.
+
+  python -m supina_home zaklad            naučí základ na verejných kaproch
+  python -m supina_home prijmi            spracuje nové fotky z inboxu
+  python -m supina_home rozmyslaj         porovná všetky úlovky, navrhne páry
+  python -m supina_home navrhy            vypíše návrhy „možno tá istá ryba“
+  python -m supina_home potvrd A B same   rozhodnutie (same | different | unsure)
+  python -m supina_home uc-sa             natrénuje kandidáta z úlovkov
+  python -m supina_home schval SHA        nasadí kandidáta (len človek)
+  python -m supina_home zamietni SHA
+  python -m supina_home stav
+  python -m supina_home beh               beží stále: prijíma, rozmýšľa, v noci sa učí
+  python -m supina_home panel             ovládací panel v prehliadači (len tento PC)
+
+Dátový priečinok: --home alebo premenná SUPINA_HOME (predvolene ~/SupinaMozog).
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+os.environ.setdefault("BRAIN_DEVICE", "cuda")  # OWLv2 a SAM 2 na grafickej karte, ak je
+
+
+def _home(args):
+    from .store import Home
+    return Home(args.home)
+
+
+def _active(home):
+    from . import neural
+    act = home.active_model()
+    if not act:
+        return None, None
+    return neural.load(home.models / act["file"]), act["sha"]
+
+
+def cmd_zaklad(args):
+    from . import base
+    home = _home(args)
+    if args.zip:
+        base.prepare(home, Path(args.zip))
+    base.train(home, epochs=args.epochs)
+
+
+def cmd_prijmi(args):
+    from .ingest import ingest_inbox
+    home = _home(args)
+    model, sha = _active(home)
+    res = ingest_inbox(home, model, sha)
+    ok = sum(r["status"] == "ok" for r in res)
+    for r in res:
+        if r["status"] == "rejected":
+            print(f"  ✗ {Path(r['file']).name}: {r['reason']}")
+    print(f"Prijatých {ok}, odmietnutých {sum(r['status'] == 'rejected' for r in res)}, "
+          f"duplicitných {sum(r['status'] == 'duplicate' for r in res)}.")
+    return ok
+
+
+def cmd_rozmyslaj(args):
+    from .think import think
+    r = think(_home(args), progress=lambda k, n: print(f"  {k}/{n} párov"))
+    print(f"Úlovkov {r['catches']}, porovnaných párov {r['pairs']} "
+          f"(nových {r['new_geometry']}), {r['seconds']} s.")
+    print(f"Návrhy: silné {r['strong_open']}, možné {r['maybe_open']}. "
+          f"Potvrdené ryby (skupiny): {r['fish_groups']}.")
+
+
+def cmd_navrhy(args):
+    from .think import proposals
+    home = _home(args)
+    rows = proposals(home, args.limit)
+    if not rows:
+        print("Žiadne otvorené návrhy.")
+    for r in rows:
+        a, b = home.catch(r["a"]), home.catch(r["b"])
+        sim = "–" if r["sim"] is None else f"{r['sim']:.3f}"
+        print(f"  {r['a']:>5} ↔ {r['b']:<5} {r['level']:6} body {r['geo']:>3}  sieť {sim}   "
+              f"{Path(a['source']).name} | {Path(b['source']).name}")
+
+
+def cmd_potvrd(args):
+    from .think import decide
+    decide(_home(args), args.a, args.b, args.verdict)
+    print("Uložené.")
+
+
+def cmd_ucsa(args):
+    from .learn import learn
+    learn(_home(args), steps=args.steps)
+
+
+def cmd_schval(args):
+    from .learn import activate
+    home = _home(args)
+    sha = _resolve(home, args.sha)
+    activate(home, sha)
+
+
+def cmd_zamietni(args):
+    from .learn import reject
+    home = _home(args)
+    reject(home, _resolve(home, args.sha))
+    print("Zamietnuté.")
+
+
+def _resolve(home, prefix: str) -> str:
+    hits = [m["sha"] for m in home.model_list() if m["sha"].startswith(prefix)]
+    if len(hits) != 1:
+        sys.exit(f"Model '{prefix}' nenájdený alebo nejednoznačný.")
+    return hits[0]
+
+
+def cmd_stav(args):
+    from .think import proposal_stats
+    home = _home(args)
+    act = home.active_model()
+    with home.db() as c:
+        ok = c.execute("SELECT COUNT(*) FROM catches WHERE status='ok'").fetchone()[0]
+        bad = c.execute("SELECT COUNT(*) FROM catches WHERE status='rejected'").fetchone()[0]
+        fish = c.execute("SELECT COUNT(DISTINCT fish) FROM catches WHERE fish IS NOT NULL").fetchone()[0]
+    import torch
+    print(f"Priečinok: {home.root}")
+    print(f"Grafická karta: {torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'nie (CPU)'}")
+    print(f"Aktívny model: {act['sha'][:12] + ' (' + act['kind'] + ')' if act else 'žiadny – spusti zaklad'}")
+    print(f"Úlovky: {ok} prijatých, {bad} odmietnutých; ryby s viacerými úlovkami: {fish}")
+    s = proposal_stats(home)
+    print(f"Návrhy: silné {s['strong_open']}, možné {s['maybe_open']}; "
+          f"potvrdené páry {s['confirmed_same']}, zamietnuté {s['confirmed_different']}")
+    for m in home.model_list():
+        if m["status"] == "candidate":
+            r = m["report"]
+            print(f"Kandidát {m['sha'][:12]}: {'odporúčam nasadiť' if r.get('recommend') else 'neodporúčam'}"
+                  f" ({r.get('why', '')})")
+
+
+def cmd_beh(args):
+    """Stále beží: každú minútu inbox; po nových úlovkoch rozmýšľa; v noci sa učí."""
+    from .ingest import ingest_inbox
+    from .learn import decisions_count, learn
+    from .think import think
+    home = _home(args)
+    print(f"Mozog beží nad {home.root}. Fotky daj do {home.inbox}. Ukončenie: Ctrl+C.")
+    home.log("START", device=os.environ.get("BRAIN_DEVICE"))
+    while True:
+        try:
+            model, sha = _active(home)
+            res = ingest_inbox(home, model, sha)
+            if any(r["status"] == "ok" for r in res) or args.hned:
+                r = think(home)
+                print(f"[{datetime.now():%H:%M}] úlovkov {r['catches']}, návrhy silné "
+                      f"{r['strong_open']} / možné {r['maybe_open']}")
+                args.hned = False
+            hour = datetime.now().hour
+            last = home.get("last_learn", {"catches": 0, "decisions": 0})
+            n_ok = len(home.catches("ok"))
+            ready = (n_ok - last.get("catches", 0) >= args.nove
+                     or decisions_count(home) - last.get("decisions", 0) >= 5)
+            if model is not None and ready and n_ok >= 8 and (args.noc_od <= hour < args.noc_do):
+                print(f"[{datetime.now():%H:%M}] učím sa…")
+                learn(home)
+        except KeyboardInterrupt:
+            raise
+        except Exception as e:  # noqa: BLE001 – mozog nesmie spadnúť kvôli jednej chybe
+            home.log("CHYBA", error=str(e)[:500])
+            print(f"Chyba: {e}")
+        time.sleep(args.interval)
+
+
+def cmd_panel(args):
+    app = Path(__file__).with_name("panel.py")
+    env = dict(os.environ)
+    if args.home:
+        env["SUPINA_HOME"] = str(Path(args.home).resolve())
+    subprocess.run([sys.executable, "-m", "streamlit", "run", str(app),
+                    "--server.address", "127.0.0.1", "--server.port", str(args.port),
+                    "--server.headless", "true", "--browser.gatherUsageStats", "false"],
+                   env=env, check=False)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="supina_home", description="Mozog Šupiny doma")
+    p.add_argument("--home", help="dátový priečinok (predvolene ~/SupinaMozog)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("zaklad"); s.add_argument("--zip"); s.add_argument("--epochs", type=int, default=30)
+    s.set_defaults(f=cmd_zaklad)
+    sub.add_parser("prijmi").set_defaults(f=cmd_prijmi)
+    sub.add_parser("rozmyslaj").set_defaults(f=cmd_rozmyslaj)
+    s = sub.add_parser("navrhy"); s.add_argument("--limit", type=int, default=30); s.set_defaults(f=cmd_navrhy)
+    s = sub.add_parser("potvrd"); s.add_argument("a", type=int); s.add_argument("b", type=int)
+    s.add_argument("verdict", choices=["same", "different", "unsure"]); s.set_defaults(f=cmd_potvrd)
+    s = sub.add_parser("uc-sa"); s.add_argument("--steps", type=int); s.set_defaults(f=cmd_ucsa)
+    s = sub.add_parser("schval"); s.add_argument("sha"); s.set_defaults(f=cmd_schval)
+    s = sub.add_parser("zamietni"); s.add_argument("sha"); s.set_defaults(f=cmd_zamietni)
+    sub.add_parser("stav").set_defaults(f=cmd_stav)
+    s = sub.add_parser("beh")
+    s.add_argument("--interval", type=int, default=60)
+    s.add_argument("--nove", type=int, default=20, help="učiť sa po toľkých nových úlovkoch")
+    s.add_argument("--noc-od", dest="noc_od", type=int, default=1)
+    s.add_argument("--noc-do", dest="noc_do", type=int, default=6)
+    s.add_argument("--hned", action="store_true", help="hneď po štarte rozmýšľať")
+    s.set_defaults(f=cmd_beh)
+    s = sub.add_parser("panel"); s.add_argument("--port", type=int, default=8501); s.set_defaults(f=cmd_panel)
+    args = p.parse_args(argv)
+    args.f(args)
+
+
+if __name__ == "__main__":
+    main()

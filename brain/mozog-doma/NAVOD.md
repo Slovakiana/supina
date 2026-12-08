@@ -1,0 +1,78 @@
+# Mozog Šupiny doma – návod
+
+Mozog beží na tvojom počítači (Windows, grafická karta NVIDIA). Začína s **prázdnou pamäťou**:
+
+1. **Prijíma úlovky.** Fotky dávaš do priečinka `SupinaMozog\inbox`. Mozog na každej nájde rybu, vyreže ju (bez ľudí a okolia), skontroluje kvalitu a uloží si dva odtlačky:
+   - **odtlačok šupín** (body vzoru a ich poloha, porovnáva sa geometricky),
+   - **neurónový odtlačok** (naša vlastná sieť, 8 dlaždíc boku × 256 čísel).
+2. **Rozmýšľa.** Po každých nových fotkách porovná všetky úlovky medzi sebou, aj staré so starými, a navrhne páry „možno tá istá ryba“.
+3. **Pýta sa ťa.** V paneli vidíš dva výrezy vedľa seba a rozhodneš: *tá istá* / *iná* / *neviem*. Z potvrdených párov skladá ryby (A = B a B = C → jedna ryba).
+4. **Učí sa.** V noci (1:00 – 6:00), keď pribudlo aspoň 20 úlovkov alebo 5 rozhodnutí:
+   - **samo-učenie** zo všetkých úlovkov (netreba vedieť, ktorá ryba je ktorá),
+   - **učenie z tvojich potvrdení** (najcennejšie),
+   - **pripomínanie** verejných kaprov, aby nezabudol, čo už vie.
+5. **Nový model nikdy nenasadí sám.** Porovná ho so starým (na potvrdených rybách, ktoré pri učení nevidel, a na verejných kaproch) a odporučí. Nasadíš ho ty jedným klikom v paneli.
+
+Fotky ostávajú u teba. Nič sa neposiela na internet (okrem jednorazového stiahnutia modelov a verejných fotiek kaprov pri inštalácii).
+
+## Inštalácia (raz, ~20 minút)
+
+1. Nainštaluj **Git**: <https://git-scm.com/download/win> (všetko nechaj predvolené).
+2. Otvor **PowerShell** a stiahni projekt:
+   ```
+   cd $HOME
+   git clone https://github.com/Slovakiana/supina
+   cd supina
+   git checkout mozog-doma
+   ```
+3. Spusti inštaláciu:
+   ```
+   powershell -ExecutionPolicy Bypass -File brain\mozog-doma\instaluj.ps1
+   ```
+   Nainštaluje Python 3.12 (ak chýba), PyTorch pre grafickú kartu a stiahne modely na vyrezanie ryby. Na konci musí napísať `Grafická karta: NVIDIA GeForce RTX 3060 Ti`.
+4. V priečinku `brain\mozog-doma` dvojklik na **`1-zaklad.bat`** – naučí sieť základ na verejných fotkách kaprov (stiahne ~780 MB, na 3060 Ti trvá pár minút). Stačí raz.
+
+## Každodenné používanie
+
+- **`2-mozog.bat`** – mozog beží (nechaj okno otvorené). Každú minútu pozrie do `inbox`.
+- **`3-panel.bat`** – otvorí panel v prehliadači (`http://127.0.0.1:8501`, iba tento počítač):
+  - *Prehľad* – čísla, tlačidlá „Spracovať inbox“ a „Rozmýšľať teraz“,
+  - *Návrhy* – páry na potvrdenie,
+  - *Ryby* – ryby potvrdené z viacerých úlovkov,
+  - *Úlovky* – všetky výrezy, odmietnuté fotky a dôvod, ručné spojenie dvoch úlovkov,
+  - *Učenie* – „Učiť sa teraz“, kandidáti, nasadenie / zamietnutie,
+  - *Denník* – čo mozog robil.
+- **`stav.bat`** – stručný stav v okne.
+
+Fotky kopíruj do `C:\Users\<ty>\SupinaMozog\inbox` (podpriečinky smú byť). Ten istý súbor druhýkrát nespracuje.
+
+## Dobré fotky
+
+- celý bok ryby, ostro, bez silného odlesku,
+- jedna ryba na fotke,
+- kapra treba chytiť **viackrát**, aby mal mozog čo nájsť; najlepšie od rôznych ľudí, v rôzne dni.
+
+## Príkazy (pre pokročilých)
+
+```
+cd $HOME\supina\brain
+.venv-mozog\Scripts\python -m supina_home stav
+.venv-mozog\Scripts\python -m supina_home prijmi
+.venv-mozog\Scripts\python -m supina_home rozmyslaj
+.venv-mozog\Scripts\python -m supina_home navrhy
+.venv-mozog\Scripts\python -m supina_home potvrd 12 37 same
+.venv-mozog\Scripts\python -m supina_home uc-sa
+.venv-mozog\Scripts\python -m supina_home schval <prvé znaky SHA>
+```
+
+Iný dátový priečinok: `--home D:\Mozog` alebo premenná `SUPINA_HOME`.
+
+## Záloha
+
+Všetko, čo sa mozog naučil, je v `SupinaMozog` (databáza `mozog.sqlite`, `modely\`, `vyrezy\`). Zálohuj celý priečinok (napr. na externý disk). **Nedávaj ho na verejné miesta** – sú v ňom výrezy tvojich úlovkov a naše vlastné natrénované váhy.
+
+## Čo mozog zatiaľ nevie
+
+- Presnosť na fotkách z brehu sa ukáže až s potvrdenými úlovkami; základ je naučený na štúdiových výrezoch.
+- Ľavý a pravý bok tej istej ryby sú iný vzor – spojí ich len človek (ručné spojenie).
+- Rozhoduje vždy človek. Mozog navrhuje, nikdy sám nezapíše, že ide o tú istú rybu.

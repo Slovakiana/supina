@@ -1,0 +1,8 @@
+# Mozog Šupiny doma (Windows/Linux). torch sa inštaluje zvlášť (CUDA), pozri mozog-doma/instaluj.ps1.
+transformers>=4.56
+huggingface_hub
+safetensors
+pillow
+opencv-python-headless>=4.9
+numpy>=1.26
+streamlit>=1.40
