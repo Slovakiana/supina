@@ -28,6 +28,10 @@ GEO_MAYBE = 21  # s rezervou nad cudzími rybami (Zenodo max 11); nižšie by za
 ALL_LIMIT = 300     # do toľko úlovkov geometria pre všetky páry
 TOP_K = 25          # pri väčšej pamäti: geometria len pre najpodobnejších
 SIM_MIN_CATCHES = 40  # od koľkých úlovkov smie navrhovať aj neurónová sieť
+# Druhé oči (ALIKED + LightGlue, naše overenie). Prahy z našej skúšobnej sady
+# (brain/research/druhe_oci.md): cudzie ryby vs. tie isté, s rezervou.
+DEEP_STRONG = 60
+DEEP_MAYBE = 40
 
 
 def _prints(home: Home) -> dict[int, list[Features]]:
@@ -61,10 +65,30 @@ def geometry(pa: list[Features], pb: list[Features]) -> int:
     return max(inliers(x, y) for x in pa for y in pb)
 
 
-def level(geo: int | None, sim: float | None, sim_maybe: float | None) -> str:
+def _deep_prints(home: Home) -> dict[int, list[dict]]:
+    from . import deep
+    with home.db() as c:
+        rows = c.execute("SELECT catch,variant,data FROM deep_prints ORDER BY catch,variant").fetchall()
+    out: dict[int, list[dict]] = {}
+    for r in rows:
+        out.setdefault(r["catch"], []).append(deep.unpack(r["data"]))
+    return out
+
+
+def deep_geometry(pa: list[dict], pb: list[dict]) -> int:
+    from . import deep
+    return max(deep.score(x, y) for x in pa for y in pb)
+
+
+def level(geo: int | None, sim: float | None, sim_maybe: float | None,
+          deep: int | None = None) -> str:
     if geo is not None and geo >= GEO_STRONG:
         return "silna"
+    if deep is not None and deep >= DEEP_STRONG:
+        return "silna"
     if geo is not None and geo >= GEO_MAYBE:
+        return "mozna"
+    if deep is not None and deep >= DEEP_MAYBE:
         return "mozna"
     if sim is not None and sim_maybe is not None and sim >= sim_maybe and (geo or 0) >= 8:
         return "mozna"
@@ -82,6 +106,16 @@ def think(home: Home, progress=None) -> dict:
     if act:
         embs = _embeddings(home, act["sha"])
     prints = _prints(home)
+    from . import deep as deep_mod
+    from .ingest import deep_missing
+    dprints: dict[int, list[dict]] = {}
+    if deep_mod.ready():
+        deep_missing(home)
+        dprints = _deep_prints(home)
+        if home.get("deep_version") != deep_mod.VERSION:
+            with home.db() as c:
+                c.execute("UPDATE pairs SET deep=NULL")
+            home.put("deep_version", deep_mod.VERSION)
     if home.get("geo_version") != GEO_VERSION:
         with home.db() as c:
             c.execute("UPDATE pairs SET geo=NULL")
@@ -133,18 +167,22 @@ def think(home: Home, progress=None) -> dict:
         if geo is None:
             geo = geometry(prints.get(a, []), prints.get(b, [])) if a in prints and b in prints else 0
             new_geo += 1
+        dp = old["deep"] if old and old.get("deep") is not None else None
+        if dp is None and a in dprints and b in dprints:
+            dp = deep_geometry(dprints[a], dprints[b])
         sim = sims.get((a, b))
         rows.append((a, b, geo, sim, act["sha"] if act and sim is not None else None,
-                     level(geo, sim, sim_maybe), stamp))
+                     level(geo, sim, sim_maybe, dp), stamp, dp))
         if k % 20 == 0:
             home.activity("rozmyslanie", f"Porovnávam úlovky {a} a {b}", k, len(todo), a=a, b=b)
         if progress and k % 200 == 0:
             progress(k, len(todo))
     with home.db() as c:
         c.executemany(
-            "INSERT INTO pairs(a,b,geo,sim,model,level,computed) VALUES(?,?,?,?,?,?,?) "
+            "INSERT INTO pairs(a,b,geo,sim,model,level,computed,deep) VALUES(?,?,?,?,?,?,?,?) "
             "ON CONFLICT(a,b) DO UPDATE SET geo=excluded.geo, sim=excluded.sim, "
-            "model=excluded.model, level=excluded.level, computed=excluded.computed", rows)
+            "model=excluded.model, level=excluded.level, computed=excluded.computed, "
+            "deep=excluded.deep", rows)
     groups = regroup(home)
     stats = proposal_stats(home)
     home.idle()

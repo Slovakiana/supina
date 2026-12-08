@@ -111,22 +111,34 @@ class Zenodo:
         return self.tiles[idx, win], np.array(lab)
 
     @torch.inference_mode()
-    def evaluate(self, model, part: str) -> dict:
-        """Galéria = sedenie 01, dopyty = sedenia 02–04 (iný deň, nikdy tá istá fotka)."""
-        group = self.split[part]
+    def evaluate(self, model, part: str, hard: bool = False) -> dict:
+        """Galéria = sedenie 01, dopyty = sedenia 02–04 (iný deň, nikdy tá istá fotka).
+
+        hard=True: dopyty sú navyše „o roky neskôr, horším foťákom“ (neural.harden
+        s pevným semienkom) – skúška, ktorá sa pri bežnom učení nenasýti tak rýchlo.
+        part="held": všetky kapre, ktoré sieť pri učení základu nevidela (ladenie + test).
+        """
+        group = self.split["val"] + self.split["test"] if part == "held" else self.split[part]
         correct = total = 0
         own, other = [], []
         win = self.tiles.shape[1]
 
-        def emb(z, s):
+        def emb(z, s, h=False):
             # Všetky okná pásu; podobnosť = priemer cez okná (ako dlaždice boku).
             t = self.tiles[[self.index[(z, s, f)] for f in group]]
-            return neural.embed(model, t.reshape(-1, *t.shape[2:])).reshape(len(group), win, -1)
+            t = t.reshape(-1, *t.shape[2:])
+            if h:
+                dev = next(model.parameters()).device
+                x = neural.harden(neural.to_tensor(t, "cpu"),
+                                  torch.Generator().manual_seed(int(s) * 10 + ZONES.index(z)))
+                e = torch.nn.functional.normalize(model(x.to(dev)), dim=1).cpu().numpy()
+                return e.reshape(len(group), win, -1)
+            return neural.embed(model, t).reshape(len(group), win, -1)
 
         for z in ZONES:
             ref = emb(z, "01")
             for s in SESSIONS[1:]:
-                q = emb(z, s)
+                q = emb(z, s, hard)
                 sc = np.einsum("awd,bwd->ab", q, ref) / win
                 for i in range(len(group)):
                     correct += int(sc[i].argmax() == i)
@@ -152,7 +164,7 @@ def train(home: Home, epochs: int = 30, steps: int = 40, progress=print) -> dict
         losses = []
         for _ in range(steps):
             x, y = data.batch(rng)
-            xt = neural.augment(neural.to_tensor(x, dev))
+            xt = neural.hard_view(neural.to_tensor(x, dev))
             loss = neural.supcon(model(xt), torch.from_numpy(y).to(dev))
             opt.zero_grad()
             loss.backward()

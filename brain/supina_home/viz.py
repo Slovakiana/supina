@@ -97,6 +97,46 @@ def match_image(home: Home, a: int, b: int, width: int = 900) -> tuple[np.ndarra
     return cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB), n
 
 
+def deep_match_image(home: Home, a: int, b: int, width: int = 900) -> tuple[np.ndarray | None, int]:
+    """To isté ako match_image, ale body a čiary druhých očí (ALIKED + LightGlue + naše overenie)."""
+    from . import deep
+    from .think import _deep_prints
+    dp = _deep_prints(home)
+    ca, cb = home.catch(a), home.catch(b)
+    ia, ib = _crop(home, ca), _crop(home, cb)
+    if ia is None or ib is None or a not in dp or b not in dp:
+        return None, 0
+    n, src, dst, va, vb = deep.best_match(dp[a], dp[b])
+
+    def back(pts, shape, flipped):
+        p = pts.astype(np.float32) * (shape[1] / deep.WIDTH)
+        if flipped:
+            p[:, 0] = shape[1] - 1 - p[:, 0]
+        return p
+
+    def fit(img):
+        s = width / img.shape[1]
+        return cv2.resize(img, (width, round(img.shape[0] * s))), s
+
+    ra, sa = fit(ia)
+    rb, sb = fit(ib)
+    gap = 24
+    canvas = np.zeros((ra.shape[0] + rb.shape[0] + gap, width, 3), np.uint8)
+    canvas[:ra.shape[0]] = ra
+    canvas[ra.shape[0] + gap:] = rb
+    if n:
+        pa = back(src, ia.shape, va == 1) * sa
+        pb = back(dst, ib.shape, vb == 1) * sb
+        pb[:, 1] += ra.shape[0] + gap
+        overlay = canvas.copy()
+        for (x1, y1), (x2, y2) in zip(pa, pb):
+            cv2.line(overlay, (int(x1), int(y1)), (int(x2), int(y2)), (255, 200, 60), 1, cv2.LINE_AA)
+        canvas = cv2.addWeighted(overlay, 0.65, canvas, 0.35, 0)
+        for x, y in np.vstack([pa, pb]):
+            cv2.circle(canvas, (int(x), int(y)), 3, GOLD, -1, cv2.LINE_AA)
+    return cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB), n
+
+
 def vision_image(home: Home, cid: int, width: int = 900) -> np.ndarray | None:
     """Čo mozog vidí: výrez ryby, zóna šupín, 8 dlaždíc siete a body odtlačku."""
     c = home.catch(cid)

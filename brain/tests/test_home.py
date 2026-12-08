@@ -169,3 +169,31 @@ def test_presentation_files_from_real_data(home, tmp_path):
     assert sum(map(sum, show["hist"].values())) == show["pairs"] == 36
     page = (out / "zive.html").read_text(encoding="utf-8")
     assert "show.json" in page and "brain.json" in page and "__BRAIN__" not in page
+
+
+def test_old_memory_gets_deep_column(tmp_path):
+    import sqlite3
+    root = tmp_path / "stara"
+    root.mkdir()
+    c = sqlite3.connect(root / "mozog.sqlite")
+    c.execute("CREATE TABLE pairs(a INTEGER NOT NULL, b INTEGER NOT NULL, geo INTEGER, sim REAL, "
+              "model TEXT, level TEXT NOT NULL DEFAULT 'nic', verdict TEXT, decided TEXT, "
+              "computed TEXT, PRIMARY KEY(a, b))")
+    c.execute("INSERT INTO pairs(a,b,geo,verdict) VALUES(1,2,30,'same')")
+    c.commit(); c.close()
+    h = Home(root)
+    with h.db() as c:
+        r = dict(c.execute("SELECT * FROM pairs").fetchone())
+    assert r["deep"] is None and r["verdict"] == "same" and r["geo"] == 30  # nič sa nestratilo
+
+
+def test_second_eyes_same_fish_vs_other():
+    from supina_home import deep
+    if not deep.ready():
+        pytest.skip("druhé oči nie sú nainštalované")
+    e = deep.eyes()
+    a, b, c = (e.features(photo(s, k), mask()) for s, k in ((1, 0), (1, 1), (3, 0)))
+    same, other = deep.score(a, b), deep.score(a, c)
+    assert same >= 60 and other < 20, (same, other)
+    blob = deep.unpack(deep.pack(a))
+    assert deep.score(blob, b) >= 60  # uloženie do pamäte nič nepokazí

@@ -46,8 +46,8 @@ def side_sk(c):
 
 
 st.title("🐟 Mozog Šupiny")
-page = st.sidebar.radio("Stránka", ["🧠 Mozog naživo", "Prehľad", "Návrhy", "Ryby", "Úlovky",
-                                    "Učenie", "Denník"])
+page = st.sidebar.radio("Stránka", ["🧠 Mozog naživo", "Prehľad", "Návrhy", "🔍 Porovnať", "Ryby",
+                                    "Úlovky", "Učenie", "Denník"])
 st.sidebar.caption(f"Priečinok: {H.root}")
 st.sidebar.caption(f"Fotky dávaj do: {H.inbox}")
 
@@ -219,7 +219,8 @@ elif page == "Návrhy":
         with st.container(border=True):
             lab = "🟢 silný" if r["level"] == "silna" else "🟡 možný"
             sim = "–" if r["sim"] is None else f"{r['sim']:.3f}"
-            st.write(f"{lab} návrh · body šupín **{r['geo']}** · sieť {sim}")
+            dp = "" if r.get("deep") is None else f" · druhé oči **{r['deep']}**"
+            st.write(f"{lab} návrh · body šupín **{r['geo']}**{dp} · sieť {sim}")
             if not compatible(a, b):
                 st.caption("⚠️ Detektor určil rôzne boky. Ak sú body vysoké, je to asi "
                            "zrkadlená fotka alebo pomýlený smer hlavy – posúď sám.")
@@ -280,6 +281,88 @@ elif page == "Úlovky":
         img = crop_rgb(c, 360)
         if img is not None:
             cols[k % 4].image(img, caption=f"#{c['id']} · {side_sk(c)} · {c['points']} bodov")
+
+elif page == "🔍 Porovnať":
+    from supina_home import deep, viz
+    from supina_home.think import (DEEP_MAYBE, DEEP_STRONG, GEO_MAYBE, GEO_STRONG, _deep_prints,
+                                   _prints, decide, deep_geometry, geometry)
+    st.write("Vyber dva úlovky a mozog ti ukáže všetky svoje dôkazy, či ide o tú istú rybu. "
+             "Nič sa tým nezapíše – rozhodneš až ty tlačidlom dole.")
+    ok = H.catches("ok")
+    ids = [c["id"] for c in ok][::-1]
+    if len(ids) < 2:
+        st.info("Na porovnanie treba aspoň dva úlovky.")
+        st.stop()
+
+    def name(i):
+        c = H.catch(i)
+        return f"#{i} · {Path(c['source']).name}"
+
+    x1, x2 = st.columns(2)
+    a = x1.selectbox("Úlovok A", ids, index=1, format_func=name)
+    b = x2.selectbox("Úlovok B", ids, index=0, format_func=name)
+    for col, i in ((x1, a), (x2, b)):
+        img = crop_rgb(H.catch(i), 600)
+        if img is not None:
+            col.image(img, caption=side_sk(H.catch(i)))
+    if a == b:
+        st.warning("Vyber dva rôzne úlovky.")
+        st.stop()
+    lo, hi = min(a, b), max(a, b)
+    with st.spinner("Porovnávam…"):
+        pr = _prints(H)
+        geo = geometry(pr[lo], pr[hi]) if lo in pr and hi in pr else 0
+        dp = None
+        if deep.ready():
+            from supina_home.ingest import deep_catch
+            have = _deep_prints(H)
+            for i in (lo, hi):
+                if i not in have:
+                    deep_catch(H, i)
+            have = _deep_prints(H)
+            dp = deep_geometry(have[lo], have[hi])
+        with H.db() as c:
+            pair = c.execute("SELECT * FROM pairs WHERE a=? AND b=?", (lo, hi)).fetchone()
+    sim = pair["sim"] if pair else None
+
+    def verdict(v, maybe, strong):
+        if v is None:
+            return "–"
+        return "🟢 silná zhoda" if v >= strong else "🟡 možná zhoda" if v >= maybe else "⚪ bez zhody"
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Prvé oči (SIFT): zhodné šupiny", geo, help=f"možno od {GEO_MAYBE}, silná od {GEO_STRONG}")
+    m1.caption(verdict(geo, GEO_MAYBE, GEO_STRONG))
+    if dp is None:
+        m2.metric("Druhé oči: zhodné body", "–")
+        m2.caption("Druhé oči nie sú nainštalované (spusti znova instaluj.ps1).")
+    else:
+        m2.metric("Druhé oči (ALIKED + LightGlue): zhodné body", dp,
+                  help=f"možno od {DEEP_MAYBE}, silná od {DEEP_STRONG}")
+        m2.caption(verdict(dp, DEEP_MAYBE, DEEP_STRONG))
+    m3.metric("Naša sieť: podobnosť", "–" if sim is None else f"{sim:.3f}")
+    m3.caption("hrubý filter, rozhodujú body šupín")
+    t1, t2 = st.tabs(["Zhodné šupiny – prvé oči", "Zhodné body – druhé oči"])
+    with t1:
+        img, n = viz.match_image(H, lo, hi, 1000)
+        if img is not None:
+            st.image(img, caption=f"{n} bodov sedí na seba (zelené čiary)")
+    with t2:
+        if dp is None:
+            st.info("Druhé oči nie sú nainštalované.")
+        else:
+            img, n = viz.deep_match_image(H, lo, hi, 1000)
+            if img is not None:
+                st.image(img, caption=f"{n} bodov sedí na seba po našom overení")
+    if pair and pair["verdict"]:
+        st.info(f"Tvoje doterajšie rozhodnutie: **{ {'same': 'tá istá', 'different': 'iná', 'unsure': 'neviem'}[pair['verdict']] }**")
+    k1, k2, k3, _ = st.columns([1, 1, 1, 3])
+    if k1.button("✅ Tá istá ryba"):
+        decide(H, lo, hi, "same"); st.success("Zapísané.")
+    if k2.button("❌ Iná ryba"):
+        decide(H, lo, hi, "different"); st.success("Zapísané.")
+    if k3.button("🤔 Neviem"):
+        decide(H, lo, hi, "unsure"); st.success("Zapísané.")
 
 elif page == "Učenie":
     from supina_home.learn import activate, reject

@@ -178,6 +178,63 @@ def augment(x: torch.Tensor) -> torch.Tensor:
     return x.clamp(0, 1)
 
 
+def harden(x: torch.Tensor, gen: torch.Generator | None = None) -> torch.Tensor:
+    """Ťažké prípady bez nových fotiek: tá istá ryba o roky neskôr, iným foťákom.
+
+    Rast (ryba zhrubne viac, než sa predĺži), malé rozlíšenie (stará alebo
+    zmenšená fotka zo siete), nočný blesk, iná expozícia a stlačenie.
+    So `gen` je výsledok vždy rovnaký (na skúšky), bez neho náhodný (na učenie).
+    """
+    n, _, h, w = x.shape
+    dev = x.device
+
+    def rnd(*s):
+        return torch.rand(*s, generator=gen, device="cpu").to(dev)
+
+    # rast: zväčšenie do výšky 1,0–1,2× oproti dĺžke + mierne skosenie
+    a = torch.zeros(n, 2, 3, device=dev)
+    a[:, 0, 0] = 1.0
+    a[:, 1, 1] = 1 / (1.0 + 0.2 * rnd(n))
+    a[:, 0, 1] = (rnd(n) - 0.5) * 0.1
+    a[:, :, 2] = (rnd(n, 2) - 0.5) * 0.1
+    x = F.grid_sample(x, F.affine_grid(a, x.shape, align_corners=False),
+                      padding_mode="reflection", align_corners=False)
+    # malé rozlíšenie: zmenšiť na 30–70 % a späť
+    out = torch.empty_like(x)
+    f = 0.3 + 0.4 * rnd(n)
+    for i in range(n):
+        s = (max(8, int(h * f[i])), max(8, int(w * f[i])))
+        out[i] = F.interpolate(F.interpolate(x[i:i + 1], size=s, mode="area"),
+                               size=(h, w), mode="bilinear", align_corners=False)[0]
+    x = out
+    # expozícia (gama) a kontrast
+    x = x.clamp(1e-4, 1) ** (0.6 + 0.9 * rnd(n, 1, 1, 1))
+    x = (x - 0.5) * (0.7 + 0.5 * rnd(n, 1, 1, 1)) + 0.5
+    # nočný blesk: veľká svetlá škvrna
+    yy = torch.linspace(-1, 1, h, device=dev)[:, None]
+    xx = torch.linspace(-1, 1, w, device=dev)[None, :]
+    c = rnd(n, 2) * 2 - 1
+    spot = torch.exp(-((yy[None] - c[:, 0, None, None]) ** 2
+                       + (xx[None] - c[:, 1, None, None]) ** 2) / (0.1 + 0.4 * rnd(n, 1, 1)))
+    x = x + (0.15 + 0.35 * rnd(n, 1, 1, 1)) * spot[:, None] * (rnd(n, 1, 1, 1) < 0.6)
+    # šum stlačenia
+    noise = torch.randn(x.shape, generator=gen, device="cpu").to(dev)
+    x = x + noise * (0.01 + 0.03 * rnd(n, 1, 1, 1))
+    return x.clamp(0, 1)
+
+
+HARD_SHARE = 0.5  # podiel dlaždíc, ktoré sa pri učení „zostarnú“ (harden)
+
+
+def hard_view(x: torch.Tensor) -> torch.Tensor:
+    """Druhý pohľad pri učení: bežná úprava a časť dlaždíc navyše ako ťažký prípad."""
+    x = augment(x)
+    pick = torch.rand(len(x), device=x.device) < HARD_SHARE
+    if pick.any():
+        x[pick] = harden(x[pick])
+    return x
+
+
 def supcon(z: torch.Tensor, labels: torch.Tensor, temp: float = 0.1) -> torch.Tensor:
     """Supervised contrastive: rovnaký štítok = priťahuj, iný = odpudzuj."""
     logits = z @ z.T / temp

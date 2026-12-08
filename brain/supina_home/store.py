@@ -42,6 +42,12 @@ CREATE TABLE IF NOT EXISTS prints(
   data BLOB NOT NULL,
   PRIMARY KEY(catch, variant)
 );
+CREATE TABLE IF NOT EXISTS deep_prints(
+  catch INTEGER NOT NULL REFERENCES catches(id) ON DELETE CASCADE,
+  variant INTEGER NOT NULL,          -- druhé oči (ALIKED): body a popisy na rybe
+  data BLOB NOT NULL,
+  PRIMARY KEY(catch, variant)
+);
 CREATE TABLE IF NOT EXISTS embeddings(
   catch INTEGER NOT NULL REFERENCES catches(id) ON DELETE CASCADE,
   model TEXT NOT NULL,               -- SHA-256 váh; verzie sa nikdy nemiešajú
@@ -53,6 +59,7 @@ CREATE TABLE IF NOT EXISTS pairs(
   a INTEGER NOT NULL, b INTEGER NOT NULL,   -- a < b
   geo INTEGER,                       -- zhodné body šupín po geometrickom overení
   sim REAL,                          -- podobnosť neurónových odtlačkov (-1..1)
+  deep INTEGER,                      -- zhodné body druhých očí po našom overení
   model TEXT,                        -- ktorým modelom sa počítalo sim
   level TEXT NOT NULL DEFAULT 'nic', -- silna | mozna | nic
   verdict TEXT,                      -- same | different | unsure (rozhodol človek)
@@ -107,6 +114,9 @@ class Home:
         self.path = self.root / "mozog.sqlite"
         with self.db() as c:
             c.executescript(SCHEMA)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(pairs)")}
+            if "deep" not in cols:  # staršia pamäť: doplniť stĺpec, nič nemazať
+                c.execute("ALTER TABLE pairs ADD COLUMN deep INTEGER")
 
     @contextmanager
     def db(self):

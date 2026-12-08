@@ -112,6 +112,11 @@ def ingest_file(home: Home, path: Path, model=None, model_sha: str | None = None
             c.execute("INSERT INTO prints VALUES(?,?,?)", (cid, v, pack(xy=f.xy, des=f.des)))
     if rec["status"] == "ok" and model is not None:
         embed_catch(home, cid, model, model_sha)
+    if rec["status"] == "ok":
+        try:
+            deep_catch(home, cid)
+        except Exception as e:  # noqa: BLE001 – druhé oči sú doplnok, nesmú zastaviť príjem
+            home.log("DRUHE_OCI_CHYBA", catch=cid, reason=str(e))
     home.log("PRIJATY" if rec["status"] == "ok" else "ODMIETNUTY",
              catch=cid, file=path.name, side=rec["side"], points=rec["points"],
              reason=rec["reason"])
@@ -141,6 +146,40 @@ def embed_catch(home: Home, cid: int, model, model_sha: str) -> None:
         for v, t in enumerate(stacks):
             c.execute("INSERT OR REPLACE INTO embeddings VALUES(?,?,?,?)",
                       (cid, model_sha, v, vec_bytes(neural.embed(model, t))))
+
+
+def deep_catch(home: Home, cid: int) -> bool:
+    """Body druhých očí (ALIKED) pre úlovok; ak nie sú nainštalované, nič."""
+    from . import deep
+    if not deep.ready():
+        return False
+    catch = home.catch(cid)
+    img, mask = load_crop(home, catch)
+    variants = [(img, mask)]
+    if catch["uncertain"]:
+        variants.append((cv2.flip(img, 1), cv2.flip(mask, 1)))
+    eyes = deep.eyes()
+    with home.db() as c:
+        for v, (im, m) in enumerate(variants):
+            c.execute("INSERT OR REPLACE INTO deep_prints VALUES(?,?,?)",
+                      (cid, v, deep.pack(eyes.features(im, m))))
+    return True
+
+
+def deep_missing(home: Home, progress=None) -> int:
+    """Doplní body druhých očí starším úlovkom (raz, po inštalácii)."""
+    from . import deep
+    if not deep.ready():
+        return 0
+    with home.db() as c:
+        ids = [r[0] for r in c.execute(
+            "SELECT id FROM catches WHERE status='ok' AND id NOT IN (SELECT catch FROM deep_prints)")]
+    for k, cid in enumerate(ids):
+        home.activity("rozmyslanie", f"Druhé oči si prezerajú úlovok {cid}", k, len(ids), a=cid)
+        deep_catch(home, cid)
+        if progress:
+            progress(k + 1, len(ids))
+    return len(ids)
 
 
 def embed_missing(home: Home, model, model_sha: str) -> int:

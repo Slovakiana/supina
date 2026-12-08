@@ -124,12 +124,12 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
         # Ten istý kus tela tej istej ryby = rovnaký štítok.
         y = np.array([lab_id[labels[i]] * 100 + p for i, p in zip(chosen, pos)])
         xt = neural.to_tensor(x, dev)
-        xb = torch.cat([neural.augment(xt), neural.augment(xt)])
+        xb = torch.cat([neural.augment(xt), neural.hard_view(xt)])
         yb = torch.from_numpy(np.concatenate([y, y])).to(dev)
         loss = neural.supcon(model(xb), yb)
         if zen is not None:
             zx, zy = zen.batch(rng, 6)
-            loss = loss + 0.5 * neural.supcon(model(neural.augment(neural.to_tensor(zx, dev))),
+            loss = loss + 0.5 * neural.supcon(model(neural.hard_view(neural.to_tensor(zx, dev))),
                                               torch.from_numpy(zy).to(dev))
         opt.zero_grad()
         loss.backward()
@@ -152,6 +152,8 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
     if zen is not None:
         report["zenodo_new"] = zen.evaluate(model, "test")
         report["zenodo_old"] = zen.evaluate(parent, "test")
+        report["hard_new"] = zen.evaluate(model, "held", hard=True)
+        report["hard_old"] = zen.evaluate(parent, "held", hard=True)
     report["recommend"], report["why"] = judge(report)
     path = home.models / f"ucenie-{now().replace(':', '')[:15]}.safetensors"
     sha = neural.save(model, path)
@@ -231,6 +233,13 @@ def judge(r: dict) -> tuple[bool, str]:
             worse.append("verejné kapre")
         elif zn["top1"] > zo["top1"]:
             better.append("verejné kapre")
+    hn, ho = r.get("hard_new"), r.get("hard_old")
+    if hn and ho:
+        # ťažké prípady: 72 dopytov, tolerancia dvoch
+        if hn["top1"] < ho["top1"] - 2:
+            worse.append("ťažké prípady")
+        elif hn["top1"] > ho["top1"] + 2:
+            better.append("ťažké prípady")
     fn, fo = r.get("field_new", {}), r.get("field_old", {})
     if "holdout" in fn and "holdout" in fo:
         cmp("potvrdené ryby (top1)", fn["holdout"]["top1"], fo["holdout"]["top1"])
