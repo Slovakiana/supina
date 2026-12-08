@@ -366,7 +366,7 @@ function ingest(data){
      `<span class="chip ${g.status}" title="${g.created}">${g.kind === 'zaklad' ? 'základ' : 'učenie'} ${g.sha}${g.test != null ? ' · ' + g.test + '/' + g.queries : ''}</span>`).join('')
      + `${s.gpu}<br>${Math.round(s.params/1000)} tis. parametrov`;
   const names = {PRIJATY:'👁 videl úlovok', ODMIETNUTY:'🚫 odmietol fotku', ROZMYSLANIE:'💭 porovnal', ROZHODNUTIE:'🙋 rozhodol si',
-                 MODEL:'🧪 nový model', NASADENY:'🚀 nasadil', ZAMIETNUTY_MODEL:'🗑 zamietol model', START:'▶ štart', CHYBA:'⚠ chyba'};
+                 MODEL:'🧪 nový model', NASADENY:'🚀 nasadil', ZAMIETNUTY_MODEL:'🗑 zamietol model', START:'▶ štart', CHYBA:'⚠ chyba', PREPOCET_GEOMETRIE:'🔁 prepočítal geometriu'};
   document.getElementById('tick-s').textContent = (data.events || []).slice(0, 16).map(e =>
      `${e.ts} ${names[e.kind] || e.kind}${e.file ? ' ' + e.file : e.catch ? ' #' + e.catch : ''}${e.pairs ? ' ' + e.pairs + ' párov' : ''}${e.a ? ' ' + e.a + '↔' + e.b + ' ' + ({same:'tá istá', different:'iná', unsure:'neviem'}[e.verdict] || '') : ''}`).join('     ·     ');
 }
