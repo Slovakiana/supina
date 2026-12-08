@@ -198,8 +198,9 @@ def cmd_panel(args):
         env["SUPINA_HOME"] = str(Path(args.home).resolve())
     subprocess.run([sys.executable, "-m", "streamlit", "run", str(app),
                     "--server.address", "127.0.0.1", "--server.port", str(args.port),
-                    "--server.headless", "true", "--browser.gatherUsageStats", "false"],
-                   env=env, check=False)
+                    "--server.headless", "true", "--browser.gatherUsageStats", "false",
+                    "--server.enableStaticServing", "true"],
+                   env=env, cwd=str(Path(__file__).resolve().parents[1]), check=False)
 
 
 def main(argv=None):

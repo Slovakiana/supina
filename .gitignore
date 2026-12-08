@@ -7,3 +7,4 @@ app/android/key.properties
 
 # Mozog doma
 brain/.venv-mozog/
+brain/supina_home/static/

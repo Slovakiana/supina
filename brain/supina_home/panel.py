@@ -52,41 +52,22 @@ st.sidebar.caption(f"Priečinok: {H.root}")
 st.sidebar.caption(f"Fotky dávaj do: {H.inbox}")
 
 if page == "🧠 Mozog naživo":
+    import altair as alt
     import pandas as pd
     import streamlit.components.v1 as components
     from supina_home import viz
 
+    STATIC = Path(__file__).with_name("static")
     st.caption("Všetko na tejto stránke sú skutočné dáta mozgu: každý bod je úlovok v pamäti, "
-               "každá čiara porovnanie, ktoré mozog urobil. Obnovuje sa samo.")
+               "každá čiara porovnanie, ktoré mozog naozaj urobil. Animácia beží stále, dáta sa "
+               "dočítavajú každé 2 sekundy. Prejdi myšou na bod a uvidíš rybu.")
 
-    @st.fragment(run_every=4)
-    def live():
-        data = viz.brain_data(H)
-        components.html(viz.brain_html(data, 560), height=570)
-        a = data["activity"]
-        if a.get("total"):
-            st.progress(min(1.0, a["done"] / max(1, a["total"])), text=a.get("text", ""))
-        c1, c2 = st.columns([3, 2])
-        with c1:
-            if data["curve"]:
-                st.markdown("**Krivka učenia** – strata klesá = sieť sa zlepšuje v rozlišovaní rýb")
-                st.line_chart(pd.DataFrame(data["curve"]).set_index("step")["loss"], height=180)
-        with c2:
-            st.markdown("**Posledné myšlienky**")
-            names = {"PRIJATY": "👁 videl a zapamätal si", "ODMIETNUTY": "🚫 odmietol fotku",
-                     "ROZMYSLANIE": "💭 porovnal úlovky", "ROZHODNUTIE": "🙋 rozhodol si",
-                     "MODEL": "🧪 nový model", "NASADENY": "🚀 nasadený model",
-                     "ZAMIETNUTY_MODEL": "🗑 zamietnutý model", "START": "▶️ štart", "CHYBA": "⚠️ chyba"}
-            lines = []
-            for e in H.journal(10):
-                d = e["detail"]
-                extra = (f"úlovok #{d['catch']}" if "catch" in d else
-                         f"{d.get('pairs')} párov, silné {d.get('strong_open')}" if e["kind"] == "ROZMYSLANIE" else
-                         f"{d.get('a')} ↔ {d.get('b')}: {d.get('verdict')}" if e["kind"] == "ROZHODNUTIE" else "")
-                lines.append(f"{e['ts'][11:19]}  {names.get(e['kind'], e['kind'])}  {extra}")
-            st.code("\n".join(lines) or "zatiaľ nič", language=None)
+    @st.fragment(run_every=2)
+    def feed():
+        viz.write_static(H, STATIC)
 
-    live()
+    feed()
+    components.html(viz.brain_html(660), height=670)
 
     st.divider()
     v1, v2 = st.columns(2)
@@ -94,9 +75,9 @@ if page == "🧠 Mozog naživo":
         st.subheader("👁 Čo mozog vidí")
         ok = H.catches("ok")
         if ok:
-            last = H.get("last_seen") or ok[-1]["id"]
-            pick = st.selectbox("Úlovok", [c["id"] for c in ok][::-1],
-                                index=[c["id"] for c in ok][::-1].index(last) if last in [c["id"] for c in ok] else 0,
+            ids = [c["id"] for c in ok][::-1]
+            last = H.get("last_seen")
+            pick = st.selectbox("Úlovok", ids, index=ids.index(last) if last in ids else 0,
                                 format_func=lambda i: f"#{i} {Path(H.catch(i)['source']).name}")
             img = viz.vision_image(H, pick)
             if img is not None:
@@ -126,14 +107,66 @@ if page == "🧠 Mozog naživo":
         else:
             st.info("Zatiaľ žiadna silná zhoda.")
 
+    h1, h2 = st.columns(2)
+    with h1:
+        st.subheader("⚖️ Sila dôkazov")
+        hist = viz.geo_histogram(H)
+        if hist:
+            df = pd.DataFrame(hist)
+            bars = alt.Chart(df).mark_bar(opacity=0.85).encode(
+                x=alt.X("body:Q", bin=alt.Bin(step=2), title="zhodné body šupín v páre"),
+                y=alt.Y("count():Q", title="počet párov", scale=alt.Scale(type="symlog")),
+                color=alt.Color("pár:N", scale=alt.Scale(
+                    domain=["nepotvrdené", "potvrdené: tá istá", "potvrdené: iná"],
+                    range=["#5a7bb5", "#5fe68a", "#ff6b6b"]), legend=alt.Legend(orient="top", title=None)))
+            thr = pd.DataFrame({"x": [21, 25], "t": ["možno ≥21", "silná ≥25"], "a": ["right", "left"]})
+            rules = alt.Chart(thr).mark_rule(color="#ffc94d", strokeDash=[4, 4]).encode(x="x:Q")
+            labels = alt.layer(*[alt.Chart(thr[thr.a == a]).mark_text(
+                align=a, dx=-5 if a == "right" else 5, y=8, color="#ffc94d").encode(x="x:Q", text="t:N")
+                for a in ("right", "left")])
+            st.altair_chart((bars + rules + labels).properties(height=280), use_container_width=True)
+            st.caption("Každý porovnaný pár úlovkov. Cudzie ryby sú vľavo, tá istá ryba vyskočí ďaleko "
+                       "doprava. Žlté čiary sú prahy, od ktorých mozog navrhuje pár.")
+        else:
+            st.info("Zatiaľ žiadne porovnania.")
+    with h2:
+        st.subheader("📈 Krivka učenia")
+        curve = H.get("learn_curve", [])
+        if curve:
+            st.line_chart(pd.DataFrame(curve).set_index("step")["loss"], height=280, color="#c77dff")
+            st.caption("Strata posledného učenia. Klesá = sieť sa zlepšuje v rozlišovaní rýb.")
+        else:
+            st.info("Sieť sa zatiaľ neučila.")
+
+    st.subheader("🧬 Generácie siete")
+    gens = H.model_list()
+    if gens:
+        rows = []
+        for m in reversed(gens):
+            t = m["report"].get("test") or m["report"].get("zenodo_new") or {}
+            rows.append({"vznik": m["created"][:16].replace("T", " "),
+                         "druh": "základ" if m["kind"] == "zaklad" else "učenie",
+                         "stav": {"active": "🟢 aktívny", "candidate": "🟡 kandidát",
+                                  "retired": "⚪ vyradený", "rejected": "🔴 zamietnutý"}.get(m["status"], m["status"]),
+                         "test (Zenodo)": f"{t['top1']}/{t['queries']}" if t else "–",
+                         "odporúčanie": ("nasadiť" if m["report"].get("recommend") else "nie")
+                         if "recommend" in m["report"] else "–",
+                         "SHA": m["sha"][:12]})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+
     st.subheader("🗺 Mapa neurónových odtlačkov")
     pts = viz.fingerprint_map(H)
     if pts:
-        st.scatter_chart(pd.DataFrame(pts), x="x", y="y", color="ryba", height=380)
+        df = pd.DataFrame(pts)
+        st.altair_chart(alt.Chart(df).mark_circle(size=140, opacity=0.9).encode(
+            x=alt.X("x:Q", axis=None, scale=alt.Scale(zero=False, padding=20)),
+            y=alt.Y("y:Q", axis=None, scale=alt.Scale(zero=False, padding=20)),
+            color=alt.Color("ryba:N", legend=alt.Legend(orient="right")),
+            tooltip=list(df.columns)).properties(height=400).interactive(), use_container_width=True)
         st.caption("Každý bod je jeden úlovok tak, ako ho vidí neurónová sieť (zmenšené z 2048 čísel do 2D). "
                    "Úlovky tej istej ryby by sa mali s učením približovať k sebe.")
     else:
-        st.info("Mapa sa ukáže, keď bude aspoň 3 úlovky a aktívna sieť.")
+        st.info("Mapa sa ukáže, keď budú aspoň 3 úlovky a aktívna sieť.")
 
 elif page == "Prehľad":
     from supina_home.think import conflicts, proposal_stats
