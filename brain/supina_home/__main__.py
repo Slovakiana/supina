@@ -1,6 +1,7 @@
 """Mozog Šupiny doma – príkazy.
 
   python -m supina_home zaklad            naučí základ na verejných kaproch
+  python -m supina_home nahraj-model F    nahrá hotové váhy (záloha základu)
   python -m supina_home prijmi            spracuje nové fotky z inboxu
   python -m supina_home rozmyslaj         porovná všetky úlovky, navrhne páry
   python -m supina_home navrhy            vypíše návrhy „možno tá istá ryba“
@@ -47,6 +48,23 @@ def cmd_zaklad(args):
     if args.zip:
         base.prepare(home, Path(args.zip))
     base.train(home, epochs=args.epochs)
+
+
+def cmd_nahraj(args):
+    """Nahrá hotové váhy (napr. zálohu základu) ako model; aktívny, ak žiadny nie je."""
+    import shutil
+    from . import neural
+    from .base import register
+    home = _home(args)
+    src = Path(args.subor)
+    neural.load(src, "cpu")  # overí, že je to naša sieť
+    dst = home.models / src.name
+    if src.resolve() != dst.resolve():
+        shutil.copy2(src, dst)
+    sha = neural.file_sha(dst)
+    register(home, dst, sha, "zaklad", None, {"imported_from": src.name},
+             activate=home.active_model() is None)
+    print(f"Model {sha[:12]} nahraný.")
 
 
 def cmd_prijmi(args):
@@ -185,11 +203,17 @@ def cmd_panel(args):
 
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):  # Windows konzola a diakritika
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     p = argparse.ArgumentParser(prog="supina_home", description="Mozog Šupiny doma")
     p.add_argument("--home", help="dátový priečinok (predvolene ~/SupinaMozog)")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("zaklad"); s.add_argument("--zip"); s.add_argument("--epochs", type=int, default=30)
     s.set_defaults(f=cmd_zaklad)
+    s = sub.add_parser("nahraj-model"); s.add_argument("subor"); s.set_defaults(f=cmd_nahraj)
     sub.add_parser("prijmi").set_defaults(f=cmd_prijmi)
     sub.add_parser("rozmyslaj").set_defaults(f=cmd_rozmyslaj)
     s = sub.add_parser("navrhy"); s.add_argument("--limit", type=int, default=30); s.set_defaults(f=cmd_navrhy)
