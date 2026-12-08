@@ -70,6 +70,7 @@ def level(geo: int | None, sim: float | None, sim_maybe: float | None) -> str:
 
 def think(home: Home, progress=None) -> dict:
     t0 = time.time()
+    home.activity("rozmyslanie", "Pripravujem porovnanie všetkých úlovkov")
     catches = {c["id"]: c for c in home.catches("ok")}
     ids = sorted(catches)
     act = home.active_model()
@@ -127,6 +128,8 @@ def think(home: Home, progress=None) -> dict:
         sim = sims.get((a, b))
         rows.append((a, b, geo, sim, act["sha"] if act and sim is not None else None,
                      level(geo, sim, sim_maybe), stamp))
+        if k % 20 == 0:
+            home.activity("rozmyslanie", f"Porovnávam úlovky {a} a {b}", k, len(todo), a=a, b=b)
         if progress and k % 200 == 0:
             progress(k, len(todo))
     with home.db() as c:
@@ -136,6 +139,7 @@ def think(home: Home, progress=None) -> dict:
             "model=excluded.model, level=excluded.level, computed=excluded.computed", rows)
     groups = regroup(home)
     stats = proposal_stats(home)
+    home.idle()
     result = {"catches": len(ids), "pairs": len(todo), "new_geometry": new_geo,
               "sim_threshold": None if sim_maybe is None else round(sim_maybe, 4),
               "seconds": round(time.time() - t0, 1), "fish_groups": groups, **stats}

@@ -105,6 +105,8 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
         by_label.setdefault(lab_id[labels[i]], []).append(i)
     multi = [l for l, v in by_label.items() if len(v) > 1]
     losses = []
+    curve: list[dict] = []
+    home.put("learn_curve", curve)
     model.train()
     for step in range(steps):
         # Dávka: potvrdené ryby (všetky ich úlovky) + náhodné úlovky na samo-učenie.
@@ -133,10 +135,15 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
         loss.backward()
         opt.step()
         losses.append(loss.item())
+        if (step + 1) % 5 == 0 or step + 1 == steps:
+            curve.append({"step": step + 1, "loss": round(float(np.mean(losses[-5:])), 4)})
+            home.activity("ucenie", f"Učím sa – krok {step + 1} z {steps}", step + 1, steps)
+            home.put("learn_curve", curve)
         if (step + 1) % max(1, steps // 10) == 0:
             progress(f"  krok {step + 1}/{steps}: strata {np.mean(losses[-20:]):.3f}")
     model.eval()
     parent.eval()
+    home.activity("ucenie", "Skúšam nový model proti starému")
     report = {"kind": "ucenie", "device": dev, "steps": steps, "catches": len(rows),
               "confirmed_fish": len({c['fish'] for c in rows if c['fish']}),
               "holdout_fish": len(holdout), "auto_pairs": auto_pairs, "loss_last": round(float(np.mean(losses[-20:])), 4),
@@ -149,6 +156,7 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
     path = home.models / f"ucenie-{now().replace(':', '')[:15]}.safetensors"
     sha = neural.save(model, path)
     register(home, path, sha, "ucenie", act["sha"], report, activate=False)
+    home.idle()
     home.put("last_learn", {"at": now(), "catches": len(rows),
                             "decisions": decisions_count(home)})
     progress(f"Kandidát {sha[:12]} uložený. Odporúčanie: "

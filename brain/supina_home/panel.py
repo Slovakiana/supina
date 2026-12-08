@@ -46,11 +46,96 @@ def side_sk(c):
 
 
 st.title("🐟 Mozog Šupiny")
-page = st.sidebar.radio("Stránka", ["Prehľad", "Návrhy", "Ryby", "Úlovky", "Učenie", "Denník"])
+page = st.sidebar.radio("Stránka", ["🧠 Mozog naživo", "Prehľad", "Návrhy", "Ryby", "Úlovky",
+                                    "Učenie", "Denník"])
 st.sidebar.caption(f"Priečinok: {H.root}")
 st.sidebar.caption(f"Fotky dávaj do: {H.inbox}")
 
-if page == "Prehľad":
+if page == "🧠 Mozog naživo":
+    import pandas as pd
+    import streamlit.components.v1 as components
+    from supina_home import viz
+
+    st.caption("Všetko na tejto stránke sú skutočné dáta mozgu: každý bod je úlovok v pamäti, "
+               "každá čiara porovnanie, ktoré mozog urobil. Obnovuje sa samo.")
+
+    @st.fragment(run_every=4)
+    def live():
+        data = viz.brain_data(H)
+        components.html(viz.brain_html(data, 560), height=570)
+        a = data["activity"]
+        if a.get("total"):
+            st.progress(min(1.0, a["done"] / max(1, a["total"])), text=a.get("text", ""))
+        c1, c2 = st.columns([3, 2])
+        with c1:
+            if data["curve"]:
+                st.markdown("**Krivka učenia** – strata klesá = sieť sa zlepšuje v rozlišovaní rýb")
+                st.line_chart(pd.DataFrame(data["curve"]).set_index("step")["loss"], height=180)
+        with c2:
+            st.markdown("**Posledné myšlienky**")
+            names = {"PRIJATY": "👁 videl a zapamätal si", "ODMIETNUTY": "🚫 odmietol fotku",
+                     "ROZMYSLANIE": "💭 porovnal úlovky", "ROZHODNUTIE": "🙋 rozhodol si",
+                     "MODEL": "🧪 nový model", "NASADENY": "🚀 nasadený model",
+                     "ZAMIETNUTY_MODEL": "🗑 zamietnutý model", "START": "▶️ štart", "CHYBA": "⚠️ chyba"}
+            lines = []
+            for e in H.journal(10):
+                d = e["detail"]
+                extra = (f"úlovok #{d['catch']}" if "catch" in d else
+                         f"{d.get('pairs')} párov, silné {d.get('strong_open')}" if e["kind"] == "ROZMYSLANIE" else
+                         f"{d.get('a')} ↔ {d.get('b')}: {d.get('verdict')}" if e["kind"] == "ROZHODNUTIE" else "")
+                lines.append(f"{e['ts'][11:19]}  {names.get(e['kind'], e['kind'])}  {extra}")
+            st.code("\n".join(lines) or "zatiaľ nič", language=None)
+
+    live()
+
+    st.divider()
+    v1, v2 = st.columns(2)
+    with v1:
+        st.subheader("👁 Čo mozog vidí")
+        ok = H.catches("ok")
+        if ok:
+            last = H.get("last_seen") or ok[-1]["id"]
+            pick = st.selectbox("Úlovok", [c["id"] for c in ok][::-1],
+                                index=[c["id"] for c in ok][::-1].index(last) if last in [c["id"] for c in ok] else 0,
+                                format_func=lambda i: f"#{i} {Path(H.catch(i)['source']).name}")
+            img = viz.vision_image(H, pick)
+            if img is not None:
+                st.image(img)
+            c = H.catch(pick)
+            st.caption(f"Biely rámik = zóna šupín, ktorú porovnáva. Farebné obdĺžniky = 8 dlaždíc, "
+                       f"z ktorých neurónová sieť robí odtlačok (8 × 256 čísel). Žlté bodky = "
+                       f"{c['points']} bodov šupín pre geometrické porovnanie.")
+        else:
+            st.info("V pamäti ešte nie je žiadny úlovok.")
+    with v2:
+        st.subheader("🔗 Prečo si myslí, že je to tá istá ryba")
+        with H.db() as cdb:
+            top = [dict(r) for r in cdb.execute(
+                "SELECT a,b,geo,verdict FROM pairs WHERE (geo>=21 OR verdict='same') "
+                "AND COALESCE(verdict,'')!='different' ORDER BY verdict='same' DESC, geo DESC LIMIT 20")]
+        if top:
+            choice = st.selectbox("Pár", range(len(top)),
+                                  format_func=lambda k: f"#{top[k]['a']} ↔ #{top[k]['b']} · {top[k]['geo']} bodov"
+                                  + (" · potvrdené" if top[k]["verdict"] == "same" else ""))
+            r = top[choice]
+            img, n = viz.match_image(H, r["a"], r["b"], 760)
+            if img is not None:
+                st.image(img)
+            st.caption(f"Zelené čiary spájajú {n} šupín, ktoré po geometrickom overení sedia na seba. "
+                       "Cudzie ryby na fotkách z brehu mali najviac ~22 takých bodov.")
+        else:
+            st.info("Zatiaľ žiadna silná zhoda.")
+
+    st.subheader("🗺 Mapa neurónových odtlačkov")
+    pts = viz.fingerprint_map(H)
+    if pts:
+        st.scatter_chart(pd.DataFrame(pts), x="x", y="y", color="ryba", height=380)
+        st.caption("Každý bod je jeden úlovok tak, ako ho vidí neurónová sieť (zmenšené z 2048 čísel do 2D). "
+                   "Úlovky tej istej ryby by sa mali s učením približovať k sebe.")
+    else:
+        st.info("Mapa sa ukáže, keď bude aspoň 3 úlovky a aktívna sieť.")
+
+elif page == "Prehľad":
     from supina_home.think import conflicts, proposal_stats
     ok = H.catches("ok")
     bad = H.catches("rejected")
@@ -109,6 +194,11 @@ elif page == "Návrhy":
                     col.image(img)
                 col.caption(f"#{c['id']} · {Path(c['source']).name} · {side_sk(c)}"
                             + (f" · {c['taken']}" if c.get("taken") else ""))
+            if st.toggle("Ukáž zhodné šupiny", key=f"m{r['a']}-{r['b']}"):
+                from supina_home import viz
+                img, n = viz.match_image(H, r["a"], r["b"], 900)
+                if img is not None:
+                    st.image(img, caption=f"{n} šupín sedí na seba")
             k1, k2, k3, _ = st.columns([1, 1, 1, 3])
             if k1.button("✅ Tá istá ryba", key=f"s{r['a']}-{r['b']}"):
                 decide(H, r["a"], r["b"], "same"); st.rerun()

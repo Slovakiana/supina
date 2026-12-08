@@ -161,11 +161,15 @@ def train(home: Home, epochs: int = 30, steps: int = 40, progress=print) -> dict
         val = data.evaluate(model.eval(), "val")
         score = val["top1"] / val["queries"]
         history.append({"epoch": ep + 1, "loss": round(float(np.mean(losses)), 4), "val_top1": val["top1"]})
+        home.activity("ucenie", f"Učím sa základ na verejných kaproch – kolo {ep + 1} z {epochs}",
+                      ep + 1, epochs)
+        home.put("learn_curve", [{"step": h["epoch"], "loss": h["loss"]} for h in history])
         progress(f"  kolo {ep + 1}/{epochs}: strata {np.mean(losses):.3f}, "
                  f"ladenie {val['top1']}/{val['queries']}")
         if score > best:
             best = score
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
+    home.idle()
     model.load_state_dict(best_state)
     model.eval()
     test = data.evaluate(model, "test")

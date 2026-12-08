@@ -158,6 +158,13 @@ def ingest_inbox(home: Home, model=None, model_sha=None, limit: int | None = Non
     with home.db() as c:
         known = {r[0] for r in c.execute("SELECT source FROM catches")}
     out = []
-    for p in [p for p in pending(home) if str(p) not in known][:limit]:
-        out.append(ingest_file(home, p, model, model_sha))
+    todo = [p for p in pending(home) if str(p) not in known][:limit]
+    for k, p in enumerate(todo):
+        home.activity("prijem", f"Pozerám sa na fotku {p.name}", k, len(todo), file=p.name)
+        r = ingest_file(home, p, model, model_sha)
+        out.append(r)
+        if r.get("catch"):
+            home.put("last_seen", r["catch"])
+    if todo:
+        home.idle()
     return out

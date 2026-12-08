@@ -146,6 +146,14 @@ class Home:
             c.execute("INSERT INTO state(key,value) VALUES(?,?) ON CONFLICT(key) "
                       "DO UPDATE SET value=excluded.value", (key, json.dumps(value)))
 
+    # ---------- čo mozog práve robí (pre panel „Mozog naživo“) ----------
+    def activity(self, stage: str, text: str, done: int = 0, total: int = 0, **extra) -> None:
+        self.put("activity", {"stage": stage, "text": text, "done": done, "total": total,
+                              "ts": now(), **extra})
+
+    def idle(self) -> None:
+        self.activity("idle", "Odpočívam a čakám na nové fotky.")
+
     # ---------- modely ----------
     def active_model(self) -> dict | None:
         with self.db() as c:
