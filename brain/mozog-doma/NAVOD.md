@@ -35,6 +35,7 @@ Fotky ostávajú u teba. Nič sa neposiela na internet (okrem jednorazového sti
 
 ## Každodenné používanie
 
+- **`0-zapni-vsetko.bat`** – jedným dvojklikom zapne mozog, panel aj prezentáciu (tri okná, nechaj ich otvorené) a otvorí v prehliadači `http://127.0.0.1:8501` a `http://127.0.0.1:8502/zive.html`.
 - **`2-mozog.bat`** – mozog beží (nechaj okno otvorené). Každú minútu pozrie do `inbox`.
 - **`3-panel.bat`** – otvorí panel v prehliadači (`http://127.0.0.1:8501`, iba tento počítač):
   - *Prehľad* – čísla, tlačidlá „Spracovať inbox“ a „Rozmýšľať teraz“,
