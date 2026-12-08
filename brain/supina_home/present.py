@@ -37,10 +37,13 @@ def _save_rgb(img, path: Path, quality: int = 85) -> bool:
     return True
 
 
-def _match_file(home: Home, folder: Path, a: int, b: int) -> str | None:
-    rel = f"match/{a}-{b}.jpg"
+def _match_file(home: Home, folder: Path, a: int, b: int, deep: bool = False) -> str | None:
+    rel = f"match/{a}-{b}{'-telo' if deep else ''}.jpg"
     if not (folder / rel).exists():
-        img, _ = viz.match_image(home, a, b, 900)
+        try:
+            img, _ = viz.deep_match_image(home, a, b, 900) if deep else viz.match_image(home, a, b, 900)
+        except Exception:  # noqa: BLE001 – obrázok je len ozdoba prezentácie
+            img = None
         if not _save_rgb(img, folder / rel):
             return None
     return rel
@@ -56,7 +59,9 @@ def _vision_file(home: Home, folder: Path, cid: int) -> str | None:
 def show_data(home: Home, folder: Path) -> dict:
     catches = {c["id"]: c for c in home.catches("ok")}
     with home.db() as c:
-        pairs = [dict(r) for r in c.execute("SELECT a,b,geo,sim,verdict,level FROM pairs")]
+        pairs = [dict(r) for r in c.execute("SELECT a,b,geo,deep,sim,verdict,level FROM pairs")]
+    for p in pairs:  # najsilnejší dôkaz z oboch očí
+        p["best"] = max(p["geo"] or 0, p["deep"] or 0)
     name = lambda cid: catches[cid]["source"].replace("\\", "/").rsplit("/", 1)[-1]  # noqa: E731
 
     # Spoznané ryby: skupiny z potvrdení, dôkazom je najsilnejší pár v skupine.
@@ -69,17 +74,19 @@ def show_data(home: Home, folder: Path) -> dict:
         inside = [p for p in pairs if p["a"] in ids and p["b"] in ids]
         if not inside:
             continue
-        best = max(inside, key=lambda p: p["geo"] or 0)
-        fish.append({"fish": f, "catches": sorted(ids), "geo": best["geo"] or 0,
-                     "img": _match_file(home, folder, best["a"], best["b"]),
+        best = max(inside, key=lambda p: p["best"])
+        fish.append({"fish": f, "catches": sorted(ids), "geo": best["best"],
+                     "img": _match_file(home, folder, best["a"], best["b"],
+                                        (best["deep"] or 0) > (best["geo"] or 0)),
                      "files": [name(i) for i in sorted(ids)]})
 
     # Otvorené silné návrhy (čakajú na človeka).
-    open_ = sorted((p for p in pairs if p["verdict"] is None and (p["geo"] or 0) >= GEO_MAYBE
+    open_ = sorted((p for p in pairs if p["verdict"] is None and p["level"] in ("silna", "mozna")
                     and p["a"] in catches and p["b"] in catches
                     and not (catches[p["a"]]["fish"] and catches[p["a"]]["fish"] == catches[p["b"]]["fish"])),
-                   key=lambda p: -(p["geo"] or 0))[:6]
-    proposals = [{"a": p["a"], "b": p["b"], "geo": p["geo"], "img": _match_file(home, folder, p["a"], p["b"])}
+                   key=lambda p: -p["best"])[:6]
+    proposals = [{"a": p["a"], "b": p["b"], "geo": p["best"],
+                  "img": _match_file(home, folder, p["a"], p["b"], (p["deep"] or 0) > (p["geo"] or 0))}
                  for p in open_]
 
     # Posledný úlovok a jeho najbližší v pamäti.
@@ -89,11 +96,11 @@ def show_data(home: Home, folder: Path) -> dict:
         lid = max(catches)
     if lid in catches:
         c = catches[lid]
-        near = sorted((p for p in pairs if lid in (p["a"], p["b"])), key=lambda p: -(p["geo"] or 0))[:4]
+        near = sorted((p for p in pairs if lid in (p["a"], p["b"])), key=lambda p: -p["best"])[:4]
         latest = {"id": lid, "file": name(lid), "points": c["points"], "side": c["side"],
                   "taken": c["taken"], "added": c["added"], "fish": c["fish"],
                   "vision": _vision_file(home, folder, lid),
-                  "near": [{"id": p["b"] if p["a"] == lid else p["a"], "geo": p["geo"] or 0,
+                  "near": [{"id": p["b"] if p["a"] == lid else p["a"], "geo": p["best"],
                             "sim": None if p["sim"] is None else round(p["sim"], 3),
                             "verdict": p["verdict"]} for p in near]}
 

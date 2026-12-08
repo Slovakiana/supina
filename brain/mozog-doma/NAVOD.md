@@ -40,6 +40,9 @@ Fotky ostávajú u teba. Nič sa neposiela na internet (okrem jednorazového sti
 - **`3-panel.bat`** – otvorí panel v prehliadači (`http://127.0.0.1:8501`, iba tento počítač):
   - *Prehľad* – čísla, tlačidlá „Spracovať inbox“ a „Rozmýšľať teraz“,
   - *Návrhy* – páry na potvrdenie,
+  - *🔍 Porovnať* – vyberieš ľubovoľné dva úlovky a mozog ukáže všetky dôkazy:
+    prvé oči (SIFT), druhé oči na rozvinutom tele a podobnosť našej siete,
+    s čiarami medzi zhodnými šupinami. Nič sa nezapíše, kým neklikneš.
   - *Ryby* – ryby potvrdené z viacerých úlovkov,
   - *Úlovky* – všetky výrezy, odmietnuté fotky a dôvod, ručné spojenie dvoch úlovkov,
   - *Učenie* – „Učiť sa teraz“, kandidáti, nasadenie / zamietnutie,
@@ -55,6 +58,20 @@ Fotky ostávajú u teba. Nič sa neposiela na internet (okrem jednorazového sti
 - **`stav.bat`** – stručný stav v okne.
 
 Fotky kopíruj do `C:\Users\<ty>\SupinaMozog\inbox` (podpriečinky smú byť). Ten istý súbor druhýkrát nespracuje.
+
+## Druhé oči a rozvinutie tela
+
+Okrem prvých očí (body šupín SIFT) má mozog **druhé oči**: hotové siete na
+hľadanie a párovanie bodov (ALIKED + LightGlue). Pozerajú sa na **rozvinuté
+telo** – rybu prepočítanú do súradníc tela (koreň chvosta → hlava,
+chrbát → brucho), takže rast, zhrubnutie a ohnutie v rukách nevadí.
+Zhoda sa ráta, len keď spárované body ležia na **tom istom mieste tela**.
+Tak spozná aj rybu po rokoch a z menších fotiek. Rozhoduje stále náš mozog
+(prahy z našej skúšobnej sady) a ty.
+
+Po aktualizácii (`git pull`) spusti znova `instaluj.ps1` – doinštaluje druhé
+oči a stiahne ich váhy (overené odtlačkom SHA-256). Pri prvom rozmýšľaní si
+mozog druhými očami raz prezrie všetky staré úlovky (pár minút).
 
 ## Dobré fotky
 

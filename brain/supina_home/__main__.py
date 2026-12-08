@@ -101,7 +101,8 @@ def cmd_navrhy(args):
     for r in rows:
         a, b = home.catch(r["a"]), home.catch(r["b"])
         sim = "–" if r["sim"] is None else f"{r['sim']:.3f}"
-        print(f"  {r['a']:>5} ↔ {r['b']:<5} {r['level']:6} body {r['geo']:>3}  sieť {sim}   "
+        dp = "  –" if r.get("deep") is None else f"{r['deep']:>3}"
+        print(f"  {r['a']:>5} ↔ {r['b']:<5} {r['level']:6} body {r['geo']:>3}  druhé oči {dp}  sieť {sim}   "
               f"{Path(a['source']).name} | {Path(b['source']).name}")
 
 

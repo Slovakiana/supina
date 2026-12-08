@@ -28,10 +28,10 @@ GEO_MAYBE = 21  # s rezervou nad cudzími rybami (Zenodo max 11); nižšie by za
 ALL_LIMIT = 300     # do toľko úlovkov geometria pre všetky páry
 TOP_K = 25          # pri väčšej pamäti: geometria len pre najpodobnejších
 SIM_MIN_CATCHES = 40  # od koľkých úlovkov smie navrhovať aj neurónová sieť
-# Druhé oči (ALIKED + LightGlue, naše overenie). Prahy z našej skúšobnej sady
-# (brain/research/druhe_oci.md): cudzie ryby vs. tie isté, s rezervou.
+# Druhé oči na rozvinutom tele (ALIKED + LightGlue, naše overenie „to isté miesto
+# na tele“). Skúšobná sada: cudzie ryby najviac 13, zrkadlovka z rôznych rokov 48–161.
 DEEP_STRONG = 60
-DEEP_MAYBE = 40
+DEEP_MAYBE = 30
 
 
 def _prints(home: Home) -> dict[int, list[Features]]:
@@ -271,6 +271,6 @@ def proposals(home: Home, limit: int = 50) -> list[dict]:
         fish = {r["id"]: r["fish"] for r in c.execute("SELECT id,fish FROM catches")}
         rows = [dict(r) for r in c.execute(
             "SELECT * FROM pairs WHERE verdict IS NULL AND level IN ('silna','mozna') "
-            "ORDER BY level='silna' DESC, geo DESC, sim DESC")]
+            "ORDER BY level='silna' DESC, MAX(COALESCE(geo,0), COALESCE(deep,0)) DESC, sim DESC")]
     out = [r for r in rows if not (fish.get(r["a"]) and fish.get(r["a"]) == fish.get(r["b"]))]
     return out[:limit]

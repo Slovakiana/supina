@@ -98,36 +98,35 @@ def match_image(home: Home, a: int, b: int, width: int = 900) -> tuple[np.ndarra
 
 
 def deep_match_image(home: Home, a: int, b: int, width: int = 900) -> tuple[np.ndarray | None, int]:
-    """To isté ako match_image, ale body a čiary druhých očí (ALIKED + LightGlue + naše overenie)."""
+    """Rozvinuté telá oboch rýb nad sebou a čiary medzi bodmi, ktoré ležia
+    na tom istom mieste tela (druhé oči + naše overenie)."""
     from . import deep
+    from .body import OUT_W, unwarp
+    from .ingest import load_crop
     from .think import _deep_prints
     dp = _deep_prints(home)
-    ca, cb = home.catch(a), home.catch(b)
-    ia, ib = _crop(home, ca), _crop(home, cb)
-    if ia is None or ib is None or a not in dp or b not in dp:
+    if a not in dp or b not in dp:
         return None, 0
     n, src, dst, va, vb = deep.best_match(dp[a], dp[b])
 
-    def back(pts, shape, flipped):
-        p = pts.astype(np.float32) * (shape[1] / deep.WIDTH)
+    def flat(cid, flipped):
+        img, m = load_crop(home, home.catch(cid))
         if flipped:
-            p[:, 0] = shape[1] - 1 - p[:, 0]
-        return p
+            img, m = cv2.flip(img, 1), cv2.flip(m, 1)
+        return unwarp(img, m)[0]
 
-    def fit(img):
-        s = width / img.shape[1]
-        return cv2.resize(img, (width, round(img.shape[0] * s))), s
-
-    ra, sa = fit(ia)
-    rb, sb = fit(ib)
+    fa, fb = flat(a, va == 1), flat(b, vb == 1)
+    s = width / OUT_W
+    fa = cv2.resize(fa, (width, round(fa.shape[0] * s)))
+    fb = cv2.resize(fb, (width, round(fb.shape[0] * s)))
     gap = 24
-    canvas = np.zeros((ra.shape[0] + rb.shape[0] + gap, width, 3), np.uint8)
-    canvas[:ra.shape[0]] = ra
-    canvas[ra.shape[0] + gap:] = rb
+    canvas = np.zeros((fa.shape[0] + fb.shape[0] + gap, width, 3), np.uint8)
+    canvas[:fa.shape[0]] = fa
+    canvas[fa.shape[0] + gap:] = fb
     if n:
-        pa = back(src, ia.shape, va == 1) * sa
-        pb = back(dst, ib.shape, vb == 1) * sb
-        pb[:, 1] += ra.shape[0] + gap
+        pa = src * s
+        pb = dst * s
+        pb[:, 1] += fa.shape[0] + gap
         overlay = canvas.copy()
         for (x1, y1), (x2, y2) in zip(pa, pb):
             cv2.line(overlay, (int(x1), int(y1)), (int(x2), int(y2)), (255, 200, 60), 1, cv2.LINE_AA)

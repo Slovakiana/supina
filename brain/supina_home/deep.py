@@ -7,8 +7,10 @@ miliónoch fotiek (ALIKED: BSD-3, LightGlue: Apache 2.0). Rybu nepoznajú
 a nič nerozhodujú – len ukážu, ktoré body na dvoch bokoch k sebe patria.
 
 Rozhoduje stále náš mozog:
-- naše geometrické overenie (body musia sedieť v rovnakom usporiadaní,
-  povolené natočenie, priblíženie a rast do výšky, nie ľubovoľná deformácia),
+- naše rozvinutie tela (body.py): oči sa pozerajú na rybu prepočítanú do
+  súradníc tela, takže rast, zhrubnutie ani ohnutie v rukách nevadí,
+- naše overenie „to isté miesto na tele“: spárované body musia ležať na
+  rovnakom mieste tela (po spoločnom malom posune), inak sa nerátajú,
 - naše prahy nastavené na našej skúšobnej sade (tie isté vs. cudzie ryby),
 - a človek, ktorý pár potvrdí.
 
@@ -25,10 +27,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-WIDTH = 640           # šírka výrezu pre druhé oči
 MAX_POINTS = 1024
 MIN_CONFIDENCE = 0.2  # LightGlue: istota jednej dvojice bodov
-VERSION = 1           # zmena spôsobu = prepočet skóre párov
+VERSION = 2           # zmena spôsobu = prepočet skóre párov (2: rozvinuté telo)
+# „To isté miesto na tele“: spoločný posun najviac 10 % dĺžky / 15 % výšky,
+# každý bod potom do 4 % dĺžky a 8 % výšky tela od svojho páru.
+SHIFT_U, SHIFT_V = 0.10, 0.15
+TOL_U, TOL_V = 0.04, 0.08
 
 # Váhy sa sťahujú raz a overujú odtlačkom SHA-256 (nikdy nespúšťame cudzí kód).
 WEIGHTS = {
@@ -94,28 +99,22 @@ class Eyes:
         self.matcher = LightGlue(features="aliked", depth_confidence=-1,
                                  width_confidence=-1).eval().to(self.dev)
 
-    def features(self, img: np.ndarray, mask: np.ndarray | None) -> dict[str, np.ndarray]:
-        """Výrez ryby (BGR, čierne pozadie) + maska → body a popisy len na rybe."""
+    def features(self, img: np.ndarray, mask: np.ndarray) -> dict[str, np.ndarray]:
+        """Výrez ryby (BGR, hlava vpravo) + maska → body na rozvinutom tele."""
+        from .body import unwarp
         torch = self.torch
-        h, w = img.shape[:2]
-        s = WIDTH / w
-        img = cv2.resize(img, (WIDTH, max(1, round(h * s))),
-                         interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
-        if img.ndim == 2:
-            img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
-        t = torch.from_numpy(cv2.cvtColor(img, cv2.COLOR_BGR2RGB)).permute(2, 0, 1).float() / 255
+        flat, fmask = unwarp(img, mask)
+        t = torch.from_numpy(cv2.cvtColor(flat, cv2.COLOR_BGR2RGB)).permute(2, 0, 1).float() / 255
         with torch.inference_mode():
             f = self.extractor.extract(t.to(self.dev))
         kp = f["keypoints"][0].cpu().numpy().astype(np.float32)
         de = f["descriptors"][0].cpu().numpy().astype(np.float32)
-        if mask is not None:
-            m = cv2.resize(mask, (img.shape[1], img.shape[0]), interpolation=cv2.INTER_NEAREST)
-            # odstup od obrysu, aby sa nepárovali hrany ryby s pozadím
-            m = cv2.erode((m > 127).astype(np.uint8), np.ones((15, 15), np.uint8))
-            xy = np.clip(kp.round().astype(int), 0, [m.shape[1] - 1, m.shape[0] - 1])
-            keep = m[xy[:, 1], xy[:, 0]] > 0
-            kp, de = kp[keep], de[keep]
-        return {"kp": kp, "des": de, "size": np.array([img.shape[1], img.shape[0]], np.float32)}
+        # len body na rybe, s odstupom od obrysu a od rúk
+        m = cv2.erode((fmask > 127).astype(np.uint8), np.ones((9, 9), np.uint8))
+        xy = np.clip(kp.round().astype(int), 0, [m.shape[1] - 1, m.shape[0] - 1])
+        keep = m[xy[:, 1], xy[:, 0]] > 0
+        return {"kp": kp[keep], "des": de[keep],
+                "size": np.array([flat.shape[1], flat.shape[0]], np.float32)}
 
     def match(self, a: dict, b: dict) -> tuple[np.ndarray, np.ndarray]:
         torch = self.torch
@@ -148,25 +147,27 @@ def verified(src: np.ndarray, dst: np.ndarray) -> int:
 
 
 def inlier_mask(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
-    """Naše overenie: koľko dvojíc bodov sedí na jednu rozumnú premenu tela.
+    """Naše overenie: koľko spárovaných bodov leží na tom istom mieste tela.
 
-    Povolené: natočenie do 25°, priblíženie 0,6–1,7× a rast do výšky
-    (pomer osí do 1,5 – ryba za rok zhrubne viac, než sa predĺži).
-    Mimo toho je to náhoda, nie tá istá ryba.
+    Body sú v súradniciach rozvinutého tela. Celá ryba sa smie posunúť len
+    málo (nepresný obrys), a potom každý bod musí sedieť blízko svojho páru.
+    Skúsi sa každý posun, ktorý navrhuje niektorá dvojica, vyhrá najlepší.
     """
-    none = np.zeros(len(src), bool)
-    if len(src) < 8:
-        return none
-    M, mask = cv2.estimateAffine2D(src, dst, method=cv2.RANSAC, ransacReprojThreshold=8.0,
-                                   maxIters=4000, confidence=0.999, refineIters=10)
-    if M is None or mask is None:
-        return none
-    sv = np.linalg.svd(M[:, :2], compute_uv=False)
-    rot = abs(float(np.degrees(np.arctan2(M[1, 0], M[0, 0]))))
-    if sv.min() < 0.6 or sv.max() > 1.7 or sv.max() / sv.min() > 1.5 or rot > 25 \
-            or np.linalg.det(M[:, :2]) <= 0:
-        return none
-    return mask.ravel().astype(bool)
+    from .body import OUT_H, OUT_W
+    n = len(src)
+    if n < 4:
+        return np.zeros(n, bool)
+    d = (dst - src).astype(np.float32)
+    ok = (np.abs(d[:, 0]) <= SHIFT_U * OUT_W) & (np.abs(d[:, 1]) <= SHIFT_V * OUT_H)
+    if not ok.any():
+        return np.zeros(n, bool)
+    cand = d[ok]
+    close = (np.abs(d[None, :, 0] - cand[:, None, 0]) < TOL_U * OUT_W) & \
+            (np.abs(d[None, :, 1] - cand[:, None, 1]) < TOL_V * OUT_H)
+    best = int(close.sum(1).argmax())
+    # spresnenie: posun = medián bodov, ktoré súhlasia
+    c = np.median(d[close[best]], axis=0)
+    return (np.abs(d[:, 0] - c[0]) < TOL_U * OUT_W) & (np.abs(d[:, 1] - c[1]) < TOL_V * OUT_H)
 
 
 def best_match(pa: list[dict], pb: list[dict]):
