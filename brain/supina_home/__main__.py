@@ -203,6 +203,12 @@ def cmd_panel(args):
                    env=env, cwd=str(Path(__file__).resolve().parents[1]), check=False)
 
 
+def cmd_prezentacia(args):
+    """Prezentácia na celú obrazovku (televízor, projektor) bez panelu."""
+    from .present import serve
+    serve(_home(args), port=args.port, address=args.adresa)
+
+
 def main(argv=None):
     for stream in (sys.stdout, sys.stderr):  # Windows konzola a diakritika
         try:
@@ -231,6 +237,10 @@ def main(argv=None):
     s.add_argument("--noc-do", dest="noc_do", type=int, default=6)
     s.add_argument("--hned", action="store_true", help="hneď po štarte rozmýšľať")
     s.set_defaults(f=cmd_beh)
+    s = sub.add_parser("prezentacia"); s.add_argument("--port", type=int, default=8502)
+    s.add_argument("--adresa", default="127.0.0.1",
+                   help="0.0.0.0 = aj pre iné zariadenia v domácej sieti (napr. televízor)")
+    s.set_defaults(f=cmd_prezentacia)
     s = sub.add_parser("panel"); s.add_argument("--port", type=int, default=8501); s.set_defaults(f=cmd_panel)
     args = p.parse_args(argv)
     args.f(args)

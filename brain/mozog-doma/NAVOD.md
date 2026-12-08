@@ -43,6 +43,14 @@ Fotky ostávajú u teba. Nič sa neposiela na internet (okrem jednorazového sti
   - *Úlovky* – všetky výrezy, odmietnuté fotky a dôvod, ručné spojenie dvoch úlovkov,
   - *Učenie* – „Učiť sa teraz“, kandidáti, nasadenie / zamietnutie,
   - *Denník* – čo mozog robil.
+- **`4-prezentacia.bat`** – **prezentácia na celú obrazovku** (televízor, projektor):
+  `http://127.0.0.1:8502/zive.html`, v prehliadači stlač **F11**. Vľavo živý mozog, vpravo
+  sa každých 11 s striedajú karty: posledný úlovok a jeho najbližší v pamäti, spoznané ryby
+  so zelenými čiarami zhodných šupín, návrhy čakajúce na potvrdenie, sila dôkazov a generácie
+  siete. Keď príde nová fotka, karta sa hneď prepne na ňu. Šípky ← → listujú, `f` = celá obrazovka.
+  Ide aj bez tohto okna, priamo z panelu (tlačidlo „Prezentačný režim“). Pre televízor v domácej
+  sieti: `python -m supina_home prezentacia --adresa 0.0.0.0` a otvor adresu počítača na porte 8502.
+  Na obrazovke sú len výrezy rýb, nikdy celé fotky s ľuďmi.
 - **`stav.bat`** – stručný stav v okne.
 
 Fotky kopíruj do `C:\Users\<ty>\SupinaMozog\inbox` (podpriečinky smú byť). Ten istý súbor druhýkrát nespracuje.

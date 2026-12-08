@@ -146,3 +146,26 @@ def test_learns_from_strong_geometry_but_human_wins(home):
     decide(home, 1, 2, "different")  # človek povedal inak → neučí sa to
     labels, _ = auto_labels(home, rows, base, holdout)
     assert labels[pos[1]] != labels[pos[2]]
+
+
+def test_presentation_files_from_real_data(home, tmp_path):
+    """Prezentácia: dáta, náhľady a strana vzniknú z pamäte mozgu, nič vymyslené."""
+    import json
+
+    from supina_home import present
+
+    ingest_inbox(home)
+    think(home)
+    decide(home, 1, 2, "same")
+    out = tmp_path / "static"
+    present.build(home, out)
+    show = json.loads((out / "show.json").read_text(encoding="utf-8"))
+    brain = json.loads((out / "brain.json").read_text(encoding="utf-8"))
+    assert len(brain["nodes"]) == 9
+    assert [f["catches"] for f in show["fish"]] == [[1, 2]]
+    assert (out / show["fish"][0]["img"]).exists()  # zhodné šupiny ako dôkaz
+    assert {(p["a"], p["b"]) for p in show["proposals"]} == {(3, 4)}  # čaká na človeka
+    assert show["latest"]["id"] == 9 and (out / show["latest"]["vision"]).exists()
+    assert sum(map(sum, show["hist"].values())) == show["pairs"] == 36
+    page = (out / "zive.html").read_text(encoding="utf-8")
+    assert "show.json" in page and "brain.json" in page and "__BRAIN__" not in page

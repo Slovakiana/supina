@@ -257,8 +257,13 @@ def geo_histogram(home: Home) -> list[dict]:
     return out
 
 
-def brain_html(height: int = 660) -> str:
-    return BRAIN_HTML.replace("__H__", str(height))
+PANEL_BASE = ("(() => { try { return new URL('/app/static/', window.parent.location.href).href }"
+              " catch(e) { return '/app/static/' } })()")
+
+
+def brain_html(height: int = 660, base: str = PANEL_BASE) -> str:
+    """Animácia mozgu. base = JS výraz s adresou priečinka s brain.json."""
+    return BRAIN_HTML.replace("__H__", str(height)).replace("__BASE__", base)
 
 
 BRAIN_HTML = r"""
@@ -307,7 +312,7 @@ BRAIN_HTML = r"""
   <div id="toast"></div>
 </div>
 <script>
-const BASE = (() => { try { return new URL('/app/static/', window.parent.location.href).href } catch(e) { return '/app/static/' } })();
+const BASE = __BASE__;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const wrap = document.getElementById('wrap');
 let W = 0, H = 0, DPR = 1;

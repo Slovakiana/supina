@@ -62,11 +62,14 @@ if page == "🧠 Mozog naživo":
                "každá čiara porovnanie, ktoré mozog naozaj urobil. Animácia beží stále, dáta sa "
                "dočítavajú každé 2 sekundy. Prejdi myšou na bod a uvidíš rybu.")
 
+    from supina_home import present
+
     @st.fragment(run_every=2)
     def feed():
-        viz.write_static(H, STATIC)
+        present.build(H, STATIC)
 
     feed()
+    st.link_button("📺 Prezentačný režim na celú obrazovku", "/app/static/zive.html", type="primary")
     components.html(viz.brain_html(660), height=670)
 
     st.divider()
