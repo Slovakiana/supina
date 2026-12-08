@@ -59,6 +59,21 @@ def test_same_fish_matches_other_does_not(fish):
     assert other <= 8, other
 
 
+def test_degenerate_or_implausible_geometry_is_rejected(fish):
+    """Omyl z brehu: veľa šupín jednej ryby „sedelo“ na jeden bod druhej
+    (mierka ≈ 0). Taká transformácia nie je ryba, skóre musí byť 0."""
+    a = fish["a"]
+    one = Features(np.repeat(a.xy[:1], len(a), axis=0), a.des.copy())
+    assert inliers(a, one) == 0
+    # Tá istá ryba zmenšená na tretinu: mimo povolenej mierky.
+    small = Features(a.xy / 3, a.des.copy())
+    assert inliers(a, small) == 0
+    # Mierne priblíženie a natočenie ostáva zhodou.
+    th = np.radians(5)
+    rot = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]], np.float32) * 1.1
+    assert inliers(a, Features(a.xy @ rot.T + 20, a.des.copy())) >= 40
+
+
 def test_brain_identifies_and_says_new(fish):
     brain = Brain(threshold=15)
     brain.add("matilda", fish["a"], "a")

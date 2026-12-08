@@ -121,6 +121,19 @@ Nástroj `label` s automatickým smerom hlavy.
 - Na presný prah treba fotky **tej istej ryby z rôznych úlovkov**; zatiaľ
   máme len jednu istú dvojicu.
 
+## Oprava geometrického overenia (8. 12. 2026)
+
+- Majiteľ potvrdil, že dvojica s 56 bodmi sú **rôzne ryby**. Príčina: mnoho
+  šupín jednej ryby sa „zhodovalo“ s jedným bodom druhej, RANSAC našiel
+  zdegenerovanú transformáciu s mierkou ≈ 0.
+- Oprava v `verify.inliers`: každý bod druhej ryby smie byť partnerom len raz
+  a transformácia musí mať mierku 0,6–1,6 a natočenie do 25° (obe strany sú
+  normalizované, skutočná zhoda je blízko identity).
+- Zenodo ROI1, sedenie 01 vs 02 (30 rýb): pravé páry ostali (medián 59,
+  min 21 → 20), cudzie ryby max **21 → 11**. Omyl 56 → **0**.
+- Dvojica „tá istá fotka ako snímka obrazovky“ (50 bodov) ostáva 45 – tú
+  mozog rozpoznáva správne ako ten istý úlovok.
+
 ## Hotové mozgy z Hugging Face (test 5. 12. 2026)
 
 Rovnaký test ako v0 (ROI1, galéria rastie s potvrdeniami), top-1 / top-5:

@@ -3,7 +3,7 @@
 
 Dva nezávislé dôkazy:
 - geometria šupín (RootSIFT + RANSAC): počet bodov, ktoré sedia na seba.
-  Na fotkách z brehu: tá istá ryba 25+, cudzie ryby do ~22.
+  Verejné kapre (Zenodo, overenie s kontrolou mierky): tá istá ryba medián 59, cudzie najviac 11.
 - neurónová podobnosť (CarpEncoder, dlaždice boku): rýchly hrubý filter
   a druhý názor; jej prah sa nastavuje z overených dát.
 """
@@ -21,7 +21,10 @@ from . import neural
 from .store import Home, now, unpack, vec_from
 
 GEO_STRONG = 25
-GEO_MAYBE = 21  # cudzie ryby na fotkách z brehu mali 4–22 bodov; nižšie by zahltilo návrhmi
+# Verzia geometrického overenia. Keď sa zmení spôsob overenia, staré body
+# párov neplatia a mozog ich pri ďalšom rozmýšľaní prepočíta (verdikty ostávajú).
+GEO_VERSION = 2  # 2: jeden bod = jeden partner, mierka 0,6–1,6, natočenie do 25°
+GEO_MAYBE = 21  # s rezervou nad cudzími rybami (Zenodo max 11); nižšie by zahltilo návrhmi
 ALL_LIMIT = 300     # do toľko úlovkov geometria pre všetky páry
 TOP_K = 25          # pri väčšej pamäti: geometria len pre najpodobnejších
 SIM_MIN_CATCHES = 40  # od koľkých úlovkov smie navrhovať aj neurónová sieť
@@ -79,6 +82,11 @@ def think(home: Home, progress=None) -> dict:
     if act:
         embs = _embeddings(home, act["sha"])
     prints = _prints(home)
+    if home.get("geo_version") != GEO_VERSION:
+        with home.db() as c:
+            c.execute("UPDATE pairs SET geo=NULL")
+        home.put("geo_version", GEO_VERSION)
+        home.log("PREPOCET_GEOMETRIE", version=GEO_VERSION)
 
     # Neurónová podobnosť pre všetky páry naraz (variant 0; zrkadlo zvlášť nižšie).
     sims: dict[tuple[int, int], float] = {}

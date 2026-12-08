@@ -103,7 +103,7 @@ if page == "🧠 Mozog naživo":
             if img is not None:
                 st.image(img)
             st.caption(f"Zelené čiary spájajú {n} šupín, ktoré po geometrickom overení sedia na seba. "
-                       "Cudzie ryby na fotkách z brehu mali najviac ~22 takých bodov.")
+                       "Na verejných kaproch (Zenodo) mali cudzie ryby najviac 11 takých bodov, tá istá ryba typicky okolo 59.")
         else:
             st.info("Zatiaľ žiadna silná zhoda.")
 
@@ -207,7 +207,7 @@ elif page == "Návrhy":
     st.write("Mozog si myslí, že tieto úlovky môžu byť tá istá ryba. "
              "**Rozhoduješ ty** – z tvojich rozhodnutí sa mozog učí.")
     st.caption("Body = počet bodov šupín, ktoré po geometrickom overení sedia na seba "
-               "(tá istá ryba býva 25+, cudzie do ~22). Sieť = podobnosť neurónových odtlačkov.")
+               "(Zenodo: tá istá ryba typicky ~59, cudzie najviac 11). Sieť = podobnosť neurónových odtlačkov.")
     rows = proposals(H, 20)
     if not rows:
         st.info("Žiadne otvorené návrhy. Pridaj fotky do inboxu alebo spusti rozmýšľanie.")
