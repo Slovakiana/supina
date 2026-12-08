@@ -129,3 +129,20 @@ def test_similarity_matrix_matches_pairwise():
                 assert abs(m[i, j] - neural.similarity(vecs[i], vecs[j])) < 1e-5
         row = neural.similarity_row(vecs[i], np.stack(vecs))
         assert abs(row[(i + 1) % 5] - m[i, (i + 1) % 5]) < 1e-5
+
+
+def test_learns_from_strong_geometry_but_human_wins(home):
+    from supina_home.learn import _field, auto_labels
+    ingest_inbox(home)
+    think(home)  # silné páry (1,2) a (3,4) bez kliknutia
+    rows, _, holdout = _field(home)
+    base = [("c", c["id"]) for c in rows]
+    labels, used = auto_labels(home, rows, base, holdout)
+    pos = {c["id"]: i for i, c in enumerate(rows)}
+    assert used == 2
+    assert labels[pos[1]] == labels[pos[2]] and labels[pos[3]] == labels[pos[4]]
+    assert labels[pos[1]] != labels[pos[3]]
+    assert all(home.catch(i)["fish"] is None for i in (1, 2, 3, 4))  # nič sa nezapísalo
+    decide(home, 1, 2, "different")  # človek povedal inak → neučí sa to
+    labels, _ = auto_labels(home, rows, base, holdout)
+    assert labels[pos[1]] != labels[pos[2]]

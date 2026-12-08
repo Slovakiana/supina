@@ -5,6 +5,8 @@
    odlesk) sú to isté, a iné ryby nie. Netreba vedieť, ktorá ryba je ktorá.
 2. Učenie z potvrdení: úlovky, ktoré človek potvrdil ako tú istú rybu,
    majú spoločný štítok. To je najcennejší materiál.
+   Učenie od geometrie: veľmi silné zhody šupín (25+ bodov) sa pri učení
+   berú ako tá istá ryba aj bez kliknutia (nikdy sa tak nezapíšu).
 3. Pripomínanie: do každej dávky sa primiešajú verejné kapre zo základu,
    aby sieť nezabudla, čo už vie.
 
@@ -92,6 +94,7 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
     labels = []
     for k, c in enumerate(rows):
         labels.append(("f", c["fish"]) if c["fish"] and c["fish"] not in holdout else ("c", c["id"]))
+    labels, auto_pairs = auto_labels(home, rows, labels, holdout)
     train_idx = [i for i, c in enumerate(rows) if c["fish"] not in holdout or not c["fish"]]
     lab_id = {l: n for n, l in enumerate(sorted(set(labels[i] for i in train_idx), key=str))}
     n_tiles = tiles.shape[1]
@@ -136,7 +139,7 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
     parent.eval()
     report = {"kind": "ucenie", "device": dev, "steps": steps, "catches": len(rows),
               "confirmed_fish": len({c['fish'] for c in rows if c['fish']}),
-              "holdout_fish": len(holdout), "loss_last": round(float(np.mean(losses[-20:])), 4),
+              "holdout_fish": len(holdout), "auto_pairs": auto_pairs, "loss_last": round(float(np.mean(losses[-20:])), 4),
               "field_new": field_eval(model, rows, tiles, holdout),
               "field_old": field_eval(parent, rows, tiles, holdout)}
     if zen is not None:
@@ -151,6 +154,54 @@ def learn(home: Home, steps: int | None = None, progress=print) -> dict:
     progress(f"Kandidát {sha[:12]} uložený. Odporúčanie: "
              f"{'NASADIŤ' if report['recommend'] else 'NENASADZOVAŤ'} – {report['why']}")
     return {"sha": sha, **report}
+
+
+def auto_labels(home: Home, rows: list[dict], labels: list, holdout: set) -> tuple[list, int]:
+    """Sieť sa učí od geometrie: veľmi silná zhoda šupín (GEO_STRONG+ bodov),
+    ktorú človek nezamietol, sa pri UČENÍ berie ako tá istá ryba.
+
+    Nikdy to nezapíše ako potvrdenú rybu; o identite rozhoduje človek.
+    Človek má prednosť: skupina, v ktorej je pár označený „iná ryba“ alebo
+    dve rôzne potvrdené ryby, sa nespojí. Ryby odložené na meranie sa nepoužijú.
+    """
+    from .think import GEO_STRONG
+    pos = {c["id"]: i for i, c in enumerate(rows)}
+    with home.db() as c:
+        strong = [(r[0], r[1]) for r in c.execute(
+            "SELECT a,b FROM pairs WHERE geo>=? AND verdict IS NULL", (GEO_STRONG,))]
+        diff = {(r[0], r[1]) for r in c.execute("SELECT a,b FROM pairs WHERE verdict='different'")}
+    parent = list(range(len(rows)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    used = 0
+    for a, b in strong:
+        if a not in pos or b not in pos:
+            continue
+        ia, ib = pos[a], pos[b]
+        if rows[ia]["fish"] in holdout and rows[ia]["fish"] or rows[ib]["fish"] in holdout and rows[ib]["fish"]:
+            continue
+        parent[find(ia)] = find(ib)
+        used += 1
+    comps: dict[int, list[int]] = {}
+    for i in range(len(rows)):
+        comps.setdefault(find(i), []).append(i)
+    out = list(labels)
+    for members in comps.values():
+        if len(members) < 2:
+            continue
+        ids = {rows[i]["id"] for i in members}
+        fishes = {labels[i] for i in members if labels[i][0] == "f"}
+        if len(fishes) > 1 or any(a in ids and b in ids for a, b in diff):
+            continue  # rozpor s človekom – človek má prednosť
+        lab = next(iter(fishes)) if fishes else ("a", min(ids))
+        for i in members:
+            out[i] = lab
+    return out, used
 
 
 def judge(r: dict) -> tuple[bool, str]:

@@ -10,6 +10,7 @@ Mozog beží na tvojom počítači (Windows, grafická karta NVIDIA). Začína s
 4. **Učí sa.** V noci (1:00 – 6:00), keď pribudlo aspoň 20 úlovkov alebo 5 rozhodnutí:
    - **samo-učenie** zo všetkých úlovkov (netreba vedieť, ktorá ryba je ktorá),
    - **učenie z tvojich potvrdení** (najcennejšie),
+   - **učenie od geometrie**: veľmi silné zhody šupín (25+ bodov) berie pri učení ako tú istú rybu aj bez tvojho kliknutia; ako potvrdenú rybu ich však nikdy nezapíše a tvoje „iná ryba“ má vždy prednosť,
    - **pripomínanie** verejných kaprov, aby nezabudol, čo už vie.
 5. **Nový model nikdy nenasadí sám.** Porovná ho so starým (na potvrdených rybách, ktoré pri učení nevidel, a na verejných kaproch) a odporučí. Nasadíš ho ty jedným klikom v paneli.
 
