@@ -176,7 +176,16 @@ def deep_missing(home: Home, progress=None) -> int:
             "SELECT id FROM catches WHERE status='ok' AND id NOT IN (SELECT catch FROM deep_prints)")]
     for k, cid in enumerate(ids):
         home.activity("rozmyslanie", f"Druhé oči si prezerajú úlovok {cid}", k, len(ids), a=cid)
-        deep_catch(home, cid)
+        try:
+            deep_catch(home, cid)
+        except Exception as e:  # noqa: BLE001 – jeden zlý výrez nesmie zastaviť rozmýšľanie
+            # prázdny záznam: úlovok sa nebude skúšať stále dookola, druhé oči ho len vynechajú
+            with home.db() as c:
+                c.execute("INSERT OR REPLACE INTO deep_prints VALUES(?,?,?)",
+                          (cid, 0, deep.pack({"kp": np.zeros((0, 2), np.float32),
+                                              "des": np.zeros((0, 128), np.float32),
+                                              "size": np.zeros(2, np.float32)})))
+            home.log("DRUHE_OCI_CHYBA", catch=cid, reason=str(e) or type(e).__name__)
         if progress:
             progress(k + 1, len(ids))
     return len(ids)

@@ -110,9 +110,13 @@ def think(home: Home, progress=None) -> dict:
     from .ingest import deep_missing
     dprints: dict[int, list[dict]] = {}
     if deep_mod.ready():
-        deep_missing(home)
-        dprints = _deep_prints(home)
-        if home.get("deep_version") != deep_mod.VERSION:
+        try:
+            deep_missing(home)
+            dprints = _deep_prints(home)
+        except Exception as e:  # noqa: BLE001 – bez druhých očí mozog rozmýšľa ako predtým
+            home.log("DRUHE_OCI_CHYBA", reason=str(e) or type(e).__name__)
+            dprints = {}
+        if dprints and home.get("deep_version") != deep_mod.VERSION:
             with home.db() as c:
                 c.execute("UPDATE pairs SET deep=NULL")
             home.put("deep_version", deep_mod.VERSION)
@@ -169,7 +173,11 @@ def think(home: Home, progress=None) -> dict:
             new_geo += 1
         dp = old["deep"] if old and old.get("deep") is not None else None
         if dp is None and a in dprints and b in dprints:
-            dp = deep_geometry(dprints[a], dprints[b])
+            try:
+                dp = deep_geometry(dprints[a], dprints[b])
+            except Exception as e:  # noqa: BLE001
+                home.log("DRUHE_OCI_CHYBA", a=a, b=b, reason=str(e) or type(e).__name__)
+                dp = 0
         sim = sims.get((a, b))
         rows.append((a, b, geo, sim, act["sha"] if act and sim is not None else None,
                      level(geo, sim, sim_maybe, dp), stamp, dp))
