@@ -103,6 +103,9 @@ def ingest_file(home: Home, path: Path, model=None, model_sha: str | None = None
     except Exception as e:  # noqa: BLE001 – odmietnutá fotka nesmie zastaviť mozog
         rec["reason"] = str(e) or type(e).__name__
     with home.db() as c:
+        if c.execute("SELECT 1 FROM catches WHERE sha=?", (sha,)).fetchone():
+            # tú istú fotku medzitým prijal iný beh (napr. panel aj mozog naraz)
+            return {"file": str(path), "status": "duplicate"}
         cur = c.execute(
             "INSERT INTO catches(sha,source,added,taken,status,reason,side,uncertain,"
             "quality,points,crop) VALUES(:sha,:source,:added,:taken,:status,:reason,"
