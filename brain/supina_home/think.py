@@ -30,8 +30,8 @@ TOP_K = 25          # pri väčšej pamäti: geometria len pre najpodobnejších
 SIM_MIN_CATCHES = 40  # od koľkých úlovkov smie navrhovať aj neurónová sieť
 # Druhé oči na rozvinutom tele (ALIKED + LightGlue, naše overenie „to isté miesto
 # na tele“). Skúšobná sada: cudzie ryby najviac 13, zrkadlovka z rôznych rokov 48–161.
-DEEP_STRONG = 60
-DEEP_MAYBE = 30
+DEEP_STRONG = 50
+DEEP_MAYBE = 25
 
 
 def _prints(home: Home) -> dict[int, list[Features]]:

@@ -30,7 +30,7 @@ transformácia) dali 0–8 bodov, prah návrhu je 21 → mozog nenavrhol nič.
 | ostatné páry (deň vs. noc) | 0–7 | 0–4 |
 | cudzie ryby (90 párov: zrkadlovka × súťaž, súťaž × súťaž) | max 12 | **max 13** |
 
-Prahy: `DEEP_MAYBE = 30`, `DEEP_STRONG = 60` (think.py). Celý mozog na piatich
+Prahy (V3): `DEEP_MAYBE = 30`, `DEEP_STRONG = 60` (think.py). Celý mozog na piatich
 fotkách: 3 silné návrhy + 1 možný, presne páry tej istej ryby, žiadny cudzí.
 
 ## Čo ostáva
@@ -39,3 +39,10 @@ fotkách: 3 silné návrhy + 1 možný, presne páry tej istej ryby, žiadny cud
   celom mozgu (53 úlovkov zo súťaže, 1 378 párov) a neskôr na väčšej pamäti.
 - Rozvinutie predpokladá hlavu vpravo (zarovnanie z vyrezania); pri neistom
   smere sa skúša aj zrkadlo.
+
+## V4 (vyladenie)
+V3 bola prísna (kapor 2-3 a 1-5 stratené). Ladenie na uložených párovaniach
+(5 fotiek zrkadlového kapra + 53 súťažných úlovkov, 1376 cudzích párov):
+- istota 0,35, tolerancia 0,04/0,08, mriežka α=0,5 → cudzie max 17,
+  kapor 2-4 94, 3-4 86, 2-3 37, 1-5 18; potvrdené 117 a 876.
+Prahy V4: `DEEP_MAYBE = 25`, `DEEP_STRONG = 50`.

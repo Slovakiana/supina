@@ -28,12 +28,13 @@ import cv2
 import numpy as np
 
 MAX_POINTS = 1024
-VERSION = 3           # zmena spôsobu = prepočet skóre párov (2: rozvinuté telo, 3: jednoznačnosť)
+VERSION = 4           # zmena spôsobu = prepočet skóre párov (2: rozvinuté telo, 3: jednoznačnosť, 4: vyladené na kaprovi a súťaži)
 # „To isté miesto na tele“: spoločný posun najviac 10 % dĺžky / 15 % výšky,
 # každý bod potom do 2,5 % dĺžky a 5 % výšky tela od svojho páru (menej než jedna šupina).
 SHIFT_U, SHIFT_V = 0.10, 0.15
-TOL_U, TOL_V = 0.025, 0.05
-MIN_CONF_PAIR = 0.5  # dvojica bodov sa ráta len pri istote LightGlue aspoň 0,5
+TOL_U, TOL_V = 0.04, 0.08
+MIN_CONF_PAIR = 0.35  # dvojica bodov sa ráta len pri istote LightGlue aspoň 0,35
+ALPHA = 0.5          # koľko z druhého (mriežkového) vrcholu odpočítať
 
 # Váhy sa sťahujú raz a overujú odtlačkom SHA-256 (nikdy nespúšťame cudzí kód).
 WEIGHTS = {
@@ -185,7 +186,7 @@ def evidence(src: np.ndarray, dst: np.ndarray) -> tuple[int, np.ndarray]:
     mask = (np.abs(d[:, 0] - c[0]) < TOL_U * OUT_W) & (np.abs(d[:, 1] - c[1]) < TOL_V * OUT_H)
     far = (np.abs(cand[:, 0] - c[0]) >= 2 * TOL_U * OUT_W) | (np.abs(cand[:, 1] - c[1]) >= 2 * TOL_V * OUT_H)
     second = int(counts[far].max()) if far.any() else 0
-    return max(0, int(mask.sum()) - second), mask
+    return max(0, int(mask.sum()) - int(ALPHA * second)), mask
 
 
 def inlier_mask(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
