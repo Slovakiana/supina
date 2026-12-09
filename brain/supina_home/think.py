@@ -116,10 +116,9 @@ def think(home: Home, progress=None) -> dict:
         except Exception as e:  # noqa: BLE001 – bez druhých očí mozog rozmýšľa ako predtým
             home.log("DRUHE_OCI_CHYBA", reason=str(e) or type(e).__name__)
             dprints = {}
-        if dprints and home.get("deep_version") != deep_mod.VERSION:
-            with home.db() as c:
-                c.execute("UPDATE pairs SET deep=NULL")
-            home.put("deep_version", deep_mod.VERSION)
+    # Nová verzia druhých očí: staré skóre sa nemaže hneď, len sa prepočíta
+    # a prepíše na konci (počas prepočtu ostáva v pamäti posledné známe).
+    redo_deep = bool(dprints) and home.get("deep_version") != deep_mod.VERSION
     if home.get("geo_version") != GEO_VERSION:
         with home.db() as c:
             c.execute("UPDATE pairs SET geo=NULL")
@@ -171,7 +170,7 @@ def think(home: Home, progress=None) -> dict:
         if geo is None:
             geo = geometry(prints.get(a, []), prints.get(b, [])) if a in prints and b in prints else 0
             new_geo += 1
-        dp = old["deep"] if old and old.get("deep") is not None else None
+        dp = old["deep"] if old and old.get("deep") is not None and not redo_deep else None
         if dp is None and a in dprints and b in dprints:
             try:
                 dp = deep_geometry(dprints[a], dprints[b])
@@ -191,6 +190,9 @@ def think(home: Home, progress=None) -> dict:
             "ON CONFLICT(a,b) DO UPDATE SET geo=excluded.geo, sim=excluded.sim, "
             "model=excluded.model, level=excluded.level, computed=excluded.computed, "
             "deep=excluded.deep", rows)
+    if redo_deep:
+        home.put("deep_version", deep_mod.VERSION)
+        home.log("PREPOCET_DRUHYCH_OCI", version=deep_mod.VERSION)
     groups = regroup(home)
     stats = proposal_stats(home)
     home.idle()
