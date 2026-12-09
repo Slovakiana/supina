@@ -211,7 +211,19 @@ elif page == "Návrhy":
              "**Rozhoduješ ty** – z tvojich rozhodnutí sa mozog učí.")
     st.caption("Body = počet bodov šupín, ktoré po geometrickom overení sedia na seba "
                "(Zenodo: tá istá ryba typicky ~59, cudzie najviac 11). Sieť = podobnosť neurónových odtlačkov.")
-    rows = proposals(H, 20)
+    from supina_home.think import DEEP_MAYBE, GEO_MAYBE
+    allrows = proposals(H, 1000)
+
+    def source(r):
+        g, d = (r["geo"] or 0) >= GEO_MAYBE, (r.get("deep") or 0) >= DEEP_MAYBE
+        return "oboje" if g and d else "prvé" if g else "druhé" if d else "sieť"
+    cnt = {k: sum(source(r) == k for r in allrows) for k in ("prvé", "druhé", "oboje", "sieť")}
+    pick = st.radio("Zobraziť návrhy", ["všetky", "prvé oči", "druhé oči", "oboje oči"], horizontal=True,
+                    help=f"prvé oči {cnt['prvé']} · druhé oči {cnt['druhé']} · oboje {cnt['oboje']} · sieť {cnt['sieť']}")
+    want = {"prvé oči": {"prvé"}, "druhé oči": {"druhé"}, "oboje oči": {"oboje"}}.get(pick)
+    rows = [r for r in allrows if want is None or source(r) in want][:20]
+    st.caption(f"Otvorených návrhov: {len(allrows)} (prvé oči {cnt['prvé']}, druhé oči {cnt['druhé']}, "
+               f"oboje {cnt['oboje']}, len sieť {cnt['sieť']}). Zobrazených najviac 20 naraz.")
     if not rows:
         st.info("Žiadne otvorené návrhy. Pridaj fotky do inboxu alebo spusti rozmýšľanie.")
     for r in rows:

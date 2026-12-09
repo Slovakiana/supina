@@ -28,12 +28,12 @@ import cv2
 import numpy as np
 
 MAX_POINTS = 1024
-MIN_CONFIDENCE = 0.2  # LightGlue: istota jednej dvojice bodov
-VERSION = 2           # zmena spôsobu = prepočet skóre párov (2: rozvinuté telo)
+VERSION = 3           # zmena spôsobu = prepočet skóre párov (2: rozvinuté telo, 3: jednoznačnosť)
 # „To isté miesto na tele“: spoločný posun najviac 10 % dĺžky / 15 % výšky,
-# každý bod potom do 4 % dĺžky a 8 % výšky tela od svojho páru.
+# každý bod potom do 2,5 % dĺžky a 5 % výšky tela od svojho páru (menej než jedna šupina).
 SHIFT_U, SHIFT_V = 0.10, 0.15
-TOL_U, TOL_V = 0.04, 0.08
+TOL_U, TOL_V = 0.025, 0.05
+MIN_CONF_PAIR = 0.5  # dvojica bodov sa ráta len pri istote LightGlue aspoň 0,5
 
 # Váhy sa sťahujú raz a overujú odtlačkom SHA-256 (nikdy nespúšťame cudzí kód).
 WEIGHTS = {
@@ -130,7 +130,7 @@ class Eyes:
             r = self.matcher({"image0": d(a), "image1": d(b)})
         m = r["matches"][0].cpu().numpy()
         sc = r["scores"][0].cpu().numpy()
-        m = m[sc > MIN_CONFIDENCE]
+        m = m[sc > MIN_CONF_PAIR]
         return a["kp"][m[:, 0]], b["kp"][m[:, 1]]
 
 
@@ -143,31 +143,53 @@ def eyes() -> Eyes:
 
 
 def verified(src: np.ndarray, dst: np.ndarray) -> int:
-    return int(inlier_mask(src, dst).sum())
+    return evidence(src, dst)[0]
 
 
-def inlier_mask(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
-    """Naše overenie: koľko spárovaných bodov leží na tom istom mieste tela.
+def _shift_counts(d: np.ndarray):
+    from .body import OUT_H, OUT_W
+    ok = (np.abs(d[:, 0]) <= SHIFT_U * OUT_W) & (np.abs(d[:, 1]) <= SHIFT_V * OUT_H)
+    cand = d[ok]
+    if not len(cand):
+        return cand, np.zeros((0, len(d)), bool)
+    close = (np.abs(d[None, :, 0] - cand[:, None, 0]) < TOL_U * OUT_W) & \
+            (np.abs(d[None, :, 1] - cand[:, None, 1]) < TOL_V * OUT_H)
+    return cand, close
+
+
+def evidence(src: np.ndarray, dst: np.ndarray) -> tuple[int, np.ndarray]:
+    """Naše overenie: (dôkaz, maska bodov) – koľko bodov leží na tom istom mieste tela,
+    a to JEDNOZNAČNE.
 
     Body sú v súradniciach rozvinutého tela. Celá ryba sa smie posunúť len
-    málo (nepresný obrys), a potom každý bod musí sedieť blízko svojho páru.
-    Skúsi sa každý posun, ktorý navrhuje niektorá dvojica, vyhrá najlepší.
+    málo (nepresný obrys) a potom každý bod musí sedieť blízko svojho páru.
+
+    Jednoznačnosť: šupiny bežného kapra tvoria pravidelnú mriežku. Dve cudzie
+    ryby na seba „sedia“ aj pri posune o šupinu vedľa – a pri ďalšom, a ďalšom.
+    Tá istá ryba sedí pri jedinom posune. Preto dôkaz = počet bodov pri
+    najlepšom posune MÍNUS počet pri najlepšom inom posune (aspoň o dve
+    tolerancie ďalej). Mriežka sa tak sama vynuluje.
     """
     from .body import OUT_H, OUT_W
     n = len(src)
+    none = np.zeros(n, bool)
     if n < 4:
-        return np.zeros(n, bool)
+        return 0, none
     d = (dst - src).astype(np.float32)
-    ok = (np.abs(d[:, 0]) <= SHIFT_U * OUT_W) & (np.abs(d[:, 1]) <= SHIFT_V * OUT_H)
-    if not ok.any():
-        return np.zeros(n, bool)
-    cand = d[ok]
-    close = (np.abs(d[None, :, 0] - cand[:, None, 0]) < TOL_U * OUT_W) & \
-            (np.abs(d[None, :, 1] - cand[:, None, 1]) < TOL_V * OUT_H)
-    best = int(close.sum(1).argmax())
-    # spresnenie: posun = medián bodov, ktoré súhlasia
+    cand, close = _shift_counts(d)
+    if not len(cand):
+        return 0, none
+    counts = close.sum(1)
+    best = int(counts.argmax())
     c = np.median(d[close[best]], axis=0)
-    return (np.abs(d[:, 0] - c[0]) < TOL_U * OUT_W) & (np.abs(d[:, 1] - c[1]) < TOL_V * OUT_H)
+    mask = (np.abs(d[:, 0] - c[0]) < TOL_U * OUT_W) & (np.abs(d[:, 1] - c[1]) < TOL_V * OUT_H)
+    far = (np.abs(cand[:, 0] - c[0]) >= 2 * TOL_U * OUT_W) | (np.abs(cand[:, 1] - c[1]) >= 2 * TOL_V * OUT_H)
+    second = int(counts[far].max()) if far.any() else 0
+    return max(0, int(mask.sum()) - second), mask
+
+
+def inlier_mask(src: np.ndarray, dst: np.ndarray) -> np.ndarray:
+    return evidence(src, dst)[1]
 
 
 def best_match(pa: list[dict], pb: list[dict]):
@@ -176,9 +198,9 @@ def best_match(pa: list[dict], pb: list[dict]):
     for va, a in enumerate(pa):
         for vb, b in enumerate(pb):
             src, dst = eyes().match(a, b)
-            k = inlier_mask(src, dst)
-            if k.sum() > best[0]:
-                best = (int(k.sum()), src[k], dst[k], va, vb)
+            n, k = evidence(src, dst)
+            if n > best[0]:
+                best = (n, src[k], dst[k], va, vb)
     return best
 
 

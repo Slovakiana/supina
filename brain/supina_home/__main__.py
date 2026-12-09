@@ -10,6 +10,7 @@
   python -m supina_home schval SHA        nasadí kandidáta (len človek)
   python -m supina_home zamietni SHA
   python -m supina_home stav
+  python -m supina_home prehlad-navrhov   odkiaľ sú návrhy a čo si o nich rozhodol (len čísla)
   python -m supina_home modely            všetky modely, ich skúšky a ktorý je nasadený
   python -m supina_home beh               beží stále: prijíma, rozmýšľa, v noci sa učí
   python -m supina_home panel             ovládací panel v prehliadači (len tento PC)
@@ -203,6 +204,39 @@ def cmd_modely(args):
         print("Pozor: nasadený model pri skúške NEBOL odporúčaný. Zváž návrat na predošlý (python -m supina_home schval SHA).")
 
 
+def cmd_prehlad_navrhov(args):
+    """Odkiaľ sú návrhy a ako dopadli tvoje rozhodnutia – podklad na nastavenie prahov."""
+    from .think import DEEP_MAYBE, DEEP_STRONG, GEO_MAYBE
+    home = _home(args)
+    with home.db() as c:
+        rows = [dict(r) for r in c.execute("SELECT a,b,geo,deep,sim,level,verdict FROM pairs")]
+        n_ok = c.execute("SELECT COUNT(*) FROM catches WHERE status='ok'").fetchone()[0]
+    print(f"Úlovky: {n_ok}, páry: {len(rows)}, verzia druhých očí: {home.get('deep_version')}")
+
+    def src(r):
+        g, d = (r["geo"] or 0) >= GEO_MAYBE, (r["deep"] or 0) >= DEEP_MAYBE
+        return "oboje oči" if g and d else "prvé oči" if g else "druhé oči" if d else "sieť"
+    opened = [r for r in rows if r["verdict"] is None and r["level"] in ("silna", "mozna")]
+    print(f"\nOtvorené návrhy: {len(opened)}")
+    for k in ("prvé oči", "druhé oči", "oboje oči", "sieť"):
+        print(f"  {k:10} {sum(src(r) == k for r in opened)}")
+    for v, name in (("same", "TÁ ISTÁ"), ("different", "INÁ"), ("unsure", "NEVIEM")):
+        dec = [r for r in rows if r["verdict"] == v]
+        if not dec:
+            continue
+        print(f"\nRozhodnuté {name}: {len(dec)}")
+        print("   prvé oči (body):  " + " ".join(str(r["geo"] or 0) for r in sorted(dec, key=lambda r: -(r["geo"] or 0))[:40]))
+        print("   druhé oči (body): " + " ".join(str(r["deep"] if r["deep"] is not None else "–")
+                                          for r in sorted(dec, key=lambda r: -(r["deep"] or 0))[:40]))
+    same = [r["deep"] for r in rows if r["verdict"] == "same" and r["deep"] is not None]
+    diff = [r["deep"] for r in rows if r["verdict"] == "different" and r["deep"] is not None]
+    if diff:
+        t = max(diff) + 1
+        print(f"\nNajvyšší dôkaz druhých očí pri INEJ rybe: {max(diff)}. "
+              f"Pri prahu {t} by ostalo {sum(x >= t for x in same)} z {len(same)} potvrdených rovnakých.")
+    print(f"Terajšie prahy druhých očí: možno {DEEP_MAYBE}, silná {DEEP_STRONG}.")
+
+
 def cmd_beh(args):
     """Stále beží: každú minútu inbox; po nových úlovkoch rozmýšľa; v noci sa učí."""
     from .ingest import ingest_inbox
@@ -276,6 +310,7 @@ def main(argv=None):
     s = sub.add_parser("zamietni"); s.add_argument("sha"); s.set_defaults(f=cmd_zamietni)
     sub.add_parser("stav").set_defaults(f=cmd_stav)
     sub.add_parser("modely").set_defaults(f=cmd_modely)
+    sub.add_parser("prehlad-navrhov").set_defaults(f=cmd_prehlad_navrhov)
     s = sub.add_parser("beh")
     s.add_argument("--interval", type=int, default=60)
     s.add_argument("--nove", type=int, default=20, help="učiť sa po toľkých nových úlovkoch")
